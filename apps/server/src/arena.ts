@@ -114,11 +114,15 @@ export class ArenaService {
       if (won) {
         const base = computeRewards(rng, cfg, rival, rival.levelMin, r.level);
         const jumped = rank < playerRank;
-        const exp = Math.round(base.exp * cfg.arena.rewardMult);
-        const gold = Math.round(base.gold * cfg.arena.rewardMult);
+        const mult = this.g.rewardMult(characterId);
+        const exp = Math.round(base.exp * cfg.arena.rewardMult * mult.exp);
+        const gold = Math.round(base.gold * cfg.arena.rewardMult * mult.gold);
         const fame = cfg.arena.fameBase + (jumped ? cfg.arena.fameRankJump : 0);
         const g = this.g.award(characterId, { exp, gold, fame });
-        if (jumped) this.g.db.prepare('UPDATE characters SET arena_rank = ? WHERE id = ?').run(rank, characterId);
+        if (jumped) {
+          this.g.db.prepare('UPDATE characters SET arena_rank = ? WHERE id = ?').run(rank, characterId);
+          this.g.events.emit({ type: 'ArenaRank', characterId, rank });
+        }
         rewards = { exp, gold, fame, item: null, levelsGained: g.levelsGained, newLevel: g.level, rankFrom: playerRank, rankTo: jumped ? rank : playerRank };
         this.g.events.emit({ type: 'BattleWon', characterId, source: 'arena' });
         this.g.events.emit({ type: 'ArenaWon', characterId });

@@ -15,6 +15,11 @@ import { TravelService } from './travel';
 import { DungeonService } from './dungeons';
 import { ForgeService } from './forge';
 import { MercenaryService } from './mercenaries';
+import { AchievementService } from './achievements';
+import { AuctionService } from './auction';
+import { GuildService } from './guild';
+import { MailService } from './mail';
+import { DailyService, JadeService, LeaderboardService } from './social';
 
 export interface AppOptions {
   dbPath: string;
@@ -46,6 +51,13 @@ export async function buildApp(opts: AppOptions): Promise<BuiltApp> {
   const mercSvc = new MercenaryService(game);
   const dungeonSvc = new DungeonService(game, mercSvc);
   const forge = new ForgeService(game);
+  const mail = new MailService(game);
+  const auction = new AuctionService(game, mail);
+  const guild = new GuildService(game);
+  const achieve = new AchievementService(game);
+  const board = new LeaderboardService(game);
+  const daily = new DailyService(game);
+  const jade = new JadeService(game, consumablesSvc);
   const app = Fastify({ logger: opts.logger ?? false });
 
   app.setErrorHandler((err, _req, reply) => {
@@ -161,6 +173,54 @@ export async function buildApp(opts: AppOptions): Promise<BuiltApp> {
   app.post('/api/forge/craft', async (req) => forge.craft(charId(req), String(body(req).recipeId ?? ''), idem(req)));
   app.get('/api/forge/refine/:itemId', async (req) => forge.refinePreview(charId(req), (req.params as { itemId: string }).itemId));
   app.post('/api/forge/refine', async (req) => forge.refine(charId(req), String(body(req).itemId ?? ''), idem(req)));
+
+  // ---- 郵箱
+  app.get('/api/mail', async (req) => mail.list(charId(req)));
+  app.post('/api/mail/claim', async (req) => mail.claim(charId(req), String(body(req).mailId ?? ''), idem(req)));
+  app.post('/api/mail/claim-all', async (req) => mail.claimAll(charId(req), idem(req)));
+
+  // ---- 拍賣
+  app.get('/api/auctions', async (req) => {
+    const q = req.query as Record<string, string | undefined>;
+    return auction.browse(charId(req), {
+      slot: q.slot,
+      rarity: q.rarity,
+      minLevel: q.minLevel !== undefined && q.minLevel !== '' ? Number(q.minLevel) : undefined,
+      maxLevel: q.maxLevel !== undefined && q.maxLevel !== '' ? Number(q.maxLevel) : undefined,
+      sort: q.sort as never,
+      offset: q.offset !== undefined ? Number(q.offset) : 0,
+    });
+  });
+  app.get('/api/auctions/mine', async (req) => auction.mine(charId(req)));
+  app.post('/api/auctions', async (req) => {
+    const b = body(req);
+    return auction.create(charId(req), { itemId: String(b.itemId ?? ''), startPrice: Number(b.startPrice), buyoutPrice: b.buyoutPrice === undefined || b.buyoutPrice === null || b.buyoutPrice === '' ? null : Number(b.buyoutPrice), hours: Number(b.hours) }, idem(req));
+  });
+  app.post('/api/auctions/:id/bid', async (req) => auction.bid(charId(req), (req.params as { id: string }).id, Number(body(req).amount), idem(req)));
+  app.post('/api/auctions/:id/cancel', async (req) => auction.cancel(charId(req), (req.params as { id: string }).id, idem(req)));
+
+  // ---- 公會
+  app.get('/api/guilds', async (req) => guild.list(charId(req), String((req.query as Record<string, string>).q ?? '')));
+  app.get('/api/guild', async (req) => guild.mine(charId(req)));
+  app.post('/api/guild/create', async (req) => guild.create(charId(req), String(body(req).name ?? ''), idem(req)));
+  app.post('/api/guild/join', async (req) => guild.join(charId(req), String(body(req).guildId ?? ''), idem(req)));
+  app.post('/api/guild/leave', async (req) => guild.leave(charId(req), idem(req)));
+  app.post('/api/guild/disband', async (req) => guild.disband(charId(req), idem(req)));
+  app.post('/api/guild/kick', async (req) => guild.kick(charId(req), String(body(req).targetId ?? ''), idem(req)));
+  app.post('/api/guild/role', async (req) => guild.setRole(charId(req), String(body(req).targetId ?? ''), String(body(req).role ?? ''), idem(req)));
+  app.post('/api/guild/transfer', async (req) => guild.transfer(charId(req), String(body(req).targetId ?? ''), idem(req)));
+  app.post('/api/guild/donate', async (req) => guild.donate(charId(req), Number(body(req).amount), idem(req)));
+  app.post('/api/guild/notice', async (req) => guild.setNotice(charId(req), String(body(req).text ?? ''), idem(req)));
+  app.post('/api/guild/post', async (req) => guild.post(charId(req), String(body(req).text ?? ''), idem(req)));
+
+  // ---- 成就、排行榜、簽到與活動、玉石商人
+  app.get('/api/achievements', async (req) => achieve.list(charId(req)));
+  app.post('/api/achievements/claim', async (req) => achieve.claim(charId(req), String(body(req).id ?? ''), idem(req)));
+  app.get('/api/leaderboard/:board', async (req) => board.top(charId(req), (req.params as { board: string }).board));
+  app.get('/api/daily', async (req) => daily.state(charId(req)));
+  app.post('/api/daily/claim', async (req) => daily.claim(charId(req), idem(req)));
+  app.get('/api/jade', async (req) => jade.list(charId(req)));
+  app.post('/api/jade/buy', async (req) => jade.buy(charId(req), String(body(req).skuId ?? ''), { name: String(body(req).name ?? '') }, idem(req)));
 
   // ---- 背包
   app.get('/api/inventory', async (req) => game.getInventory(charId(req)));

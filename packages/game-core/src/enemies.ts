@@ -93,8 +93,10 @@ export function rollLoot(
   templates: readonly ItemTemplate[],
   affixes: readonly Affix[],
   newId: () => string,
+  /** 活動等造成的掉落率倍率 */
+  dropBoost = 1,
 ): Item | null {
-  if (!rng.chance(Math.min(1, cfg.loot.dropChance * def.dropMult))) return null;
+  if (!rng.chance(Math.min(1, cfg.loot.dropChance * def.dropMult * dropBoost))) return null;
   const itemLevel = Math.max(1, enemyLevel + rng.int(-1, 1));
   const pool = templates.filter((t) => itemAvailableAt(t, itemLevel));
   if (pool.length === 0) return null;

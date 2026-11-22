@@ -1,5 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import {
+  GRADE_NAMES,
+  rollGrade,
+  type Grade,
   PRIORITIES,
   ROLES,
   ROLE_NAMES,
@@ -29,6 +32,7 @@ export interface Candidate {
   name: string;
   role: Role;
   level: number;
+  grade: Grade;
 }
 
 /** 部將:在酒館招募,最多帶 4 人進關隘。可以穿裝備、設定攻擊優先順序。 */
@@ -37,7 +41,7 @@ export class MercenaryService {
 
   loadMercs(characterId: string): Mercenary[] {
     const rows = this.g.db.prepare('SELECT * FROM mercenaries WHERE character_id = ? ORDER BY recruited_at, id').all(characterId) as Row[];
-    return rows.map((r) => ({ id: r.id, name: r.name, role: r.role, level: r.level, exp: r.exp, priority: r.priority }));
+    return rows.map((r) => ({ id: r.id, name: r.name, role: r.role, level: r.level, exp: r.exp, priority: r.priority, grade: r.grade as Grade }));
   }
 
   /** 每名部將身上的裝備。 */
@@ -64,7 +68,7 @@ export class MercenaryService {
     for (let i = 0; i < n; i++) {
       // 前四位保證四種職位各一,多的隨機
       const role = i < ROLES.length ? ROLES[i]! : rng.pick(ROLES);
-      candidates.push({ id: randomUUID(), name: rng.pick(mercenaryNames[role]), role, level: Math.max(1, level - rng.int(0, 2)) });
+      candidates.push({ id: randomUUID(), name: rng.pick(mercenaryNames[role]), role, level: Math.max(1, level - rng.int(0, 2)), grade: rollGrade(rng) });
     }
     const refreshAt = now + Math.round((this.g.cfg.mercenary.recruitRefreshMinutes * 60_000) / Math.max(0.0001, this.g.cfg.gameSpeed));
     this.g.db
@@ -87,6 +91,8 @@ export class MercenaryService {
           name: m.name,
           role: m.role,
           roleName: ROLE_NAMES[m.role],
+          grade: m.grade ?? 'B',
+          gradeName: GRADE_NAMES[m.grade ?? 'B'],
           level: m.level,
           exp: m.exp,
           expToNext: mercExpToNext(m.level, cfg),
@@ -101,10 +107,10 @@ export class MercenaryService {
         serverTime: this.g.now(),
         unlocked,
         minLevel: cfg.mercenary.minLevel,
-        maxRoster: cfg.mercenary.maxRoster,
+        maxRoster: cfg.mercenary.maxRoster + (r.roster_bonus as number),
         maxParty: cfg.mercenary.maxParty,
         roster,
-        candidates: pool.candidates.map((c) => ({ ...c, roleName: ROLE_NAMES[c.role], cost: hireCost(c.level, cfg) })),
+        candidates: pool.candidates.map((c) => ({ ...c, roleName: ROLE_NAMES[c.role], gradeName: GRADE_NAMES[c.grade ?? 'B'], grade: c.grade ?? 'B', cost: hireCost(c.level, cfg, c.grade) })),
         refreshAt: pool.refreshAt,
       };
     });
@@ -120,16 +126,18 @@ export class MercenaryService {
       const cand = pool.candidates.find((c) => c.id === candidateId);
       if (!cand) throw new GameError('NOT_FOUND', '這位人選已經被招走或離開了', 404);
       const count = (this.g.db.prepare('SELECT COUNT(*) AS n FROM mercenaries WHERE character_id = ?').get(characterId) as { n: number }).n;
-      if (count >= cfg.mercenary.maxRoster) throw new GameError('ROSTER_FULL', `最多只能帶 ${cfg.mercenary.maxRoster} 名部將`);
-      const cost = hireCost(cand.level, cfg);
+      const cap = cfg.mercenary.maxRoster + (r.roster_bonus as number);
+      if (count >= cap) throw new GameError('ROSTER_FULL', `最多只能帶 ${cap} 名部將`);
+      const cost = hireCost(cand.level, cfg, cand.grade);
       const pay = this.g.db.prepare('UPDATE characters SET gold = gold - ? WHERE id = ? AND gold >= ?').run(cost, characterId, cost);
       if (Number(pay.changes) !== 1) throw new GameError('NOT_ENOUGH_GOLD', `金幣不足,需要 ${cost} 金幣`);
       this.g.db
-        .prepare('INSERT INTO mercenaries (id, character_id, name, role, level, exp, priority, recruited_at) VALUES (?, ?, ?, ?, ?, 0, ?, ?)')
-        .run(randomUUID(), characterId, cand.name, cand.role, cand.level, cand.role === 'dps' ? 'weakest' : 'random', this.g.now());
+        .prepare('INSERT INTO mercenaries (id, character_id, name, role, level, exp, priority, recruited_at, grade) VALUES (?, ?, ?, ?, ?, 0, ?, ?, ?)')
+        .run(randomUUID(), characterId, cand.name, cand.role, cand.level, cand.role === 'dps' ? 'weakest' : 'random', this.g.now(), cand.grade ?? 'B');
       this.g.db
         .prepare('UPDATE recruit_pool SET candidates = ? WHERE character_id = ?')
         .run(JSON.stringify(pool.candidates.filter((c) => c.id !== candidateId)), characterId);
+      this.g.events.emit({ type: 'MercHired', characterId });
       return { ok: true };
     });
     return { mercenaries: this.list(characterId), character: this.g.getOverview(characterId) };

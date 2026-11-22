@@ -7,7 +7,15 @@ export type GameEvent =
   | { type: 'LevelReached'; characterId: string; level: number }
   | { type: 'ArenaWon'; characterId: string }
   | { type: 'DungeonCompleted'; characterId: string; dungeonId: string }
-  | { type: 'ItemCrafted'; characterId: string };
+  | { type: 'ItemCrafted'; characterId: string }
+  | { type: 'ItemRefined'; characterId: string; level: number }
+  | { type: 'UniqueObtained'; characterId: string }
+  | { type: 'MercHired'; characterId: string }
+  | { type: 'AuctionSold'; characterId: string }
+  | { type: 'GuildJoined'; characterId: string }
+  | { type: 'FameChanged'; characterId: string; fame: number }
+  | { type: 'ArenaRank'; characterId: string; rank: number }
+  | { type: 'DailyClaimed'; characterId: string; streak: number };
 
 export type Handler = (e: GameEvent) => void;
 

@@ -63,6 +63,10 @@ export interface CharacterView {
     dungeon: { current: number; max: number; msToNext: number | null };
   };
   materials: Record<'iron' | 'leather' | 'jade' | 'essence', number>;
+  mailCount: number;
+  dailyAvailable: boolean;
+  events: Array<{ id: string; name: string; description: string; goldMult: number; expMult: number; dropMult: number }>;
+  guild: { id: string; name: string; level: number; role: string } | null;
   city: { id: string; name: string };
   travel: { to: string; toName: string; arrivesAt: number } | null;
   rank: string;

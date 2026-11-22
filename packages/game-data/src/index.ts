@@ -7,3 +7,4 @@ export * from './quests';
 export * from './dungeons';
 export * from './recipes';
 export * from './mercenaries';
+export * from './social';

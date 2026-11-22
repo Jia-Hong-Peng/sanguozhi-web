@@ -72,18 +72,19 @@ export function Mercenaries() {
               人選每 4 小時更新,下次更新 {formatDuration(Math.max(0, data.refreshAt - (data.serverTime + (Date.now() - loadedAt))))} 後。
             </div>
             <table className="table">
-              <thead><tr><th>姓名</th><th>職位</th><th>等級</th><th>費用</th><th /></tr></thead>
+              <thead><tr><th>姓名</th><th>職位</th><th>資質</th><th>等級</th><th>費用</th><th /></tr></thead>
               <tbody>
                 {data.candidates.map((c) => (
                   <tr key={c.id}>
                     <td><b>{c.name}</b></td>
                     <td>{c.roleName}<div className="muted small">{ROLE_HINTS[c.role]}</div></td>
+                    <td><b>{c.gradeName}</b></td>
                     <td>{c.level}</td>
                     <td className={c.cost > char.gold ? 'bad' : ''}>{c.cost.toLocaleString()} 金幣</td>
                     <td><button className="btn primary" disabled={busy || c.cost > char.gold || data.roster.length >= data.maxRoster} onClick={() => void act('/api/mercenaries/hire', { candidateId: c.id })}>招募</button></td>
                   </tr>
                 ))}
-                {data.candidates.length === 0 && <tr><td colSpan={5} className="muted">目前沒有人選。</td></tr>}
+                {data.candidates.length === 0 && <tr><td colSpan={6} className="muted">目前沒有人選。</td></tr>}
               </tbody>
             </table>
           </section>
@@ -101,7 +102,7 @@ function MercCard({ m, inv, busy, gold, playerLevel, act }: { m: MercView; inv: 
  <div className="merc-top">
         <div className="merc-face"><Avatar index={mercLook(m.role, m.id)} gender="male" size={72} /></div>
         <div className="merc-head">
-        <b>{m.name}</b> <span className="tag">{m.roleName}</span> <span className="muted">Lv.{m.level}</span>
+        <b>{m.name}</b> <span className="tag">{m.roleName}</span> <span className="tag">資質 {m.gradeName}</span> <span className="muted">Lv.{m.level}</span>
         <div className="bar exp" title={`經驗 ${m.exp} / ${m.expToNext}`}><div style={{ width: `${Math.min(100, (m.exp / m.expToNext) * 100)}%` }} /></div>
         </div>
       </div>

@@ -11,6 +11,8 @@ export interface MercView {
   exp: number;
   expToNext: number;
   priority: TargetPriority;
+  grade: string;
+  gradeName: string;
   equipped: Equipped;
   stats: { maxHp: number; minDamage: number; maxDamage: number; armor: number; block: number; crit: number; attrs: Record<string, number> };
   trainCost: number | null;
@@ -23,7 +25,7 @@ export interface MercsView {
   maxRoster: number;
   maxParty: number;
   roster: MercView[];
-  candidates: Array<{ id: string; name: string; role: Role; roleName: string; level: number; cost: number }>;
+  candidates: Array<{ id: string; name: string; role: Role; roleName: string; level: number; cost: number; grade: string; gradeName: string }>;
   refreshAt: number;
 }
 

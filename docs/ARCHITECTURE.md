@@ -270,3 +270,26 @@ function runCombat(input: CombatInput): CombatResult;
 ### 工具
 
 `tools/simulate` 拆成 `lib.ts`(貪心玩家與共用函式)、`simulate.ts`(一般戰鬥驗收)與 `dungeons.ts`(關隘驗收,`npm run dungeons`)。
+
+## 14. 階段 4 的結構
+
+### 新模組
+- `game-core/src/social.ts`:拍賣、公會、簽到、活動的純函式(最低加價、手續費、反狙擊、公會等級與加成、簽到獎勵、活動倍率)。
+- `game-data/src/social.ts`:成就、季節活動、玉石商品。
+- `server/src/`:`mail.ts`、`auction.ts`、`guild.ts`、`achievements.ts`、`social.ts`(排行榜、簽到、玉石商人)。
+
+### 資料庫(migration 4)
+- `characters` 新增 `roster_bonus`、`daily_last_at`、`daily_streak`、`daily_best`;`mercenaries` 新增 `grade`。
+- 新表:`mailbox`、`auctions`、`guilds`、`guild_members`、`guild_messages`、`achievements`。
+
+### 多玩家一致性
+- 所有同時競爭的地方都用條件式更新:出價(`WHERE current_bid < ?` 與狀態)、領信(`WHERE claimed_at IS NULL`)、簽到、玉石與金幣扣款。
+- 拍賣採託管:上架時物品離開背包,出價時金幣先扣;所以結算只是搬移,不會憑空產生。
+- **延遲結算**:`AuctionService.settleDue` 在任何拍賣或郵箱請求前跑,沒有排程器,伺服器重啟也不會漏結算。
+- 單一伺服器、共用一個 SQLite 檔案;交易序列化。水平擴充需要換資料庫。
+
+### API
+`/api/mail`、`/api/auctions`(瀏覽、`/mine`、上架、`/:id/bid`、`/:id/cancel`)、`/api/guilds`、`/api/guild/*`、`/api/achievements`、`/api/leaderboard/:board`、`/api/daily`、`/api/jade`。
+
+### 測試
+`phase4.test.ts` 有 39 個測試,包含多玩家的拍賣(搶標、反狙擊、直購、流標、託管退款)、公會權限、郵箱的背包已滿情況、成就補算、簽到的重複送出,以及冪等重播。`social.test.ts` 測純函式。

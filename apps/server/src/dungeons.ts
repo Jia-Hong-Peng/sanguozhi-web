@@ -214,6 +214,7 @@ export class DungeonService {
       if (won) {
         const synth = { expMult: stage.expMult, goldMult: stage.goldMult, fame: 0 } as Parameters<typeof computeRewards>[2];
         const sr = computeRewards(rng, cfg, synth, stageLevel, r.level);
+        const mult = this.g.rewardMult(characterId);
         let exp = sr.exp;
         let gold = sr.gold;
         let fame = 0;
@@ -225,7 +226,6 @@ export class DungeonService {
           jade += d.reward.jade;
           fame += 10 + dungeons.indexOf(d) * 5;
           if (prog.completions === 0) {
-            gold += d.firstClear.gold;
             jade += d.firstClear.jade;
             rewards.firstClear = d.firstClear;
           }
@@ -240,10 +240,14 @@ export class DungeonService {
             const ut = itemTemplates.find((t) => t.id === tid)!;
             item = generateItem(rng, cfg, affixes, { id: randomUUID(), template: ut, itemLevel: clamp(stageLevel, ut.minLevel, ut.maxLevel), rarity: 'legendary' });
             rewards.unique = true;
+            this.g.events.emit({ type: 'UniqueObtained', characterId });
           }
           this.g.insertItem(characterId, item, { location: 'bag', page: cell!.page, cell: cell!.cell });
           rewards.item = item;
         }
+        exp = Math.round(exp * mult.exp);
+        gold = Math.round(gold * mult.gold);
+        if (last && prog.completions === 0) gold += d.firstClear.gold;
         const g = this.g.award(characterId, { exp, gold, fame, jade });
         Object.assign(rewards, { exp, gold, fame, jade, levelsGained: g.levelsGained, newLevel: g.level });
         // 部將分得經驗

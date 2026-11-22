@@ -14,3 +14,4 @@ export * from './world';
 export * from './party';
 export * from './mercenary';
 export * from './crafting';
+export * from './social';

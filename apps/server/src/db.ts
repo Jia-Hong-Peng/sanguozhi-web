@@ -205,6 +205,91 @@ const MIGRATIONS: Array<{ version: number; sql: string }> = [
       );
     `,
   },
+  {
+    version: 4,
+    sql: `
+      ALTER TABLE characters ADD COLUMN roster_bonus INTEGER NOT NULL DEFAULT 0 CHECK (roster_bonus >= 0);
+      ALTER TABLE characters ADD COLUMN daily_last_at INTEGER;
+      ALTER TABLE characters ADD COLUMN daily_streak INTEGER NOT NULL DEFAULT 0;
+      ALTER TABLE characters ADD COLUMN daily_best INTEGER NOT NULL DEFAULT 0;
+
+      -- 郵箱:拍賣成交、流標、退回的物品與金幣都先進郵箱,背包滿了也不會遺失
+      ALTER TABLE mercenaries ADD COLUMN grade TEXT NOT NULL DEFAULT 'B' CHECK (grade IN ('C', 'B', 'A', 'S'));
+
+      CREATE TABLE mailbox (
+        id TEXT PRIMARY KEY,
+        character_id TEXT NOT NULL REFERENCES characters(id),
+        kind TEXT NOT NULL CHECK (kind IN ('gold', 'item')),
+        gold INTEGER NOT NULL DEFAULT 0 CHECK (gold >= 0),
+        item TEXT,
+        note TEXT NOT NULL,
+        created_at INTEGER NOT NULL,
+        claimed_at INTEGER
+      );
+      CREATE INDEX mailbox_character ON mailbox(character_id, claimed_at);
+
+      -- 拍賣:真人之間的交易。物品與金幣都在拍賣期間託管。
+      CREATE TABLE auctions (
+        id TEXT PRIMARY KEY,
+        seller_id TEXT NOT NULL REFERENCES characters(id),
+        item TEXT NOT NULL,
+        item_name TEXT NOT NULL,
+        slot TEXT NOT NULL,
+        rarity TEXT NOT NULL,
+        item_level INTEGER NOT NULL,
+        start_price INTEGER NOT NULL CHECK (start_price >= 1),
+        buyout_price INTEGER,
+        current_bid INTEGER NOT NULL DEFAULT 0 CHECK (current_bid >= 0),
+        high_bidder TEXT REFERENCES characters(id),
+        bid_count INTEGER NOT NULL DEFAULT 0,
+        extends INTEGER NOT NULL DEFAULT 0,
+        ends_at INTEGER NOT NULL,
+        status TEXT NOT NULL CHECK (status IN ('active', 'sold', 'expired', 'cancelled')),
+        created_at INTEGER NOT NULL,
+        settled_at INTEGER
+      );
+      CREATE INDEX auctions_active ON auctions(status, ends_at);
+      CREATE INDEX auctions_seller ON auctions(seller_id, status);
+      CREATE INDEX auctions_bidder ON auctions(high_bidder, status);
+
+      CREATE TABLE guilds (
+        id TEXT PRIMARY KEY,
+        name TEXT NOT NULL UNIQUE,
+        leader_id TEXT NOT NULL REFERENCES characters(id),
+        notice TEXT NOT NULL DEFAULT '',
+        donated_total INTEGER NOT NULL DEFAULT 0 CHECK (donated_total >= 0),
+        created_at INTEGER NOT NULL
+      );
+
+      -- character_id 是主鍵:一個角色同時只能在一個公會
+      CREATE TABLE guild_members (
+        character_id TEXT PRIMARY KEY REFERENCES characters(id),
+        guild_id TEXT NOT NULL REFERENCES guilds(id),
+        role TEXT NOT NULL CHECK (role IN ('leader', 'officer', 'member')),
+        joined_at INTEGER NOT NULL,
+        donated INTEGER NOT NULL DEFAULT 0 CHECK (donated >= 0)
+      );
+      CREATE INDEX guild_members_guild ON guild_members(guild_id);
+
+      CREATE TABLE guild_messages (
+        id TEXT PRIMARY KEY,
+        guild_id TEXT NOT NULL REFERENCES guilds(id),
+        character_id TEXT NOT NULL REFERENCES characters(id),
+        text TEXT NOT NULL,
+        created_at INTEGER NOT NULL
+      );
+      CREATE INDEX guild_messages_guild ON guild_messages(guild_id, created_at DESC);
+
+      CREATE TABLE achievements (
+        character_id TEXT NOT NULL REFERENCES characters(id),
+        achievement_id TEXT NOT NULL,
+        progress INTEGER NOT NULL DEFAULT 0 CHECK (progress >= 0),
+        done_at INTEGER,
+        claimed_at INTEGER,
+        PRIMARY KEY (character_id, achievement_id)
+      );
+    `,
+  },
 ];
 
 export type Db = DatabaseSync;

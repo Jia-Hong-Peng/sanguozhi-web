@@ -121,6 +121,7 @@ export class ForgeService {
       const item: Item = generateItem(rng, cfg, affixes, { id: randomUUID(), template, itemLevel, rarity });
       this.g.insertItem(characterId, item, { location: 'bag', page: cell.page, cell: cell.cell });
       this.g.events.emit({ type: 'ItemCrafted', characterId });
+      if (template.unique) this.g.events.emit({ type: 'UniqueObtained', characterId });
       return { item };
     });
     return { item: res.item, forge: this.state(characterId), character: this.g.getOverview(characterId) };
@@ -163,6 +164,7 @@ export class ForgeService {
       let result: Item;
       if (success) {
         result = applyRefine(item, cfg);
+        this.g.events.emit({ type: 'ItemRefined', characterId, level: result.refine ?? 0 });
         // 條件更新:只有精煉等級沒變才寫入,避免同時精煉兩次
         const res = this.g.db
           .prepare("UPDATE items SET data = ? WHERE id = ? AND character_id = ? AND json_extract(data, '$.refine') IS ?")

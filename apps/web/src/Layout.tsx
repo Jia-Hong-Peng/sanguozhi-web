@@ -11,6 +11,8 @@ import { Shop } from './pages/Shop';
 import { Stable } from './pages/Stable';
 import { Tavern } from './pages/Tavern';
 import { Training } from './pages/Training';
+import { Auction } from './pages/Auction';
+import { Achievements, Guild, JadeMerchant, Leaderboard, Mailbox } from './pages/Social';
 
 const MENU = [
   { id: 'overview', label: '總覽' },
@@ -26,11 +28,17 @@ const MENU = [
   { id: 'forge', label: '鍛造爐' },
   { id: 'general', label: '南北雜貨' },
   { id: 'alchemist', label: '藥鋪' },
+  { id: 'auction', label: '拍賣行' },
+  { id: 'jade', label: '玉石商人' },
+  { id: 'guild', label: '公會' },
+  { id: 'leaderboard', label: '排行榜' },
+  { id: 'achievements', label: '成就' },
+  { id: 'mailbox', label: '郵箱' },
   { id: 'battles', label: '戰報' },
 ];
 
 /** 之後的階段才會開放,先顯示出來讓玩家知道遊戲的全貌。 */
-const LOCKED = ['玉石商人', '拍賣', '市集'];
+const LOCKED = ['市集'];
 
 function useHash(): string {
   const [h, setH] = useState(() => window.location.hash || '#/overview');
@@ -56,7 +64,7 @@ export function Layout() {
         <nav className="leftmenu" aria-label="主選單">
           {MENU.map((m) => (
             <a key={m.id} className={page === m.id || (page === 'battle' && m.id === 'battles') ? 'citybutton on' : 'citybutton'} href={`#/${m.id}`}>
-              {m.label}
+              {m.label}{m.id === 'mailbox' && char.mailCount > 0 ? ` (${char.mailCount})` : ''}
             </a>
           ))}
           <div className="menu-sep">之後開放</div>
@@ -78,6 +86,12 @@ export function Layout() {
           {page === 'armorsmith' && <Shop merchant="armorsmith" />}
           {page === 'general' && <Shop merchant="general" />}
           {page === 'alchemist' && <Shop merchant="alchemist" />}
+          {page === 'auction' && <Auction />}
+          {page === 'jade' && <JadeMerchant />}
+          {page === 'guild' && <Guild />}
+          {page === 'leaderboard' && <Leaderboard />}
+          {page === 'achievements' && <Achievements />}
+          {page === 'mailbox' && <Mailbox />}
           {page === 'battles' && <BattleList />}
           {page === 'battle' && route[1] && <BattleReport id={route[1]} />}
           {![...MENU.map((m) => m.id), 'battle'].includes(page) && <Overview />}

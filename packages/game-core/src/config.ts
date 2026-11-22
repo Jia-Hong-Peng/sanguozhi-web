@@ -120,6 +120,51 @@ export interface BalanceConfig {
     fameRankJump: number;
   };
   quests: { maxActive: number };
+  auction: {
+    durationsHours: number[];
+    maxListings: number;
+    /** 上架費 = 起標價 × listingFeePct(不退) */
+    listingFeePct: number;
+    /** 成交手續費 = 成交價 × saleFeePct(從賣家所得扣除) */
+    saleFeePct: number;
+    /** 每次加價至少是目前出價的這個比例 */
+    minIncrementPct: number;
+    /** 結標前這幾分鐘內有人出價,結標時間延長同樣長度 */
+    antiSnipeMinutes: number;
+    antiSnipeMaxExtends: number;
+    maxPrice: number;
+  };
+  guild: {
+    minLevel: number;
+    createCost: number;
+    nameMin: number;
+    nameMax: number;
+    baseMembers: number;
+    membersPerLevel: number;
+    maxLevel: number;
+    /** 公會等級 n 需要的累計捐獻 = levelDonation × n^levelExponent */
+    levelDonation: number;
+    levelExponent: number;
+    /** 每級公會等級,成員的金幣與經驗獎勵加成 */
+    goldBonusPerLevel: number;
+    expBonusPerLevel: number;
+    messageMax: number;
+    messageCooldownSeconds: number;
+    minDonation: number;
+  };
+  daily: {
+    /** 簽到金幣 = goldFights × 一場同等級出征的金幣 */
+    goldFights: number;
+    streakBonusPct: number;
+    streakCap: number;
+    /** 每連續簽到這麼多天,多給玉石 */
+    jadeEvery: number;
+    jadeAmount: number;
+    /** 兩次簽到至少間隔(小時) */
+    cooldownHours: number;
+    /** 超過這麼久沒簽到,連續天數歸零(小時) */
+    resetHours: number;
+  };
   party: {
     maxRounds: number;
     /** 防守方有盾兵時,一次攻擊直接打向盾兵的機率 */

@@ -3,6 +3,11 @@ import {
   ATTRS,
   activeTemporary,
   describePartyRounds,
+  activeEvents,
+  dailyCooldownMs,
+  eventMultipliers,
+  guildBonus,
+  guildLevel,
   msToNextOf,
   regenPoints,
   rollMaterialDrop,
@@ -44,7 +49,7 @@ import {
   type Slot,
   SLOTS,
 } from '@sgz/core';
-import { affixes, cities, enemies, itemTemplates, startCityId, startYear, starterWeaponTemplateId } from '@sgz/data';
+import { affixes, cities, enemies, itemTemplates, seasonalEvents, startCityId, startYear, starterWeaponTemplateId } from '@sgz/data';
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 import { transaction, type Db } from './db';
@@ -277,6 +282,24 @@ export class Game {
     return { cityId: r.city_id, traveling: false, to: null, arrivesAt: null };
   }
 
+  guildOf(characterId: string): { id: string; name: string; level: number; role: string } | null {
+    const row = this.db
+      .prepare('SELECT g.id, g.name, g.donated_total AS d, m.role FROM guild_members m JOIN guilds g ON g.id = m.guild_id WHERE m.character_id = ?')
+      .get(characterId) as { id: string; name: string; d: number; role: string } | undefined;
+    return row ? { id: row.id, name: row.name, level: guildLevel(row.d, this.cfg), role: row.role } : null;
+  }
+
+  /** 活動與公會對獎勵的加成。 */
+  rewardMult(characterId: string): { gold: number; exp: number; drop: number; month: number } {
+    const month = gameDate(this.now(), this.worldEpoch(), startYear).month;
+    const ev = eventMultipliers(seasonalEvents, month);
+    const row = this.db
+      .prepare('SELECT g.donated_total AS d FROM guild_members m JOIN guilds g ON g.id = m.guild_id WHERE m.character_id = ?')
+      .get(characterId) as { d: number } | undefined;
+    const gb = row ? guildBonus(guildLevel(row.d, this.cfg), this.cfg) : { gold: 0, exp: 0 };
+    return { gold: ev.gold * (1 + gb.gold), exp: ev.exp * (1 + gb.exp), drop: ev.drop, month };
+  }
+
   /** 旅行已到達就寫入資料庫。必須在交易內呼叫。 */
   settleTravel(characterId: string): void {
     const r = this.loadChar(characterId);
@@ -310,6 +333,7 @@ export class Game {
       .prepare('UPDATE characters SET level = ?, exp = ?, gold = gold + ?, fame = fame + ?, jade = jade + ?, hp = ?, hp_updated_at = ?, exp_points = ?, exp_points_updated_at = ? WHERE id = ?')
       .run(g.level, g.exp, rw.gold ?? 0, rw.fame ?? 0, rw.jade ?? 0, hp, now, live.ap.points, live.ap.updatedAt, characterId);
     if (g.levelsGained > 0) this.events.emit({ type: 'LevelReached', characterId, level: g.level });
+    if ((rw.fame ?? 0) > 0) this.events.emit({ type: 'FameChanged', characterId, fame: this.loadChar(characterId).fame });
     return { level: g.level, levelsGained: g.levelsGained };
   }
 
@@ -353,6 +377,10 @@ export class Game {
         },
       },
       materials: this.getMaterials(characterId),
+      mailCount: (this.db.prepare('SELECT COUNT(*) AS n FROM mailbox WHERE character_id = ? AND claimed_at IS NULL').get(characterId) as { n: number }).n,
+      dailyAvailable: r.daily_last_at === null || r.daily_last_at === undefined || now >= r.daily_last_at + dailyCooldownMs(this.cfg),
+      events: activeEvents(seasonalEvents, gameDate(now, this.worldEpoch(), startYear).month).map((e) => ({ id: e.id, name: e.name, description: e.description, goldMult: e.goldMult, expMult: e.expMult, dropMult: e.dropMult })),
+      guild: this.guildOf(characterId),
       city: { id: city.id, name: city.name },
       travel: cs.traveling ? { to: cs.to, toName: cities.find((c) => c.id === cs.to)?.name ?? '', arrivesAt: cs.arrivesAt } : null,
       rank: rankOf(r.fame).name,
@@ -559,10 +587,11 @@ export class Game {
       let levelsGained = 0;
       if (won) {
         const rw = computeRewards(rng, this.cfg, enemyDef, enemyLevel, r.level);
-        exp = rw.exp;
-        gold = rw.gold;
+        const mult = this.rewardMult(characterId);
+        exp = Math.round(rw.exp * mult.exp);
+        gold = Math.round(rw.gold * mult.gold);
         fame = rw.fame;
-        drop = rollLoot(rng, this.cfg, enemyDef, enemyLevel, itemTemplates, affixes, () => randomUUID());
+        drop = rollLoot(rng, this.cfg, enemyDef, enemyLevel, itemTemplates, affixes, () => randomUUID(), this.rewardMult(characterId).drop);
         const g = addExp(r.level, r.exp, exp, this.cfg);
         level = g.level;
         expTotal = g.exp;

@@ -87,6 +87,50 @@ const MIGRATIONS: Array<{ version: number; sql: string }> = [
       );
     `,
   },
+  {
+    version: 2,
+    sql: `
+      ALTER TABLE characters ADD COLUMN travel_to TEXT;
+      ALTER TABLE characters ADD COLUMN travel_arrives_at INTEGER;
+      ALTER TABLE characters ADD COLUMN arena_rank INTEGER NOT NULL DEFAULT 21;
+      ALTER TABLE characters ADD COLUMN arena_ready_at INTEGER NOT NULL DEFAULT 0;
+
+      -- 商店庫存:每個角色、每座城、每種商人各一份,定時刷新
+      CREATE TABLE merchant_stock (
+        character_id TEXT NOT NULL REFERENCES characters(id),
+        merchant_key TEXT NOT NULL,
+        refresh_at INTEGER NOT NULL,
+        stock_level INTEGER NOT NULL,
+        items TEXT NOT NULL,
+        PRIMARY KEY (character_id, merchant_key)
+      );
+
+      CREATE TABLE quests (
+        character_id TEXT NOT NULL REFERENCES characters(id),
+        template_id TEXT NOT NULL,
+        progress INTEGER NOT NULL DEFAULT 0 CHECK (progress >= 0),
+        status TEXT NOT NULL CHECK (status IN ('active', 'ready', 'claimed')),
+        accepted_at INTEGER NOT NULL,
+        claimed_at INTEGER,
+        PRIMARY KEY (character_id, template_id)
+      );
+
+      CREATE TABLE consumables (
+        character_id TEXT NOT NULL REFERENCES characters(id),
+        kind TEXT NOT NULL,
+        count INTEGER NOT NULL CHECK (count >= 0),
+        PRIMARY KEY (character_id, kind)
+      );
+
+      CREATE TABLE effects (
+        character_id TEXT NOT NULL REFERENCES characters(id),
+        attr TEXT NOT NULL,
+        amount INTEGER NOT NULL,
+        expires_at INTEGER NOT NULL,
+        PRIMARY KEY (character_id, attr)
+      );
+    `,
+  },
 ];
 
 export type Db = DatabaseSync;

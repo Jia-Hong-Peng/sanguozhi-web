@@ -9,3 +9,5 @@ export * from './report';
 export * from './equipment';
 export * from './enemies';
 export * from './inventory';
+export * from './consumables';
+export * from './world';

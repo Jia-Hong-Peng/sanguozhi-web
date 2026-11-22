@@ -1,3 +1,4 @@
+import { Apothecary, ArenaScene, Market, Smith, Stable, Tavern } from './Scenes2';
 import type { Slot } from '@sgz/core';
 
 /** 原創 SVG 美術。全部是簡化的剪影風格,沒有使用任何外部素材。 */
@@ -96,6 +97,53 @@ export function EnemyIcon({ art, size = 64 }: { art: string; size?: number }) {
           <rect x="51" y="52" width="6" height="8" fill="#5a3b2a" />
         </svg>
       );
+    case 'tiger':
+      return (
+        <svg {...common} aria-label="猛虎">
+          <path d="M6 44 Q18 20 40 26 L52 16 L56 30 L60 34 L52 42 Q34 54 6 44 Z" fill="#c8802a" />
+          <path d="M16 34 L22 44 M26 30 L32 42 M36 30 L40 40" stroke="#2a1a12" strokeWidth="3" />
+          <rect x="14" y="44" width="4" height="12" fill="#a8641a" />
+          <rect x="36" y="44" width="4" height="12" fill="#a8641a" />
+          <circle cx="50" cy="28" r="2" fill="#2a1a12" />
+        </svg>
+      );
+    case 'soldier':
+    case 'turban':
+    case 'brute':
+    case 'ranger':
+    case 'chief':
+    case 'officer': {
+      const colors = {
+        soldier: ['#5a6a3a', '#8a7a4a'],
+        turban: ['#a8a02a', '#e0c030'],
+        brute: ['#6a3a2a', '#3b2a1a'],
+        ranger: ['#2f4a5a', '#3b2a1a'],
+        chief: ['#7a1e12', '#c9a24a'],
+        officer: ['#4f3a5a', '#c8c0a8'],
+      } as const;
+      const [body, head] = colors[art];
+      const big = art === 'brute' || art === 'chief';
+      return (
+        <svg {...common} aria-label="敵人">
+          <path d={big ? 'M8 62 Q10 34 32 32 Q54 34 56 62 Z' : 'M14 62 Q16 38 32 36 Q48 38 50 62 Z'} fill={body} />
+          <circle cx="32" cy="22" r={big ? 12 : 10} fill="#c99a6a" />
+          <path d={art === 'turban' ? 'M20 20 Q32 4 44 20 Z' : 'M20 20 Q32 6 44 20 L40 20 Q32 12 24 20 Z'} fill={head} />
+          {art === 'officer' && <rect x="30" y="2" width="4" height="12" fill="#8b2a1e" />}
+          {art === 'chief' && <path d="M20 12 L26 4 L32 10 L38 4 L44 12 Z" fill="#e0c030" />}
+          <path d={art === 'ranger' ? 'M54 22 L58 58' : 'M52 18 L56 56'} stroke="#b0b0b8" strokeWidth="3" />
+          {(art === 'soldier' || art === 'officer') && <circle cx="14" cy="46" r="8" fill="#6b5a3a" stroke="#3b2a1a" strokeWidth="2" />}
+        </svg>
+      );
+    }
+    case 'cavalry':
+      return (
+        <svg {...common} aria-label="騎兵">
+          <path d="M8 46 Q12 30 28 32 L40 22 L44 30 L56 34 L52 44 L50 58 L44 58 L42 48 L22 48 L20 58 L14 58 Z" fill="#6a4a2a" />
+          <rect x="28" y="10" width="10" height="20" rx="4" fill="#3d4a52" />
+          <circle cx="33" cy="8" r="5" fill="#c99a6a" />
+          <path d="M40 4 L44 36" stroke="#b0b0b8" strokeWidth="2.5" />
+        </svg>
+      );
     default:
       return (
         <svg {...common}>
@@ -124,7 +172,7 @@ export function SlotIcon({ slot, color = '#3b2a1a', size = 36 }: { slot: Slot; c
   );
 }
 
-export type SceneKind = 'gate' | 'suburb' | 'dojo' | 'battle';
+export type SceneKind = 'gate' | 'suburb' | 'dojo' | 'battle' | 'stable' | 'tavern' | 'arena' | 'smith' | 'market' | 'apothecary';
 
 /** 頁面頂部的場景橫幅。簡化的原創插畫。 */
 export function Scene({ kind, title }: { kind: SceneKind; title: string }) {
@@ -135,6 +183,12 @@ export function Scene({ kind, title }: { kind: SceneKind; title: string }) {
         {kind === 'suburb' && <Suburb />}
         {kind === 'dojo' && <Dojo />}
         {kind === 'battle' && <Suburb dusk />}
+        {kind === 'stable' && <Stable />}
+        {kind === 'tavern' && <Tavern />}
+        {kind === 'arena' && <ArenaScene />}
+        {kind === 'smith' && <Smith />}
+        {kind === 'market' && <Market />}
+        {kind === 'apothecary' && <Apothecary />}
       </svg>
       <div className="scene-title">{title}</div>
     </div>

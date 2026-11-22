@@ -35,6 +35,16 @@ export const itemTemplates: ItemTemplate[] = [
   { id: 'rng_hongyu', name: '紅玉戒', slot: 'ring', minLevel: 8, maxLevel: 25, weight: 6, power: 0 },
   { id: 'amu_yupei', name: '玉佩', slot: 'amulet', minLevel: 1, maxLevel: 12, weight: 6, power: 0 },
   { id: 'amu_biyu', name: '碧玉佩', slot: 'amulet', minLevel: 8, maxLevel: 25, weight: 6, power: 0 },
+  // 高階(20 級以後)
+  { id: 'wpn_qilinya', name: '麒麟牙', slot: 'weapon', minLevel: 18, maxLevel: 35, weight: 8, power: 17 },
+  { id: 'wpn_liuxing', name: '流星鎚', slot: 'weapon', minLevel: 24, maxLevel: 40, weight: 8, power: 21 },
+  { id: 'shd_xuandun', name: '玄鐵盾', slot: 'shield', minLevel: 20, maxLevel: 40, weight: 6, power: 11, block: 0.14 },
+  { id: 'hlm_hutou', name: '虎頭盔', slot: 'helmet', minLevel: 20, maxLevel: 40, weight: 6, power: 10 },
+  { id: 'chs_xuanjia', name: '玄甲', slot: 'chest', minLevel: 22, maxLevel: 40, weight: 6, power: 16 },
+  { id: 'glv_tiehushou', name: '鐵護手', slot: 'gloves', minLevel: 18, maxLevel: 40, weight: 8, power: 8 },
+  { id: 'bts_tiexue', name: '鐵靴', slot: 'boots', minLevel: 18, maxLevel: 40, weight: 8, power: 8 },
+  { id: 'rng_biyu', name: '碧玉戒', slot: 'ring', minLevel: 20, maxLevel: 40, weight: 6, power: 0 },
+  { id: 'amu_baiyu', name: '白玉環', slot: 'amulet', minLevel: 20, maxLevel: 40, weight: 6, power: 0 },
 ];
 
 export const affixes: Affix[] = [

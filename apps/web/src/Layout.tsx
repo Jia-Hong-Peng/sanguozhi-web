@@ -1,19 +1,30 @@
 import { useEffect, useState } from 'react';
 import { formatDuration, useGame, useTick } from './game';
-import { Overview } from './pages/Overview';
-import { Expedition } from './pages/Expedition';
-import { Training } from './pages/Training';
+import { Arena } from './pages/Arena';
 import { BattleList, BattleReport } from './pages/Battles';
+import { Expedition } from './pages/Expedition';
+import { Overview } from './pages/Overview';
+import { Shop } from './pages/Shop';
+import { Stable } from './pages/Stable';
+import { Tavern } from './pages/Tavern';
+import { Training } from './pages/Training';
 
 const MENU = [
-  { id: 'overview', label: '總覽', hash: '#/overview' },
-  { id: 'expedition', label: '出征', hash: '#/expedition' },
-  { id: 'training', label: '訓練道場', hash: '#/training' },
-  { id: 'battles', label: '戰報', hash: '#/battles' },
+  { id: 'overview', label: '總覽' },
+  { id: 'expedition', label: '出征' },
+  { id: 'stable', label: '馬廄' },
+  { id: 'arena', label: '比武擂台' },
+  { id: 'tavern', label: '酒館' },
+  { id: 'training', label: '訓練道場' },
+  { id: 'weaponsmith', label: '兵器鐵匠' },
+  { id: 'armorsmith', label: '盔甲鐵匠' },
+  { id: 'general', label: '南北雜貨' },
+  { id: 'alchemist', label: '藥鋪' },
+  { id: 'battles', label: '戰報' },
 ];
 
 /** 之後的階段才會開放,先顯示出來讓玩家知道遊戲的全貌。 */
-const LOCKED = ['馬廄', '比武擂台', '酒館', '兵器鐵匠', '盔甲鐵匠', '南北雜貨', '玉石商人', '拍賣', '市集'];
+const LOCKED = ['玉石商人', '拍賣', '市集'];
 
 function useHash(): string {
   const [h, setH] = useState(() => window.location.hash || '#/overview');
@@ -34,10 +45,11 @@ export function Layout() {
   return (
     <div className="shell">
       <Header />
+      {char.travel && <TravelBanner />}
       <div className="main">
         <nav className="leftmenu" aria-label="主選單">
           {MENU.map((m) => (
-            <a key={m.id} className={page === m.id || (page === 'battle' && m.id === 'battles') ? 'citybutton on' : 'citybutton'} href={m.hash}>
+            <a key={m.id} className={page === m.id || (page === 'battle' && m.id === 'battles') ? 'citybutton on' : 'citybutton'} href={`#/${m.id}`}>
               {m.label}
             </a>
           ))}
@@ -49,15 +61,38 @@ export function Layout() {
         <main className="content">
           {page === 'overview' && <Overview />}
           {page === 'expedition' && <Expedition />}
+          {page === 'stable' && <Stable />}
+          {page === 'arena' && <Arena />}
+          {page === 'tavern' && <Tavern />}
           {page === 'training' && <Training />}
+          {page === 'weaponsmith' && <Shop merchant="weaponsmith" />}
+          {page === 'armorsmith' && <Shop merchant="armorsmith" />}
+          {page === 'general' && <Shop merchant="general" />}
+          {page === 'alchemist' && <Shop merchant="alchemist" />}
           {page === 'battles' && <BattleList />}
           {page === 'battle' && route[1] && <BattleReport id={route[1]} />}
-          {!['overview', 'expedition', 'training', 'battles', 'battle'].includes(page) && <Overview />}
+          {![...MENU.map((m) => m.id), 'battle'].includes(page) && <Overview />}
         </main>
       </div>
       <footer className="foot">
         {char.name} · <button className="link" onClick={logout}>登出</button>
       </footer>
+    </div>
+  );
+}
+
+function TravelBanner() {
+  const { char, fetchedAt, refresh } = useGame();
+  useTick();
+  const t = char.travel!;
+  const remain = t.arrivesAt - (char.serverTime + (Date.now() - fetchedAt));
+  useEffect(() => {
+    if (remain > 0) return;
+    void refresh().catch(() => {});
+  }, [remain <= 0]); // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+    <div className="travel-banner">
+      旅途中:前往 {t.toName},還要 {formatDuration(Math.max(0, remain))}。
     </div>
   );
 }
@@ -73,6 +108,7 @@ function Header() {
     <header className="header">
       <div className="logo small">三國志</div>
       <div className="stats">
+        <Stat label="官職" value={char.rank} />
         <Stat label="等級" value={char.level} />
         <Stat label="名聲" value={char.fame.toLocaleString()} />
         <Stat label="持有金" value={char.gold.toLocaleString()} />
@@ -91,7 +127,7 @@ function Header() {
         </div>
       </div>
       <div className="date">
-        {d.year}年 {d.month}月 {d.day}日 {d.season} {char.city.name}
+        {d.year}年 {d.month}月 {d.day}日 {d.season} {char.travel ? `前往${char.travel.toName}` : char.city.name}
       </div>
     </header>
   );

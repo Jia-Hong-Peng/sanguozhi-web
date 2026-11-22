@@ -190,3 +190,43 @@ function runCombat(input: CombatInput): CombatResult;
 - 沒有排程器:所有計時都在讀取時補算,不依賴背景工作。
 - 在 Windows、Node 24、專案路徑含中文時,`fs.rmSync`(包括 Vite 的 `emptyOutDir`)會讓 Node 程序直接當機。所以建置前改用 `scripts/clean.mjs` 以系統指令清除 `dist`,並把 `emptyOutDir` 關掉。
 - 部署方式(本機、雲端)尚未決定。
+
+## 12. 階段 2 的結構
+
+### 服務拆分
+
+`apps/server/src/game.ts` 的 `Game` 類別保留角色、出征、背包、訓練與所有共用的底層(`run` 交易包裝、`liveState`、`award` 發獎、`cityState` 旅行狀態、事件匯流排)。新功能是獨立的服務,各自持有一個 `Game`:
+
+| 檔案 | 責任 |
+|---|---|
+| `travel.ts` | 馬廄:城池圖、費用、旅行 |
+| `shops.ts` | 四種商人、庫存產生與刷新、購買 |
+| `consumables.ts` | 道具數量、使用、限時效果 |
+| `quests.ts` | 任務清單、接、領獎;訂閱事件更新進度 |
+| `arena.ts` | 擂台名次、挑戰、冷卻 |
+| `events.ts` | 同步事件匯流排(在發出事件的同一個交易內處理) |
+
+### 資料庫(遷移 2)
+
+`characters` 加了 `travel_to`、`travel_arrives_at`、`arena_rank`、`arena_ready_at`;新表 `merchant_stock`(每角色每城每商人一份)、`quests`、`consumables`、`effects`。
+
+### 核心與資料
+
+- `game-core` 新增:`priceFor` / `itemPrice` / `generateStock`(商店)、`consumables.ts`(回復量、增益量、價格、有效中的暫時加成)、`world.ts`(BFS 跳數、旅行費用與時間、冷卻、官職)。
+- `game-data` 新增:`quests.ts`、`arena.ts`、`consumables.ts`;`world.ts` 擴充成 6 座城與 19 種敵人;`items.ts` 擴充高階範本。
+- 所有新數值都在 `balance.ts` 的 `shop`、`consumables`、`travel`、`arena`、`quests` 區塊。
+
+### 新增 API
+
+| 路徑 | 說明 |
+|---|---|
+| `GET /api/world`、`POST /api/world/travel` | 城池與旅行 |
+| `GET /api/shops/:merchant`、`POST /api/shops/:merchant/buy` | 商店(`weaponsmith` / `armorsmith` / `general` / `alchemist`) |
+| `GET /api/quests`、`POST /api/quests/:id/accept`、`/claim` | 任務 |
+| `GET /api/arena`、`POST /api/arena/challenge` | 擂台 |
+| `GET /api/items`、`POST /api/items/use` | 道具 |
+
+### 一致性
+
+- 商店購買、任務領獎、擂台冷卻、道具使用全部用條件式 `UPDATE`(例如 `WHERE gold >= ?`、`WHERE status = 'ready'`、`WHERE count >= 1`),影響筆數不是 1 就整筆回滾。
+- 所有會改資料的請求照樣支援冪等鍵。

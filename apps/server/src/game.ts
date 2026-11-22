@@ -1,7 +1,10 @@
 import { randomBytes, randomInt, randomUUID, scryptSync, timingSafeEqual } from 'node:crypto';
 import {
   ATTRS,
+  activeTemporary,
   addExp,
+  rankOf,
+  type Effect,
   attributeDetails,
   bagCapacity,
   buildEnemyCombatant,
@@ -35,7 +38,10 @@ import {
   SLOTS,
 } from '@sgz/core';
 import { affixes, cities, enemies, itemTemplates, startCityId, startYear, starterWeaponTemplateId } from '@sgz/data';
+
+const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 import { transaction, type Db } from './db';
+import { EventBus } from './events';
 import { GameError } from './errors';
 
 type Row = Record<string, any>;
@@ -63,7 +69,8 @@ export class Game {
   readonly db: Db;
   readonly cfg: BalanceConfig;
   private readonly clock: () => number;
-  private readonly seedSource: () => number;
+  readonly events = new EventBus();
+  readonly seedSource: () => number;
 
   constructor(opts: GameOptions) {
     this.db = opts.db;
@@ -78,7 +85,7 @@ export class Game {
     return this.clock();
   }
 
-  private worldEpoch(): number {
+  worldEpoch(): number {
     const r = this.db.prepare("SELECT value FROM meta WHERE key = 'world_epoch'").get() as Row;
     return Number(r.value);
   }
@@ -112,7 +119,7 @@ export class Game {
     return { token: this.newSession(acc.id) };
   }
 
-  private newSession(accountId: string): string {
+  newSession(accountId: string): string {
     const token = randomBytes(32).toString('hex');
     this.db.prepare('INSERT INTO sessions (token, account_id, created_at) VALUES (?, ?, ?)').run(token, accountId, this.now());
     return token;
@@ -181,17 +188,17 @@ export class Game {
 
   // ---------------------------------------------------------------- 讀取
 
-  private loadChar(id: string): Row {
+  loadChar(id: string): Row {
     const r = this.db.prepare('SELECT * FROM characters WHERE id = ?').get(id) as Row | undefined;
     if (!r) throw new GameError('NO_CHARACTER', '找不到武將', 404);
     return r;
   }
 
-  private trainedOf(r: Row): AttrRecord {
+  trainedOf(r: Row): AttrRecord {
     return { str: r.t_str, dex: r.t_dex, agi: r.t_agi, con: r.t_con, cha: r.t_cha, int: r.t_int };
   }
 
-  private loadItems(characterId: string): ItemRow[] {
+  loadItems(characterId: string): ItemRow[] {
     const rows = this.db.prepare('SELECT * FROM items WHERE character_id = ?').all(characterId) as Row[];
     return rows.map((r) => ({
       item: { ...(JSON.parse(r.data) as Item), id: r.id },
@@ -202,17 +209,17 @@ export class Game {
     }));
   }
 
-  private equippedOf(items: ItemRow[]): Equipped {
+  equippedOf(items: ItemRow[]): Equipped {
     const e: Equipped = {};
     for (const it of items) if (it.location === 'equip' && it.slot) e[it.slot] = it.item;
     return e;
   }
 
-  private bagCells(items: ItemRow[]): Cell[] {
+  bagCells(items: ItemRow[]): Cell[] {
     return items.filter((i) => i.location === 'bag').map((i) => ({ page: i.page!, cell: i.cell! }));
   }
 
-  private insertItem(
+  insertItem(
     characterId: string,
     item: Item,
     where: { location: 'bag'; page: number; cell: number } | { location: 'equip'; slot: Slot },
@@ -228,14 +235,66 @@ export class Game {
       );
   }
 
+  loadEffects(characterId: string): Effect[] {
+    const rows = this.db.prepare('SELECT attr, amount, expires_at FROM effects WHERE character_id = ?').all(characterId) as Row[];
+    return rows.map((r) => ({ attr: r.attr as Attr, amount: r.amount as number, expiresAt: r.expires_at as number }));
+  }
+
   /** 套用時間回復後的即時狀態(只算,不寫入)。 */
-  private liveState(r: Row, equipped: Equipped, now: number) {
+  liveState(r: Row, equipped: Equipped, now: number) {
     const trained = this.trainedOf(r);
-    const attrs = attributeDetails({ level: r.level, trained, equipped }, this.cfg);
+    const effects = this.loadEffects(r.id);
+    const temp = activeTemporary(effects, now);
+    const attrs = attributeDetails({ level: r.level, trained, equipped, temporary: temp }, this.cfg);
     const max = maxHp(r.level, attrs.con.effective, this.cfg);
     const ap = regenExpeditionPoints({ points: r.exp_points, updatedAt: r.exp_points_updated_at }, now, this.cfg);
     const hp = regenHp({ hp: r.hp, updatedAt: r.hp_updated_at }, now, max, attrs.int.effective, this.cfg);
-    return { trained, attrs, max, ap, hp };
+    return { trained, attrs, max, ap, hp, temp, effects: effects.filter((e) => e.expiresAt > now) };
+  }
+
+  /** 目前所在城池;旅行中則回傳目的地與到達時間。 */
+  cityState(r: Row, now: number): { cityId: string; traveling: boolean; to: string | null; arrivesAt: number | null } {
+    if (r.travel_to && r.travel_arrives_at != null) {
+      if (now >= r.travel_arrives_at) return { cityId: r.travel_to, traveling: false, to: null, arrivesAt: null };
+      return { cityId: r.city_id, traveling: true, to: r.travel_to, arrivesAt: r.travel_arrives_at };
+    }
+    return { cityId: r.city_id, traveling: false, to: null, arrivesAt: null };
+  }
+
+  /** 旅行已到達就寫入資料庫。必須在交易內呼叫。 */
+  settleTravel(characterId: string): void {
+    const r = this.loadChar(characterId);
+    if (r.travel_to && r.travel_arrives_at != null && this.now() >= r.travel_arrives_at) {
+      this.db
+        .prepare('UPDATE characters SET city_id = travel_to, travel_to = NULL, travel_arrives_at = NULL WHERE id = ?')
+        .run(characterId);
+    }
+  }
+
+  /** 需要在城裡才能做的事:旅行中不行。 */
+  requireInCity(r: Row): string {
+    const st = this.cityState(r, this.now());
+    if (st.traveling) throw new GameError('TRAVELING', '旅途中,抵達後才能這麼做');
+    return st.cityId;
+  }
+
+  /** 統一發放獎勵(經驗、金幣、名聲、玉石),處理升級與生命。必須在交易內呼叫。 */
+  award(characterId: string, rw: { exp?: number; gold?: number; fame?: number; jade?: number }) {
+    const r = this.loadChar(characterId);
+    const equipped = this.equippedOf(this.loadItems(characterId));
+    const now = this.now();
+    const live = this.liveState(r, equipped, now);
+    const g = addExp(r.level, r.exp, rw.exp ?? 0, this.cfg);
+    let hp = live.hp.hp;
+    if (g.levelsGained > 0) {
+      const newMax = maxHp(g.level, live.attrs.con.effective, this.cfg);
+      hp = Math.min(newMax, hp + (newMax - live.max));
+    }
+    this.db
+      .prepare('UPDATE characters SET level = ?, exp = ?, gold = gold + ?, fame = fame + ?, jade = jade + ?, hp = ?, hp_updated_at = ?, exp_points = ?, exp_points_updated_at = ? WHERE id = ?')
+      .run(g.level, g.exp, rw.gold ?? 0, rw.fame ?? 0, rw.jade ?? 0, hp, now, live.ap.points, live.ap.updatedAt, characterId);
+    if (g.levelsGained > 0) this.events.emit({ type: 'LevelReached', characterId, level: g.level });
+    return { level: g.level, levelsGained: g.levelsGained };
   }
 
   getOverview(characterId: string) {
@@ -244,8 +303,9 @@ export class Game {
     const equipped = this.equippedOf(items);
     const now = this.now();
     const live = this.liveState(r, equipped, now);
-    const combatant = buildPlayerCombatant({ name: r.name, level: r.level, trained: live.trained, equipped }, this.cfg);
-    const city = cities.find((c) => c.id === r.city_id)!;
+    const combatant = buildPlayerCombatant({ name: r.name, level: r.level, trained: live.trained, equipped, temporary: live.temp }, this.cfg);
+    const cs = this.cityState(r, now);
+    const city = cities.find((c) => c.id === cs.cityId)!;
     return {
       serverTime: now,
       id: r.id as string,
@@ -272,6 +332,9 @@ export class Game {
         },
       },
       city: { id: city.id, name: city.name },
+      travel: cs.traveling ? { to: cs.to, toName: cities.find((c) => c.id === cs.to)?.name ?? '', arrivesAt: cs.arrivesAt } : null,
+      rank: rankOf(r.fame).name,
+      effects: live.effects.map((e) => ({ attr: e.attr, amount: e.amount, expiresAt: e.expiresAt })),
       date: gameDate(now, this.worldEpoch(), startYear),
       attributes: live.attrs,
       combat: {
@@ -289,7 +352,7 @@ export class Game {
   // ---------------------------------------------------------------- 冪等包裝
 
   /** 在交易內執行,並以冪等鍵擋掉重複送出的請求。 */
-  private run<T>(characterId: string, key: string | undefined, fn: () => T): T {
+  run<T>(characterId: string, key: string | undefined, fn: () => T): T {
     return transaction(this.db, () => {
       if (key) {
         const prev = this.db
@@ -332,7 +395,7 @@ export class Game {
   }
 
   /** 把即時的生命與點數寫回資料庫(屬性或裝備改變會影響最大生命,先結算再改)。 */
-  private settleVitals(characterId: string): void {
+  settleVitals(characterId: string): void {
     const r = this.loadChar(characterId);
     const equipped = this.equippedOf(this.loadItems(characterId));
     const live = this.liveState(r, equipped, this.now());
@@ -348,11 +411,13 @@ export class Game {
     const items = this.loadItems(characterId);
     const equipped = this.equippedOf(items);
     const live = this.liveState(r, equipped, this.now());
-    const player = buildPlayerCombatant({ name: r.name, level: r.level, trained: live.trained, equipped, hp: Math.floor(live.hp.hp) }, this.cfg);
-    const city = cities.find((c) => c.id === r.city_id)!;
+    const player = buildPlayerCombatant({ name: r.name, level: r.level, trained: live.trained, equipped, temporary: live.temp, hp: Math.floor(live.hp.hp) }, this.cfg);
+    const cs = this.cityState(r, this.now());
+    const city = cities.find((c) => c.id === cs.cityId)!;
     const cap = bagCapacity(this.cfg);
     return {
       city: { id: city.id, name: city.name },
+      traveling: cs.traveling,
       points: live.ap.points,
       minHp: Math.ceil(live.max * this.cfg.hp.minFightPct),
       bagFree: cap - this.bagCells(items).length,
@@ -365,7 +430,7 @@ export class Game {
         enemies: enemies
           .filter((e) => e.regionId === reg.id)
           .map((e) => {
-            const lv = Math.min(e.levelMax, Math.max(e.levelMin, r.level));
+            const lv = clamp(r.level, e.levelMin, e.levelMax);
             const enemy = buildEnemyCombatant(e, lv, this.cfg);
             // 以目前的生命估算勝算(生命低時勝算也會低),固定種子所以每次顯示一致
             let wins = 0;
@@ -403,7 +468,9 @@ export class Game {
       const live = this.liveState(r, equipped, now);
 
       // 驗證
-      const city = cities.find((c) => c.id === r.city_id)!;
+      const cityId = this.requireInCity(r);
+      this.settleTravel(characterId);
+      const city = cities.find((c) => c.id === cityId)!;
       const region = city.regions.find((x) => x.id === enemyDef.regionId);
       if (!region) throw new GameError('WRONG_CITY', '這個敵人不在你所在的城池');
       if (r.level < region.unlockLevel || r.level < enemyDef.unlockLevel)
@@ -418,10 +485,11 @@ export class Game {
       // 戰鬥
       const seed = this.seedSource();
       const rng = createRng(seed);
-      const enemyLevel = rng.int(enemyDef.levelMin, enemyDef.levelMax);
+      // 敵人的等級跟著玩家走(上下 1 級),但不超出這種敵人的等級範圍
+      const enemyLevel = clamp(r.level + rng.int(-1, 1), enemyDef.levelMin, enemyDef.levelMax);
       const hpBefore = Math.max(1, Math.floor(live.hp.hp));
       const player = buildPlayerCombatant(
-        { name: r.name, level: r.level, trained: live.trained, equipped, hp: hpBefore },
+        { name: r.name, level: r.level, trained: live.trained, equipped, temporary: live.temp, hp: hpBefore },
         this.cfg,
       );
       const enemy = buildEnemyCombatant(enemyDef, enemyLevel, this.cfg);
@@ -470,6 +538,15 @@ export class Game {
       if (Number(res.changes) !== 1) throw new GameError('CONFLICT', '資料已變動,請重試', 409);
 
       if (drop) this.insertItem(characterId, drop, { location: 'bag', page: slot.page, cell: slot.cell });
+
+      // 事件:任務等系統訂閱這些
+      this.events.emit({ type: 'ExpeditionCompleted', characterId });
+      if (won) {
+        this.events.emit({ type: 'BattleWon', characterId, source: 'expedition' });
+        this.events.emit({ type: 'MonsterDefeated', characterId, enemyId: enemyDef.id, boss: !!enemyDef.boss });
+        if (drop) this.events.emit({ type: 'ItemObtained', characterId, count: 1 });
+        if (levelsGained > 0) this.events.emit({ type: 'LevelReached', characterId, level });
+      }
 
       const battleId = randomUUID();
       const report = {
@@ -548,7 +625,7 @@ export class Game {
     };
   }
 
-  private bagItem(characterId: string, itemId: string): ItemRow {
+  bagItem(characterId: string, itemId: string): ItemRow {
     const it = this.loadItems(characterId).find((i) => i.item.id === itemId);
     if (!it) throw new GameError('NOT_FOUND', '找不到這件物品', 404);
     return it;
@@ -597,7 +674,7 @@ export class Game {
   }
 
   /** 換裝後最大生命可能變小,生命不能超過新上限。 */
-  private clampHp(characterId: string): void {
+  clampHp(characterId: string): void {
     const r = this.loadChar(characterId);
     const equipped = this.equippedOf(this.loadItems(characterId));
     const live = this.liveState(r, equipped, this.now());

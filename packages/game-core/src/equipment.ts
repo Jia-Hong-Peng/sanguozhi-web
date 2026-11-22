@@ -38,6 +38,19 @@ export interface Affix {
 
 const round3 = (v: number) => Math.round(v * 1000) / 1000;
 
+/** 商店買價。賣價是它的 sellRatio 倍。 */
+export function priceFor(slot: Slot, itemLevel: number, rarity: Rarity, cfg: BalanceConfig): number {
+  const S = cfg.shop;
+  return Math.max(
+    1,
+    Math.round(S.priceBase * Math.pow(Math.max(1, itemLevel), S.priceExponent) * cfg.loot.sellMult[rarity] * S.slotPrice[slot]),
+  );
+}
+
+export function itemPrice(item: Item, cfg: BalanceConfig): number {
+  return priceFor(item.slot, item.itemLevel, item.rarity, cfg);
+}
+
 export function itemAvailableAt(t: ItemTemplate, level: number): boolean {
   return level >= t.minLevel && level <= t.maxLevel;
 }
@@ -127,10 +140,7 @@ export function generateItem(
   }
 
   const name = `${prefix ?? ''}${t.name}${suffix ? `·${suffix}` : ''}`;
-  const sellValue = Math.max(
-    1,
-    Math.round(Math.pow(lvl, L.sellExponent) * L.sellBase * L.sellMult[rarity] * L.sellRatio),
-  );
+  const sellValue = Math.max(1, Math.round(priceFor(t.slot, lvl, rarity, cfg) * cfg.shop.sellRatio));
 
   return {
     id: spec.id,
@@ -208,4 +218,36 @@ export { equipmentAttrBonus };
 export function canEquip(item: Item, level: number): { ok: true } | { ok: false; reason: string } {
   if (level < item.levelReq) return { ok: false, reason: `需要等級 ${item.levelReq}` };
   return { ok: true };
+}
+
+/** 以權重擲稀有度(商店用,不吃掉落加成)。 */
+export function rollShopRarity(rng: Rng, cfg: BalanceConfig): Rarity {
+  const entries = Object.entries(cfg.shop.rarityWeights) as Array<[Rarity, number]>;
+  return rng.weighted(entries.filter(([, w]) => w > 0), ([, w]) => w)[0];
+}
+
+/**
+ * 產生商店庫存。同一個種子永遠得到同一批貨。
+ * levelBonus 是城池加成;只從 slots 指定的部位挑範本。
+ */
+export function generateStock(
+  rng: Rng,
+  cfg: BalanceConfig,
+  templates: readonly ItemTemplate[],
+  affixes: readonly Affix[],
+  opts: { playerLevel: number; levelBonus: number; slots: readonly Slot[]; size: number },
+  newId: () => string,
+): Item[] {
+  const [lo, hi] = cfg.shop.levelSpread;
+  const out: Item[] = [];
+  let guard = 0;
+  while (out.length < opts.size && guard++ < opts.size * 20) {
+    const slot = opts.slots[out.length % opts.slots.length]!;
+    const itemLevel = Math.max(1, opts.playerLevel + opts.levelBonus + rng.int(lo, hi));
+    const pool = templates.filter((t) => t.slot === slot && itemAvailableAt(t, itemLevel));
+    if (pool.length === 0) continue;
+    const template = rng.weighted(pool, (t) => t.weight);
+    out.push(generateItem(rng, cfg, affixes, { id: newId(), template, itemLevel, rarity: rollShopRarity(rng, cfg) }));
+  }
+  return out;
 }

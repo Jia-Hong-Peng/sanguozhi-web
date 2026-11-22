@@ -1,0 +1,21 @@
+/** 遊戲事件。任務、成就、統計都訂閱這些事件,不被 UI 或戰鬥程式直接呼叫。 */
+export type GameEvent =
+  | { type: 'MonsterDefeated'; characterId: string; enemyId: string; boss: boolean }
+  | { type: 'BattleWon'; characterId: string; source: 'expedition' | 'arena' }
+  | { type: 'ExpeditionCompleted'; characterId: string }
+  | { type: 'ItemObtained'; characterId: string; count: number }
+  | { type: 'LevelReached'; characterId: string; level: number }
+  | { type: 'ArenaWon'; characterId: string };
+
+export type Handler = (e: GameEvent) => void;
+
+/** 同步事件匯流排。處理器在發出事件的同一個交易內執行,所以狀態一起提交或一起回滾。 */
+export class EventBus {
+  private handlers: Handler[] = [];
+  on(h: Handler): void {
+    this.handlers.push(h);
+  }
+  emit(e: GameEvent): void {
+    for (const h of this.handlers) h(e);
+  }
+}

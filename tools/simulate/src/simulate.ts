@@ -18,6 +18,9 @@ import {
   computeRewards,
   createRng,
   generateItem,
+  generateStock,
+  itemPrice,
+  consumablePrice,
   hpPerHour,
   rollLoot,
   runCombat,
@@ -32,6 +35,11 @@ import {
 } from '@sgz/core';
 import { affixes, balance as cfg, enemies, itemTemplates, starterWeaponTemplateId } from '@sgz/data';
 
+const STATS: Array<{ gearSpent: number; potionSpent: number; income: number; fights: number }> = [];
+const SHOP = process.env.NO_SHOP !== '1';
+const FUND_SHARE = Number(process.env.FUND_SHARE ?? 0.35);
+const POTIONS = process.env.NO_POTIONS !== '1';
+const POTION_SHARE = Number(process.env.POTION_SHARE ?? 0.5);
 const SEEDS = Number(process.argv[2] ?? 24);
 const N = Number(process.argv[3] ?? 100);
 const MAX_LEVEL = 24; // 裝備範本到 25 級
@@ -48,7 +56,7 @@ function std(level: number, kind: 'normal' | 'boss' = 'normal'): EnemyDef {
     levelMax: level,
     unlockLevel: 1,
     tag: '標準',
-    mods: boss ? { hp: 1.35, dmg: 1.12, armor: 1.1 } : { hp: 1, dmg: 1, armor: 1 },
+    mods: boss ? { hp: 1.3, dmg: 1.1, armor: 1.05 } : { hp: 1, dmg: 1, armor: 1 },
     expMult: boss ? 2.5 : 1,
     goldMult: boss ? 3 : 1,
     dropMult: boss ? 2.5 : 1,
@@ -93,6 +101,44 @@ function winStats(level: number, trained: AttrRecord, equipped: Equipped, def: E
   return { win: wins / n, hpLost: lost / n, rounds: rounds / n, timeouts: timeouts / n };
 }
 
+const SHOPS: Array<{ slots: Slot[]; size: number }> = [
+  { slots: ['weapon'], size: cfg.shop.stockSize.weaponsmith },
+  { slots: ['helmet', 'chest', 'gloves', 'boots', 'shield'], size: cfg.shop.stockSize.armorsmith },
+  { slots: ['ring', 'amulet'], size: cfg.shop.stockSize.general },
+];
+
+/** 逛商店:最多花掉一半的錢,買「提升最多 ÷ 價格」的裝備,舊的賣掉。 */
+function visitShops(level: number, gold: number, equipped: Equipped, rng: ReturnType<typeof createRng>, ids: { n: number }) {
+  let stock: Item[] = [];
+  for (const sh of SHOPS) {
+    stock = stock.concat(
+      generateStock(rng, cfg, itemTemplates, affixes, { playerLevel: level, levelBonus: 0, slots: sh.slots, size: sh.size }, () => `s${ids.n++}`),
+    );
+  }
+  let spent = 0;
+  for (;;) {
+    let best: { item: Item; ratio: number } | null = null;
+    for (const it of stock) {
+      if (it.levelReq > level) continue;
+      const cur = equipped[it.slot as Slot];
+      const gain = score(it) - (cur ? score(cur) : 0);
+      const price = itemPrice(it, cfg);
+      if (gain <= 0 || price > gold * 0.5) continue;
+      const ratio = gain / price;
+      if (!best || ratio > best.ratio) best = { item: it, ratio };
+    }
+    if (!best) break;
+    const price = itemPrice(best.item, cfg);
+    gold -= price;
+    spent += price;
+    const old = equipped[best.item.slot as Slot];
+    if (old) gold += old.sellValue;
+    equipped[best.item.slot as Slot] = best.item;
+    stock = stock.filter((x) => x.id !== best!.item.id);
+  }
+  return { gold, spent };
+}
+
 /** 貪心玩家的成長過程。回傳每個等級開始時的狀態。 */
 function growth(seed: number): Snapshot[] {
   const rng = createRng(seed * 7919 + 13);
@@ -103,10 +149,23 @@ function growth(seed: number): Snapshot[] {
   const equipped: Equipped = { weapon: starterWeapon() };
   let fights = 0;
   let idc = 0;
+  const ids = { n: 0 };
+  let lastShop = -1;
+  let fund = 0; // 裝備基金:每場收入的一部分存起來專門買裝備
+  let gearSpent = 0;
+  let potionSpent = 0;
+  let income = 0;
   const snaps: Snapshot[] = [];
   let lastSnap = 0;
 
   while (level <= MAX_LEVEL && fights < 6000) {
+    // 每升一級、或每 12 場(商店 4 小時進一次貨)逛一次商店
+    if (SHOP && (level !== lastShop || fights % 12 === 0)) {
+      const v = visitShops(level, fund, equipped, rng, ids);
+      fund = v.gold;
+      gearSpent += v.spent;
+      lastShop = level;
+    }
     for (;;) {
       const options = (ATTRS as readonly Attr[])
         .filter((a) => trained[a] < trainCap(level, cfg))
@@ -139,9 +198,20 @@ function growth(seed: number): Snapshot[] {
     const enemy = buildEnemyCombatant(chosen, lv, cfg);
     const res = runCombat({ seed: rng.int(1, 2 ** 31 - 1), attacker: player, defender: enemy, config: cfg });
     fights++;
+    // 生命:假設一半靠時間回復、一半靠中型回復藥補(藥回復 60%)
+    if (POTIONS) {
+      const lostFrac = (player.maxHp - res.finalHp.a) / player.maxHp;
+      const price = consumablePrice({ kind: 'heal_medium', name: '', description: '', type: 'heal', size: 'medium' }, level, cfg);
+      const cost = Math.min(gold, Math.round((POTION_SHARE * lostFrac / cfg.consumables.heal.medium.pct) * price));
+      gold -= cost;
+      potionSpent += cost;
+    }
     if (res.winner === 'a') {
       const rw = computeRewards(rng, cfg, chosen, lv, level);
-      gold += rw.gold;
+      const toFund = SHOP ? Math.round(rw.gold * FUND_SHARE) : 0;
+      fund += toFund;
+      gold += rw.gold - toFund;
+      income += rw.gold;
       const g = addExp(level, exp, rw.exp, cfg);
       level = g.level;
       exp = g.exp;
@@ -153,6 +223,7 @@ function growth(seed: number): Snapshot[] {
       }
     }
   }
+  STATS.push({ gearSpent, potionSpent, income, fights });
   return snaps;
 }
 
@@ -166,6 +237,11 @@ const median = (xs: number[]) => {
 console.log(`模擬設定:${SEEDS} 個種子的貪心玩家,每格 ${N} 場,滿血開打。`);
 const runs = Array.from({ length: SEEDS }, (_, i) => growth(i + 1));
 
+console.log(`商店:${SHOP ? `開(收入的 ${FUND_SHARE * 100}% 存成裝備基金)` : '關'};藥品:${POTIONS ? `開(${POTION_SHARE * 100}% 的損血用藥補)` : '關'}`);
+{
+  const tot = STATS.reduce((a, b) => ({ gear: a.gear + b.gearSpent, potion: a.potion + b.potionSpent, income: a.income + b.income }), { gear: 0, potion: 0, income: 0 });
+  console.log(`收入花費(全部種子合計,不含訓練):出征收入 ${tot.income.toLocaleString()};買裝備 ${tot.gear.toLocaleString()}(${((tot.gear / tot.income) * 100).toFixed(0)}%);買藥 ${tot.potion.toLocaleString()}(${((tot.potion / tot.income) * 100).toFixed(0)}%)`);
+}
 const atLevel = (L: number) => runs.map((r) => r.find((s) => s.level === L)).filter((s): s is Snapshot => !!s);
 const LEVELS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 24];
 

@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ATTRS, ATTR_HINTS, ATTR_NAMES, SLOTS, SLOT_NAMES, type Item, type Slot } from '@sgz/core';
-import { api, type CharacterView, type InventoryView } from '../api';
+import { api, type CharacterView, type InventoryView, type ItemsView } from '../api';
 import { Avatar, Scene, SlotIcon } from '../components/Art';
 import { ItemCard } from '../components/ItemCard';
-import { useAction, useGame } from '../game';
+import { formatDuration, useAction, useGame, useTick } from '../game';
 
 export function Overview() {
   const { char, setChar } = useGame();
@@ -149,6 +149,7 @@ export function Overview() {
             )}
             {error && <div className="error">{error}</div>}
           </div>
+          <ItemsPanel />
         </section>
       </div>
     </div>
@@ -170,6 +171,73 @@ function Bar({ label, pct, kind, tip, valueText }: { label: string; pct: number;
       <span>{label}</span>
       <div className={`bar ${kind}`}><div style={{ width: `${Math.min(100, Math.max(0, pct))}%` }} /></div>
       <b>{valueText ?? `${pct} %`}</b>
+    </div>
+  );
+}
+
+/** 道具:回復藥與限時增益(計謀)。 */
+function ItemsPanel() {
+  const { setChar } = useGame();
+  const [data, setData] = useState<ItemsView | null>(null);
+  const [loadedAt, setLoadedAt] = useState(0);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const { run, busy, error } = useAction();
+  useTick();
+
+  const load = useCallback(async () => {
+    try {
+      setData(await api<ItemsView>('GET', '/api/items'));
+      setLoadedAt(Date.now());
+      setLoadError(null);
+    } catch (e) {
+      setLoadError(e instanceof Error ? e.message : '讀取道具失敗');
+    }
+  }, []);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const use = async (kind: string) => {
+    const r = await run(() => api<{ items: ItemsView; character: CharacterView }>('POST', '/api/items/use', { kind }));
+    if (r) {
+      setData(r.items);
+      setLoadedAt(Date.now());
+      setChar(r.character);
+    }
+  };
+
+  if (loadError) return <div className="items-panel error">{loadError}</div>;
+  if (!data) return null;
+  const owned = data.items.filter((i) => i.count > 0);
+  const now = data.serverTime + (Date.now() - loadedAt);
+
+  return (
+    <div className="items-panel">
+      <b>道具</b>
+      {data.effects.length > 0 && (
+        <div className="effects">
+          {data.effects.map((e) => (
+            <span key={e.attr} className="effect-chip">
+              {ATTR_NAMES[e.attr as keyof typeof ATTR_NAMES]} +{e.amount}({formatDuration(Math.max(0, e.expiresAt - now))})
+            </span>
+          ))}
+        </div>
+      )}
+      {owned.length === 0 ? (
+        <div className="muted small">沒有道具。到「藥鋪」可以買回復藥與增益藥。</div>
+      ) : (
+        owned.map((i) => (
+          <div key={i.kind} className="consumable">
+            <div style={{ flex: 1 }}>
+              <b>{i.name}</b> × {i.count}
+              <div className="muted small">{i.effectText}</div>
+            </div>
+            <button className="btn primary" disabled={busy} onClick={() => void use(i.kind)}>使用</button>
+          </div>
+        ))
+      )}
+      {error && <div className="error">{error}</div>}
     </div>
   );
 }

@@ -37,13 +37,14 @@ export function Expedition() {
 
   return (
     <div>
-      <Scene kind="suburb" title="出征" />
+      <Scene kind="suburb" title={`出征 · ${data.city.name}`} />
       <div className="panel notice">
         <span>出征點數:<b>{data.points}</b></span>
         <span>生命:<b className={lowHp ? 'bad' : ''}>{char.hp} / {char.maxHp}</b></span>
         <span>背包空位:<b className={data.bagFree === 0 ? 'bad' : ''}>{data.bagFree}</b></span>
         {lowHp && <span className="bad">生命過低(至少需要 {data.minHp}),請等待回復。生命每小時回復 {char.hpPerHour} 點。</span>}
         {data.bagFree === 0 && <span className="bad">背包已滿,請先到總覽整理背包。</span>}
+        {data.traveling && <span className="bad">旅途中,抵達後才能出征。</span>}
       </div>
       {error && <div className="error">{error}</div>}
       {data.regions.map((reg) => (
@@ -53,12 +54,12 @@ export function Expedition() {
           <div className="enemies">
             {reg.enemies.map((e) => {
               const wr = Math.round(e.estimatedWinRate * 100);
-              const disabled = busy || e.locked || data.points < 1 || data.bagFree < 1 || lowHp;
+              const disabled = busy || e.locked || data.points < 1 || data.bagFree < 1 || lowHp || data.traveling;
               return (
                 <div key={e.id} className={e.locked ? 'enemy locked' : 'enemy'}>
                   <EnemyIcon art={e.art} size={72} />
                   <div className="enemy-body">
-                    <div className="enemy-name">{e.name} <span className="tag">{e.tag}</span></div>
+                    <div className="enemy-name">{e.name} <span className="tag">{e.tag}</span>{e.boss && <span className="tag boss">首領</span>}</div>
                     <div className="muted small">{e.description}</div>
                     <div className="small">等級 {e.levelMin}–{e.levelMax}</div>
                     {e.locked ? (

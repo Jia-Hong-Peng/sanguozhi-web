@@ -2,11 +2,16 @@ import Fastify, { type FastifyInstance, type FastifyRequest } from 'fastify';
 import fastifyStatic from '@fastify/static';
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { balance, cities } from '@sgz/data';
+import { balance } from '@sgz/data';
 import type { BalanceConfig } from '@sgz/core';
 import { openDb, type Db } from './db';
 import { GameError } from './errors';
 import { Game } from './game';
+import { ArenaService } from './arena';
+import { ConsumableService } from './consumables';
+import { QuestService } from './quests';
+import { ShopService } from './shops';
+import { TravelService } from './travel';
 
 export interface AppOptions {
   dbPath: string;
@@ -30,6 +35,11 @@ type Body = Record<string, unknown>;
 export async function buildApp(opts: AppOptions): Promise<BuiltApp> {
   const db = openDb(opts.dbPath);
   const game = new Game({ db, config: opts.config ?? balance, clock: opts.clock, seedSource: opts.seedSource });
+  const consumablesSvc = new ConsumableService(game);
+  const travel = new TravelService(game);
+  const shops = new ShopService(game, consumablesSvc);
+  const questSvc = new QuestService(game);
+  const arena = new ArenaService(game);
   const app = Fastify({ logger: opts.logger ?? false });
 
   app.setErrorHandler((err, _req, reply) => {
@@ -57,9 +67,6 @@ export async function buildApp(opts: AppOptions): Promise<BuiltApp> {
 
   // ---- 公開資料
   app.get('/api/health', async () => ({ ok: true, time: game.now() }));
-  app.get('/api/world', async () => ({
-    cities: cities.map((c) => ({ id: c.id, name: c.name, neighbors: c.neighbors, playable: c.playable })),
-  }));
 
   // ---- 帳號
   app.post('/api/auth/register', async (req) => game.register(String(body(req).username ?? ''), String(body(req).password ?? '')));
@@ -89,6 +96,32 @@ export async function buildApp(opts: AppOptions): Promise<BuiltApp> {
   app.post('/api/expedition/fight', async (req) => game.fight(charId(req), String(body(req).enemyId ?? ''), idem(req)));
   app.get('/api/battles', async (req) => ({ battles: game.listBattles(charId(req)) }));
   app.get('/api/battles/:id', async (req) => game.getBattle(charId(req), (req.params as { id: string }).id));
+
+  // ---- 世界與馬廄
+  app.get('/api/world', async (req) => travel.getWorld(charId(req)));
+  app.post('/api/world/travel', async (req) => travel.travel(charId(req), String(body(req).cityId ?? ''), idem(req)));
+
+  // ---- 商店
+  app.get('/api/shops/:merchant', async (req) => shops.getShop(charId(req), (req.params as { merchant: string }).merchant));
+  app.post('/api/shops/:merchant/buy', async (req) => {
+    const b = body(req);
+    const merchant = (req.params as { merchant: string }).merchant;
+    if (merchant === 'alchemist') return shops.buyConsumable(charId(req), String(b.kind ?? ''), Number(b.count ?? 1), idem(req));
+    return shops.buyItem(charId(req), merchant, String(b.itemId ?? ''), idem(req));
+  });
+
+  // ---- 任務(酒館)
+  app.get('/api/quests', async (req) => questSvc.list(charId(req)));
+  app.post('/api/quests/:id/accept', async (req) => questSvc.accept(charId(req), (req.params as { id: string }).id, idem(req)));
+  app.post('/api/quests/:id/claim', async (req) => questSvc.claim(charId(req), (req.params as { id: string }).id, idem(req)));
+
+  // ---- 比武擂台
+  app.get('/api/arena', async (req) => arena.getArena(charId(req)));
+  app.post('/api/arena/challenge', async (req) => arena.challenge(charId(req), String(body(req).rivalId ?? ''), idem(req)));
+
+  // ---- 道具
+  app.get('/api/items', async (req) => consumablesSvc.list(charId(req)));
+  app.post('/api/items/use', async (req) => consumablesSvc.use(charId(req), String(body(req).kind ?? ''), idem(req)));
 
   // ---- 背包
   app.get('/api/inventory', async (req) => game.getInventory(charId(req)));

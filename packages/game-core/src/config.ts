@@ -84,10 +84,37 @@ export interface BalanceConfig {
     weaponPerLevel: number;
     armorPerLevel: number;
     weaponSpread: number;
-    sellBase: number;
-    sellExponent: number;
-    sellRatio: number;
   };
+  shop: {
+    /** 買價 = priceBase × 物品等級^priceExponent × 稀有度倍率 × 部位係數 */
+    priceBase: number;
+    priceExponent: number;
+    slotPrice: Record<Slot, number>;
+    /** 賣給商人的價格 = 買價 × sellRatio */
+    sellRatio: number;
+    stockSize: { weaponsmith: number; armorsmith: number; general: number };
+    refreshMinutes: number;
+    /** 商店物品等級 = 玩家等級 + 城池加成 + [lo, hi] 內隨機 */
+    levelSpread: [number, number];
+    rarityWeights: Record<Rarity, number>;
+  };
+  consumables: {
+    /** 藥品價格 = (goldBase + goldPerLevel × 玩家等級) × priceMult */
+    heal: Record<'small' | 'medium' | 'large', { pct: number; priceMult: number }>;
+    buff: { minutes: number; amountBase: number; amountPerLevel: number; priceMult: number };
+    stackMax: number;
+  };
+  travel: { goldPerHop: number; goldPerLevel: number; minutesPerHop: number };
+  arena: {
+    unlockLevel: number;
+    cooldownWinMinutes: number;
+    cooldownLossMinutes: number;
+    maxRanksAbove: number;
+    rewardMult: number;
+    fameBase: number;
+    fameRankJump: number;
+  };
+  quests: { maxActive: number };
   inventory: { pages: number; cols: number; rows: number };
   start: { gold: number; jade: number };
 }

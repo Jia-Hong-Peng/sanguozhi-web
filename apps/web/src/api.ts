@@ -60,6 +60,9 @@ export interface CharacterView {
   hpPerHour: number;
   points: { expedition: { current: number; max: number; msToNext: number | null } };
   city: { id: string; name: string };
+  travel: { to: string; toName: string; arrivesAt: number } | null;
+  rank: string;
+  effects: Array<{ attr: keyof AttrRecord; amount: number; expiresAt: number }>;
   date: { year: number; month: number; day: number; season: string };
   attributes: Record<keyof AttrRecord, AttrDetail>;
   combat: { minDamage: number; maxDamage: number; armor: number; block: number; crit: number; double: number };
@@ -105,7 +108,7 @@ export interface BattleView {
   rounds: ReportRound[];
   finalHp: { a: number; d: number };
   timedOut: boolean;
-  rewards: Rewards;
+  rewards: Rewards & { rankFrom?: number; rankTo?: number };
 }
 
 export interface BattleSummary {
@@ -117,8 +120,86 @@ export interface BattleSummary {
   rewards: Rewards;
 }
 
+export interface WorldView {
+  serverTime: number;
+  current: { id: string; name: string };
+  traveling: { to: string; toName: string; arrivesAt: number } | null;
+  cities: Array<{
+    id: string;
+    name: string;
+    description: string;
+    neighbors: string[];
+    current: boolean;
+    hops: number | null;
+    cost: number;
+    travelMs: number;
+    canAfford: boolean;
+    regions: Array<{ id: string; name: string; unlockLevel: number }>;
+  }>;
+}
+
+export interface ShopView {
+  merchant: string;
+  name: string;
+  city: { id: string; name: string };
+  serverTime: number;
+  refreshAt: number | null;
+  items: Array<{ item: Item; price: number; levelOk: boolean }>;
+  consumables: Array<{ kind: string; name: string; description: string; price: number; owned: number }>;
+}
+
+export interface QuestView {
+  id: string;
+  title: string;
+  description: string;
+  type: string;
+  amount: number;
+  progress: number;
+  levelReq: number;
+  rewards: { gold: number; exp: number; jade?: number; item?: { rarity: string; slot?: string } };
+  repeatable: boolean;
+  state: 'available' | 'active' | 'ready' | 'claimed' | 'cooldown';
+  availableAt?: number;
+}
+
+export interface QuestsView {
+  serverTime: number;
+  maxActive: number;
+  activeCount: number;
+  quests: QuestView[];
+}
+
+export interface ArenaView {
+  serverTime: number;
+  unlocked: boolean;
+  unlockLevel: number;
+  playerRank: number;
+  totalRanks: number;
+  readyAt: number;
+  onCooldown: boolean;
+  minHp: number;
+  rivals: Array<{
+    id: string;
+    name: string;
+    title: string;
+    level: number;
+    rank: number;
+    art: string;
+    npc: boolean;
+    estimatedWinRate: number;
+    challengeable: boolean;
+  }>;
+}
+
+export interface ItemsView {
+  serverTime: number;
+  items: Array<{ kind: string; name: string; description: string; type: 'heal' | 'buff'; attr: string | null; count: number; effectText: string }>;
+  effects: Array<{ attr: string; amount: number; expiresAt: number }>;
+}
+
 export interface ExpeditionView {
   city: { id: string; name: string };
+  traveling: boolean;
   points: number;
   minHp: number;
   bagFree: number;

@@ -266,3 +266,32 @@ input[type='text'], input:not([type]), input[type='password'] {
   .vs { grid-template-columns: 1fr; }
   .stats { justify-content: flex-start; }
 }
+
+/* ---------- 階段 2 ---------- */
+.travel-banner { background: #3d4a52; color: #f3e6c4; border: 2px solid #1f272c; padding: 8px 14px; margin-top: 28px; text-align: center; }
+.travel-banner + .main { margin-top: 12px; }
+.notice-travel { background: #f0e4c0; border: 1px solid #a8905a; padding: 8px 12px; }
+.cities { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px; margin: 10px 0; }
+.city { background: #f0e4c0; border: 1px solid #a8905a; padding: 10px; display: flex; flex-direction: column; gap: 4px; }
+.city.here { border: 3px solid var(--red); }
+.city-name { font-weight: 900; font-size: 1.1rem; }
+.stock { display: flex; flex-direction: column; gap: 8px; }
+.stock-row { display: flex; gap: 14px; align-items: center; background: #f0e4c0; border: 1px solid #a8905a; padding: 8px; }
+.stock-row .item-card { flex: 1; box-shadow: none; max-width: 340px; }
+.stock-buy { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; min-width: 130px; }
+.quests { display: flex; flex-direction: column; gap: 8px; }
+.quest { background: #f0e4c0; border: 1px solid #a8905a; padding: 8px 12px; display: flex; flex-direction: column; gap: 4px; }
+.quest-ready { border: 2px solid var(--green); }
+.quest-claimed, .quest-cooldown { opacity: 0.6; }
+.quest-head { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.quest-progress { display: flex; align-items: center; gap: 10px; }
+.quest-progress .bar { flex: 1; height: 10px; }
+.me-row td { background: #e0c890; border-top: 2px solid var(--red); border-bottom: 2px solid var(--red); }
+.items-panel { background: #6b4e2a; border: 3px solid #3b2a1a; padding: 10px; color: #f3e6c4; }
+.items-panel .muted { color: #d8c8a0; }
+.consumable { display: flex; align-items: center; gap: 10px; padding: 4px 0; border-bottom: 1px dashed #8a6a3a; }
+.consumable .btn { padding: 2px 12px; }
+.effects { margin: 6px 0; display: flex; gap: 8px; flex-wrap: wrap; }
+.effect-chip { background: #2e7d32; color: #fff; padding: 1px 10px; border-radius: 10px; font-size: 0.85rem; }
+
+.tag.boss { background: var(--red); color: #fff; margin-left: 4px; }

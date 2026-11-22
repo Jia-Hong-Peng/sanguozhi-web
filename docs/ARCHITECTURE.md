@@ -1,0 +1,187 @@
+# 技術架構
+
+版本:0.1(規劃,尚未實作)。
+
+## 1. 技術選型
+
+repo 目前是空的,沒有既有架構需要遵循,所以採用需求文件建議的 TypeScript 技術棧:
+
+| 層 | 選擇 | 理由 |
+|---|---|---|
+| 前端 | React + TypeScript + Vite | 元件化,適合背包、戰報等複雜介面 |
+| 後端 | Node.js + TypeScript + Fastify | 與前端共用型別與遊戲核心 |
+| 資料庫 | SQLite(開發),保留換 PostgreSQL 的可能 | 零設定,支援交易 |
+| ORM | Prisma | 版本化 migration,型別安全 |
+| 測試 | Vitest(單元/整合)、Playwright(端對端) | |
+| 樣式 | CSS Modules | 不引入大型 UI 套件,方便做復古介面 |
+
+注意:三國誌NET 是 Perl CGI + 純文字檔,`profile.html` 所屬專案是 ASP.NET。這兩個都只作設計參考,不沿用程式碼或技術。如果你想用 .NET,這一份要重寫。
+
+## 2. 分層
+
+```text
+表現層(React)
+   ↓ HTTP / JSON
+應用服務(Fastify routes + services)
+   ↓
+遊戲領域(純 TypeScript,無 I/O)
+   ↓
+持久層(Prisma + SQLite)
+```
+
+規則:
+
+- **領域層不依賴任何框架、資料庫、時間或亂數。** 時間與亂數都由外面傳入。
+- UI 不放遊戲規則;UI 只顯示伺服器回傳的結果。
+- 會改資料的服務呼叫在單一資料庫交易中完成。
+- 客戶端不能決定結果。戰鬥、掉落、獎勵、計時都在伺服器算。
+
+## 3. 目錄結構
+
+```text
+/
+├── apps/
+│   ├── web/                 React 前端
+│   └── server/              Fastify 後端、Prisma schema、migration
+├── packages/
+│   ├── game-core/           領域層:戰鬥、屬性、裝備產生、任務、計時
+│   └── game-data/           設定與內容:平衡數值、城池、敵人、範本、詞綴、任務
+├── tools/
+│   └── simulate/            戰鬥與經濟模擬
+├── docs/
+└── e2e/                     Playwright 測試
+```
+
+`game-core` 內部模組:
+
+```text
+character/  attributes/  combat/  equipment/  inventory/
+expedition/  world/  dungeon/  mercenaries/  arena/
+quests/  merchants/  crafting/  economy/  progression/  timers/  events/
+```
+
+`game-data` 內容檔(JSON 或 TS 常數,啟動時驗證格式):
+
+```text
+balance.json        公式係數、上限、倍率
+world/cities.json   城池、相鄰關係、解鎖等級、商店設定
+enemies/*.json      敵人
+items/*.json        裝備範本、前綴、後綴
+quests/*.json       任務
+dungeons/*.json     關隘
+```
+
+## 4. 資料模型(摘要)
+
+| 表 | 重點欄位 |
+|---|---|
+| Account | id, username, passwordHash |
+| Character | id, accountId, name, level, exp, gold, jade, fame, hp, cityId, 各屬性基本值, 點數與其結算時間 |
+| ItemInstance | id, characterId, templateId, 稀有度, 前後綴, **全部已擲出的數值(JSON)**, 位置(背包頁/格 或 裝備欄), 版本 |
+| Battle | id(唯一), characterId, 對手, 種子, 戰報(JSON), 結果, 獎勵, 已結算旗標 |
+| Quest | id, characterId, templateId, 進度, 狀態(進行中/可領/已領) |
+| MerchantStock | id, characterId, merchantId, 內容, 下次刷新時間 |
+| Cooldown | characterId, key, 到期時間 |
+| Travel | characterId, 目的城池, 到達時間 |
+| Event(可選) | 事件紀錄,供除錯 |
+| ArenaRival | 擂台 NPC 對手資料 |
+
+重點:
+
+- `ItemInstance` 的數值在產生時寫入,之後只讀。
+- `Battle.id` 唯一,用來擋重複結算。
+- 時間類欄位都存絕對時間戳,不存「剩餘秒數」。
+
+## 5. 一致性與防作弊
+
+| 風險 | 做法 |
+|---|---|
+| 金幣變負 | 扣款用條件更新(`gold >= cost`),失敗則整筆回滾 |
+| 重複領獎 | 狀態轉換用條件更新(`WHERE status='可領'`),影響筆數為 0 就拒絕 |
+| 物品複製 | 物品唯一 ID + 所有權檢查 + 樂觀鎖版本號 |
+| 同時請求 | 單角色操作序列化(資料庫交易 + 版本檢查),冪等鍵 |
+| 重複送出 | 每個會改資料的請求帶客戶端產生的冪等鍵 |
+| 客戶端偽造 | 伺服器重算一切,不信任客戶端傳來的數值 |
+
+SQLite 寫入本身是序列化的,但要寫成能換資料庫仍正確的形式。
+
+## 6. 戰鬥引擎介面
+
+```ts
+type CombatInput = {
+  seed: number;
+  attacker: Combatant;
+  defender: Combatant;
+  config: CombatConfig;
+};
+
+type CombatResult = {
+  winner: 'attacker' | 'defender';
+  rounds: RoundEvent[];
+  finalHp: { attacker: number; defender: number };
+};
+
+function runCombat(input: CombatInput): CombatResult;
+```
+
+- 內部用以種子初始化的偽隨機數產生器(例如 mulberry32)。
+- 隊伍戰鬥(關隘)擴充成 `Combatant[]` 與目標選擇策略,單挑是隊伍戰鬥的特例。
+- 獎勵由 `RewardService` 另外根據結果與敵人資料計算,並在交易中套用。
+
+## 7. API 草案
+
+| 路徑 | 說明 |
+|---|---|
+| `POST /auth/register`、`/auth/login` | 帳號 |
+| `GET /character` | 角色總覽(含有效屬性與計時器) |
+| `POST /character/train` | 訓練屬性 |
+| `GET /world/cities`、`POST /world/travel` | 城池與移動 |
+| `GET /expedition/regions`、`POST /expedition/fight` | 出征 |
+| `GET /battles`、`GET /battles/:id` | 戰報 |
+| `GET /inventory`、`POST /inventory/equip`、`/unequip`、`/sell` | 背包 |
+| `GET /merchants/:id`、`POST /merchants/:id/buy` | 商店 |
+| `GET /quests`、`POST /quests/:id/accept`、`/claim` | 任務 |
+| `POST /arena/challenge` | 擂台 |
+
+每個回應都帶伺服器時間,客戶端依此校正倒數計時。
+
+## 8. 前端
+
+- 版面:頁首(統計列與日期)、左側選單、主要內容區,沿用參考截圖的資訊結構。
+- 狀態管理以伺服器資料為準,用請求快取(例如 TanStack Query),不在客戶端重算遊戲結果。
+- 所有文字經一個 i18n 檔案集中,預設繁體中文(台灣)。
+- 圖片素材放 `apps/web/public/assets`,只使用原創或有授權的素材。
+- 響應式:桌面為主,窄螢幕選單收合。
+
+## 9. 測試策略
+
+| 類型 | 內容 |
+|---|---|
+| 單元 | 公式、訓練費用、有效屬性、裝備產生、任務進度、點數回復 |
+| 引擎 | 固定種子可重現、40 回合內結束、傷害為有限正整數 |
+| 整合 | 交易:金幣不為負、獎勵不重複、任務不重複領、背包容量、併發購買 |
+| 持久 | 重啟伺服器後資料仍在 |
+| 端對端 | 建角 → 出征 → 看戰報 → 穿裝備 → 訓練 → 再戰 → 完成任務 → 重新整理後進度仍在 |
+| 模擬 | `tools/simulate` 跑數千場,檢查 BALANCING 驗收標準 |
+
+## 10. 實作順序
+
+階段 1 的建議順序(每一步都可獨立驗證):
+
+1. 專案骨架(monorepo、型別檢查、測試、lint)
+2. `game-core`:屬性、有效值、訓練費用、經驗曲線(含測試)
+3. `game-core`:戰鬥引擎與種子測試
+4. `game-data`:第一批敵人、裝備範本
+5. 資料庫 schema、帳號、建角
+6. 出征服務(含獎勵結算交易)與戰報
+7. 裝備產生、背包、穿脫
+8. 訓練服務
+9. 前端:角色頁、出征、戰報、背包、訓練道場
+10. 端對端測試與模擬工具
+
+## 11. 限制與假設
+
+- 單人存檔式遊戲,每個帳號一名武將。不做即時多人。
+- 任務、商店、擂台、副本會逐階段加入,階段 1 的資料模型要預留。
+- 沒有排程器:所有計時都在讀取時補算,不依賴背景工作。
+- 部署方式(本機、雲端)尚未決定。

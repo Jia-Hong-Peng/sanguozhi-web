@@ -12,6 +12,7 @@ import { Stable } from './pages/Stable';
 import { Tavern } from './pages/Tavern';
 import { Training } from './pages/Training';
 import { Auction } from './pages/Auction';
+import { Market } from './pages/Market';
 import { Achievements, Guild, JadeMerchant, Leaderboard, Mailbox } from './pages/Social';
 
 const MENU = [
@@ -29,6 +30,7 @@ const MENU = [
   { id: 'general', label: '南北雜貨' },
   { id: 'alchemist', label: '藥鋪' },
   { id: 'auction', label: '拍賣行' },
+  { id: 'market', label: '市集' },
   { id: 'jade', label: '玉石商人' },
   { id: 'guild', label: '公會' },
   { id: 'leaderboard', label: '排行榜' },
@@ -36,9 +38,6 @@ const MENU = [
   { id: 'mailbox', label: '郵箱' },
   { id: 'battles', label: '戰報' },
 ];
-
-/** 之後的階段才會開放,先顯示出來讓玩家知道遊戲的全貌。 */
-const LOCKED = ['市集'];
 
 function useHash(): string {
   const [h, setH] = useState(() => window.location.hash || '#/overview');
@@ -67,10 +66,6 @@ export function Layout() {
               {m.label}{m.id === 'mailbox' && char.mailCount > 0 ? ` (${char.mailCount})` : ''}
             </a>
           ))}
-          <div className="menu-sep">之後開放</div>
-          {LOCKED.map((l) => (
-            <span key={l} className="citybutton off" aria-disabled title="之後的版本才會開放">{l}</span>
-          ))}
         </nav>
         <main className="content">
           {page === 'overview' && <Overview />}
@@ -87,6 +82,7 @@ export function Layout() {
           {page === 'general' && <Shop merchant="general" />}
           {page === 'alchemist' && <Shop merchant="alchemist" />}
           {page === 'auction' && <Auction />}
+          {page === 'market' && <Market />}
           {page === 'jade' && <JadeMerchant />}
           {page === 'guild' && <Guild />}
           {page === 'leaderboard' && <Leaderboard />}

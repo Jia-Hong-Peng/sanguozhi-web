@@ -14,6 +14,7 @@ export function Dungeons() {
   const [picked, setPicked] = useState<string[]>([]);
   const [priority, setPriority] = useState<TargetPriority>('weakest');
   const [open, setOpen] = useState<string | null>(null);
+  const [tiers, setTiers] = useState<Record<string, number>>({});
   const { run, busy, error } = useAction();
   useTick();
 
@@ -33,7 +34,7 @@ export function Dungeons() {
   }, [load, char.level]);
 
   const enter = async (dungeonId: string) => {
-    const r = await run(() => api<{ dungeons: DungeonsView; character: CharacterView }>('POST', '/api/dungeons/enter', { dungeonId, mercIds: picked, priority }));
+    const r = await run(() => api<{ dungeons: DungeonsView; character: CharacterView }>('POST', '/api/dungeons/enter', { dungeonId, mercIds: picked, priority, tier: tiers[dungeonId] ?? 0 }));
     if (r) {
       setData(r.dungeons);
       setChar(r.character);
@@ -168,6 +169,8 @@ export function Dungeons() {
           toggle={() => setOpen(open === d.id ? null : d.id)}
           canEnter={!run_ && !d.locked}
           busy={busy}
+          tier={tiers[d.id] ?? 0}
+          setTier={(t) => setTiers({ ...tiers, [d.id]: t })}
           onEnter={() => void enter(d.id)}
         />
       ))}
@@ -175,7 +178,7 @@ export function Dungeons() {
   );
 }
 
-function DungeonCard({ d, open, toggle, canEnter, busy, onEnter }: { d: DungeonInfo; open: boolean; toggle: () => void; canEnter: boolean; busy: boolean; onEnter: () => void }) {
+function DungeonCard({ d, open, toggle, canEnter, busy, onEnter, tier, setTier }: { d: DungeonInfo; open: boolean; toggle: () => void; canEnter: boolean; busy: boolean; onEnter: () => void; tier: number; setTier: (t: number) => void }) {
   const mats = Object.entries(d.reward.materials) as Array<[MaterialKind, number]>;
   return (
     <section className={d.locked ? 'panel dungeon locked' : 'panel dungeon'}>
@@ -189,7 +192,12 @@ function DungeonCard({ d, open, toggle, canEnter, busy, onEnter }: { d: DungeonI
         </div>
         <div className="dungeon-actions">
           {d.locked ? <span className="bad">需要等級 {d.minLevel}</span> : (
-            <button className="btn primary" disabled={busy || !canEnter} onClick={onEnter}>進入關隘</button>
+            <>
+              <select value={tier} onChange={(e) => setTier(Number(e.target.value))} aria-label="難度">
+                {d.tiers.map((t, i) => <option key={t.name} value={i} disabled={!t.unlocked}>{t.name}{t.unlocked ? '' : '(通關上一階解鎖)'}{i > 0 ? ` · 獎勵 ×${t.reward}` : ''}</option>)}
+              </select>
+              <button className="btn primary" disabled={busy || !canEnter} onClick={onEnter}>進入關隘</button>
+            </>
           )}
           <button className="link" onClick={toggle}>{open ? '收起' : '關卡與獎勵'}</button>
         </div>

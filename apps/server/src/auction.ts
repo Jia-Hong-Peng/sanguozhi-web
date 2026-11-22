@@ -12,6 +12,7 @@ import {
 import { GameError } from './errors';
 import type { Game } from './game';
 import type { MailService } from './mail';
+import type { TradeGuard } from './trade';
 
 type Row = Record<string, any>;
 
@@ -35,6 +36,7 @@ export class AuctionService {
   constructor(
     private readonly g: Game,
     private readonly mail: MailService,
+    private readonly guard: TradeGuard,
   ) {}
 
   /** 結算所有已經到期的拍賣。必須在交易內呼叫。 */
@@ -54,6 +56,7 @@ export class AuctionService {
       const { sellerGets } = auctionSaleSplit(a.current_bid, this.g.cfg);
       this.mail.send(a.seller_id, { kind: 'gold', gold: sellerGets, note: `拍賣成交:${item.name},成交價 ${a.current_bid},扣除手續費後所得 ${sellerGets} 金幣` });
       this.mail.send(a.high_bidder, { kind: 'item', item, note: `競標成功:${item.name}(出價 ${a.current_bid} 金幣)` });
+      this.guard.record(a.seller_id, a.high_bidder, a.current_bid);
       this.g.events.emit({ type: 'AuctionSold', characterId: a.seller_id });
     } else {
       this.mail.send(a.seller_id, { kind: 'item', item, note: `流標:${item.name} 沒有人出價,物品已退回` });
@@ -179,6 +182,7 @@ export class AuctionService {
       if (a.status !== 'active') throw new GameError('ENDED', '這場拍賣已經結束了');
       const now = this.g.now();
       if (a.seller_id === characterId) throw new GameError('OWN_AUCTION', '不能競標自己的拍賣');
+      if (a.high_bidder !== characterId) this.guard.check(a.seller_id, characterId, auctionId);
       let price = want;
       const buyout: number | null = a.buyout_price;
       const isBuyout = buyout !== null && price >= buyout;

@@ -106,6 +106,8 @@ export const balance: BalanceConfig = {
     fameRankJump: 5,
   },
   quests: { maxActive: 2 },
+  market: { maxListings: 10, saleFeePct: 0.05, maxQty: 999, maxPrice: 100_000_000 },
+  trade: { pairLimit: 3, windowHours: 24 },
   auction: {
     durationsHours: [12, 24, 48],
     maxListings: 10,
@@ -172,7 +174,17 @@ export const balance: BalanceConfig = {
       support: { hp: 0.9, dmg: 0.6, armor: 0.9, attrs: { int: 1.2, cha: 1.3 } },
     },
   },
-  dungeon: { levelSpan: 3, reviveHpPct: 0.25, hpMult: 1.7, dmgMult: 1.4 },
+  dungeon: {
+    levelSpan: 3,
+    reviveHpPct: 0.25,
+    hpMult: 1.7,
+    dmgMult: 1.4,
+    tiers: [
+      { name: '普通', power: 1, reward: 1, loot: 1, unique: 1 },
+      { name: '困難', power: 1.15, reward: 1.5, loot: 1.5, unique: 2 },
+      { name: '惡夢', power: 1.32, reward: 2.2, loot: 2.2, unique: 3 },
+    ],
+  },
   materials: {
     dropChance: 0.3,
     bossDropChance: 0.8,

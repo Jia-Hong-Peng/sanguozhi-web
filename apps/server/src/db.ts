@@ -290,6 +290,37 @@ const MIGRATIONS: Array<{ version: number; sql: string }> = [
       );
     `,
   },
+  {
+    version: 5,
+    sql: `
+      ALTER TABLE dungeon_progress ADD COLUMN tier_cleared INTEGER NOT NULL DEFAULT 0;
+      ALTER TABLE dungeon_runs ADD COLUMN tier INTEGER NOT NULL DEFAULT 0;
+
+      -- 材料市集:固定數量的一批材料,材料在上架時託管
+      CREATE TABLE market_listings (
+        id TEXT PRIMARY KEY,
+        seller_id TEXT NOT NULL REFERENCES characters(id),
+        kind TEXT NOT NULL,
+        qty INTEGER NOT NULL CHECK (qty > 0),
+        price INTEGER NOT NULL CHECK (price > 0),
+        status TEXT NOT NULL CHECK (status IN ('active', 'sold', 'cancelled')),
+        buyer_id TEXT,
+        created_at INTEGER NOT NULL,
+        settled_at INTEGER
+      );
+      CREATE INDEX market_active ON market_listings(status, kind, created_at);
+
+      -- 成交紀錄:用來限制同一組買賣雙方的往來次數
+      CREATE TABLE trade_log (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        seller_id TEXT NOT NULL,
+        buyer_id TEXT NOT NULL,
+        gold INTEGER NOT NULL,
+        at INTEGER NOT NULL
+      );
+      CREATE INDEX trade_log_pair ON trade_log(seller_id, buyer_id, at);
+    `,
+  },
 ];
 
 export type Db = DatabaseSync;

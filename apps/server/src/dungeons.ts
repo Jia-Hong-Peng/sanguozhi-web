@@ -30,6 +30,7 @@ interface RunRow {
   dungeon_id: string;
   stage: number;
   level: number;
+  tier: number;
   priority: TargetPriority;
   party: Array<{ mercId: string; hp: number }>;
 }
@@ -46,12 +47,12 @@ export class DungeonService {
   private loadRun(characterId: string): RunRow | null {
     const r = this.g.db.prepare('SELECT * FROM dungeon_runs WHERE character_id = ?').get(characterId) as Row | undefined;
     if (!r) return null;
-    return { dungeon_id: r.dungeon_id, stage: r.stage, level: r.level, priority: r.priority, party: JSON.parse(r.party) };
+    return { dungeon_id: r.dungeon_id, stage: r.stage, level: r.level, tier: r.tier ?? 0, priority: r.priority, party: JSON.parse(r.party) };
   }
 
   private progress(characterId: string, dungeonId: string) {
     const r = this.g.db.prepare('SELECT * FROM dungeon_progress WHERE character_id = ? AND dungeon_id = ?').get(characterId, dungeonId) as Row | undefined;
-    return { completions: (r?.completions ?? 0) as number, attempts: (r?.attempts ?? 0) as number, bestStage: (r?.best_stage ?? 0) as number };
+    return { completions: (r?.completions ?? 0) as number, attempts: (r?.attempts ?? 0) as number, bestStage: (r?.best_stage ?? 0) as number, tierCleared: (r?.tier_cleared ?? 0) as number };
   }
 
   private stageLevel(d: DungeonDef, runLevel: number, offset: number): number {
@@ -69,6 +70,8 @@ export class DungeonService {
       stageName: stage.name,
       boss: !!stage.boss,
       level: run.level,
+      tier: run.tier,
+      tierName: this.g.cfg.dungeon.tiers[run.tier]?.name ?? '普通',
       priority: run.priority,
       party: run.party.map((p) => {
         const m = roster.get(p.mercId)!;
@@ -100,6 +103,7 @@ export class DungeonService {
           completions: p.completions,
           attempts: p.attempts,
           bestStage: p.bestStage,
+          tiers: this.g.cfg.dungeon.tiers.map((t, i) => ({ name: t.name, unlocked: i <= p.tierCleared, reward: t.reward, loot: t.loot, unique: t.unique, power: t.power })),
           level: clamp(r.level, d.minLevel, d.minLevel + this.g.cfg.dungeon.levelSpan),
           stages: d.stages.map((s) => ({
             name: s.name,
@@ -112,7 +116,9 @@ export class DungeonService {
     };
   }
 
-  enter(characterId: string, dungeonId: string, mercIds: string[], priority: string, key?: string) {
+  enter(characterId: string, dungeonId: string, mercIds: string[], priority: string, tierRaw: number, key?: string) {
+    const tier = Math.floor(Number(tierRaw) || 0);
+    if (tier < 0 || tier >= this.g.cfg.dungeon.tiers.length) throw new GameError('BAD_TIER', '未知的難度');
     const d = dungeonById.get(dungeonId);
     if (!d) throw new GameError('NOT_FOUND', '找不到這個關隘', 404);
     if (!(PRIORITIES as readonly string[]).includes(priority)) throw new GameError('BAD_PRIORITY', '未知的攻擊優先順序');
@@ -122,6 +128,7 @@ export class DungeonService {
       this.g.settleTravel(characterId);
       const cfg = this.g.cfg;
       if (r.level < d.minLevel) throw new GameError('LOCKED', `需要等級 ${d.minLevel}`);
+      if (tier > this.progress(characterId, dungeonId).tierCleared) throw new GameError('TIER_LOCKED', '要先通關上一個難度');
       if (this.loadRun(characterId)) throw new GameError('RUN_ACTIVE', '你已經在一個關隘裡了,先打完或放棄');
       const ids = [...new Set(mercIds)];
       if (ids.length !== mercIds.length) throw new GameError('DUPLICATE', '同一名部將不能重複');
@@ -135,8 +142,8 @@ export class DungeonService {
       });
       const level = clamp(r.level, d.minLevel, d.minLevel + cfg.dungeon.levelSpan);
       this.g.db
-        .prepare('INSERT INTO dungeon_runs (character_id, dungeon_id, stage, level, priority, party, started_at) VALUES (?, ?, 0, ?, ?, ?, ?)')
-        .run(characterId, dungeonId, level, priority, JSON.stringify(party), this.g.now());
+        .prepare('INSERT INTO dungeon_runs (character_id, dungeon_id, stage, level, priority, party, started_at, tier) VALUES (?, ?, 0, ?, ?, ?, ?, ?)')
+        .run(characterId, dungeonId, level, priority, JSON.stringify(party), this.g.now(), tier);
       return { ok: true };
     });
     return { dungeons: this.list(characterId), character: this.g.getOverview(characterId) };
@@ -162,6 +169,7 @@ export class DungeonService {
       if (!run) throw new GameError('NO_RUN', '你不在任何關隘裡,先進入一個關隘');
       const d = dungeonById.get(run.dungeon_id)!;
       const stage = d.stages[run.stage]!;
+      const tierCfg = cfg.dungeon.tiers[run.tier] ?? cfg.dungeon.tiers[0]!;
       const last = run.stage === d.stages.length - 1;
       const now = this.g.now();
       const items = this.g.loadItems(characterId);
@@ -193,7 +201,7 @@ export class DungeonService {
         allies.push(buildMercenaryUnit(m, equipment.get(m.id) ?? {}, cfg, p.hp));
       }
       const stageLevel = this.stageLevel(d, run.level, stage.levelOffset);
-      const enemies = stage.enemies.map((x) => buildEnemyUnit({ name: x.name, role: x.role, hp: x.hp, dmg: x.dmg, armor: x.armor, attrs: x.attrs, ability: x.ability, priority: x.priority }, stageLevel, cfg, d.power));
+      const enemies = stage.enemies.map((x) => buildEnemyUnit({ name: x.name, role: x.role, hp: x.hp, dmg: x.dmg, armor: x.armor, attrs: x.attrs, ability: x.ability, priority: x.priority }, stageLevel, cfg, d.power * tierCfg.power));
 
       const seed = this.g.seedSource();
       const rng = createRng(seed);
@@ -215,6 +223,7 @@ export class DungeonService {
         const synth = { expMult: stage.expMult, goldMult: stage.goldMult, fame: 0 } as Parameters<typeof computeRewards>[2];
         const sr = computeRewards(rng, cfg, synth, stageLevel, r.level);
         const mult = this.g.rewardMult(characterId);
+        const jadeBonus = tierCfg.loot;
         let exp = sr.exp;
         let gold = sr.gold;
         let fame = 0;
@@ -223,19 +232,20 @@ export class DungeonService {
           const cr = computeRewards(rng, cfg, { expMult: d.reward.expMult, goldMult: d.reward.goldMult, fame: 0 } as Parameters<typeof computeRewards>[2], stageLevel, r.level);
           exp += cr.exp;
           gold += cr.gold;
-          jade += d.reward.jade;
+          jade += Math.round(d.reward.jade * jadeBonus);
           fame += 10 + dungeons.indexOf(d) * 5;
           if (prog.completions === 0) {
             jade += d.firstClear.jade;
             rewards.firstClear = d.firstClear;
           }
-          this.g.addMaterials(characterId, d.reward.materials as Partial<Materials>);
-          rewards.materials = d.reward.materials;
+          const mats = Object.fromEntries(Object.entries(d.reward.materials).map(([k, v]) => [k, Math.round((v as number) * jadeBonus)])) as Partial<Materials>;
+          this.g.addMaterials(characterId, mats);
+          rewards.materials = mats;
           // 保證裝備(稀有度至少指定值),另有機率掉神器
           const pool = itemTemplates.filter((t) => itemAvailableAt(t, stageLevel));
           const template = rng.weighted(pool, (t) => t.weight * cfg.loot.slotWeight[t.slot]);
           let item: Item = generateItem(rng, cfg, affixes, { id: randomUUID(), template, itemLevel: stageLevel, rarity: d.reward.item.rarity });
-          if (d.reward.unique && rng.chance(d.reward.unique.chance)) {
+          if (d.reward.unique && rng.chance(Math.min(1, d.reward.unique.chance * tierCfg.unique))) {
             const tid = rng.pick(d.reward.unique.templateIds);
             const ut = itemTemplates.find((t) => t.id === tid)!;
             item = generateItem(rng, cfg, affixes, { id: randomUUID(), template: ut, itemLevel: clamp(stageLevel, ut.minLevel, ut.maxLevel), rarity: 'legendary' });
@@ -245,8 +255,8 @@ export class DungeonService {
           this.g.insertItem(characterId, item, { location: 'bag', page: cell!.page, cell: cell!.cell });
           rewards.item = item;
         }
-        exp = Math.round(exp * mult.exp);
-        gold = Math.round(gold * mult.gold);
+        exp = Math.round(exp * mult.exp * tierCfg.reward);
+        gold = Math.round(gold * mult.gold * tierCfg.reward);
         if (last && prog.completions === 0) gold += d.firstClear.gold;
         const g = this.g.award(characterId, { exp, gold, fame, jade });
         Object.assign(rewards, { exp, gold, fame, jade, levelsGained: g.levelsGained, newLevel: g.level });
@@ -260,7 +270,7 @@ export class DungeonService {
       // 進度與隊伍狀態
       this.g.db.prepare('INSERT INTO dungeon_progress (character_id, dungeon_id, completions, attempts, best_stage) VALUES (?, ?, 0, 0, 0) ON CONFLICT(character_id, dungeon_id) DO NOTHING').run(characterId, d.id);
       if (won && last) {
-        this.g.db.prepare('UPDATE dungeon_progress SET completions = completions + 1, attempts = attempts + 1, best_stage = ? WHERE character_id = ? AND dungeon_id = ?').run(d.stages.length, characterId, d.id);
+        this.g.db.prepare('UPDATE dungeon_progress SET completions = completions + 1, attempts = attempts + 1, tier_cleared = MAX(tier_cleared, ?), best_stage = ? WHERE character_id = ? AND dungeon_id = ?').run(Math.min(cfg.dungeon.tiers.length - 1, run.tier + 1), d.stages.length, characterId, d.id);
         this.g.db.prepare('DELETE FROM dungeon_runs WHERE character_id = ?').run(characterId);
         rewards.completed = true;
         this.g.events.emit({ type: 'DungeonCompleted', characterId, dungeonId: d.id });
@@ -284,7 +294,7 @@ export class DungeonService {
       const toInfo = (u: PartyUnit, hp: number | undefined) => ({ name: u.name, role: u.role, roleName: ROLE_NAMES[u.role], level: u.level, maxHp: u.maxHp, hpBefore: hp ?? u.hp });
       const report = {
         party: true,
-        title: `${d.name} · 第 ${run.stage + 1} 關 ${stage.name}`,
+        title: `${d.name}${run.tier > 0 ? `(${tierCfg.name})` : ''} · 第 ${run.stage + 1} 關 ${stage.name}`,
         allies: allies.map((u) => toInfo(u, u.hp)),
         enemies: enemies.map((u) => toInfo(u, u.hp)),
         result,

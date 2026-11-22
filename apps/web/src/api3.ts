@@ -44,6 +44,8 @@ export interface RunView {
   stageName: string;
   boss: boolean;
   level: number;
+  tier: number;
+  tierName: string;
   priority: TargetPriority;
   party: Array<{ mercId: string; name: string; role: Role; roleName: string; level: number; hp: number; maxHp: number }>;
   nextEnemies: DungeonEnemyPreview[];
@@ -58,6 +60,7 @@ export interface DungeonInfo {
   completions: number;
   attempts: number;
   bestStage: number;
+  tiers: Array<{ name: string; unlocked: boolean; reward: number; loot: number; unique: number; power: number }>;
   level: number;
   stages: Array<{ name: string; boss: boolean; enemies: DungeonEnemyPreview[] }>;
   reward: { jade: number; materials: Partial<Record<MaterialKind, number>>; itemRarity: string; uniqueChance: number; firstClear: { gold: number; jade: number } | null };

@@ -120,6 +120,10 @@ export interface BalanceConfig {
     fameRankJump: number;
   };
   quests: { maxActive: number };
+  /** 玩家之間的材料市集 */
+  market: { maxListings: number; saleFeePct: number; maxQty: number; maxPrice: number };
+  /** 防洗錢:同一組買賣雙方在視窗時間內最多成交幾次(拍賣與市集共用) */
+  trade: { pairLimit: number; windowHours: number };
   auction: {
     durationsHours: number[];
     maxListings: number;
@@ -209,6 +213,8 @@ export interface BalanceConfig {
     /** 關隘敵人相對於同等級一般敵人的額外倍率(關隘是隊伍戰鬥,要打得比單挑難) */
     hpMult: number;
     dmgMult: number;
+    /** 難度階級:通關上一階才能挑戰下一階。power 乘在關隘敵人的 power 上;reward 乘經驗與金幣;loot 乘玉石與材料;unique 乘神器機率 */
+    tiers: Array<{ name: string; power: number; reward: number; loot: number; unique: number }>;
   };
   materials: {
     dropChance: number;

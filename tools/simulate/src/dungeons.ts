@@ -64,7 +64,7 @@ function runDungeon(dIdx: number, playerLevel: number, snap: Snapshot, mode: Mod
     const lv = runLevel + stage.levelOffset;
     const allies: PartyUnit[] = [toPartyUnit(player, 'dps', 'weakest', playerHp)];
     mercs.forEach((m, k) => allies.push(buildMercenaryUnit(m, eq(m), cfg, mercHp[k])));
-    const enemies = stage.enemies.map((x) => buildEnemyUnit({ name: x.name, role: x.role, hp: x.hp, dmg: x.dmg, armor: x.armor, attrs: x.attrs, ability: x.ability, priority: x.priority }, lv, cfg, d.power));
+    const enemies = stage.enemies.map((x) => buildEnemyUnit({ name: x.name, role: x.role, hp: x.hp, dmg: x.dmg, armor: x.armor, attrs: x.attrs, ability: x.ability, priority: x.priority }, lv, cfg, d.power * (cfg.dungeon.tiers[Number(process.env.TIER ?? 0)]?.power ?? 1)));
     const res = runPartyCombat({ seed: rng.int(1, 2 ** 31 - 1), allies, enemies, config: cfg });
     if (res.winner !== 'a') break;
     cleared++;

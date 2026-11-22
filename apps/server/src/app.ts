@@ -19,6 +19,8 @@ import { AchievementService } from './achievements';
 import { AuctionService } from './auction';
 import { GuildService } from './guild';
 import { MailService } from './mail';
+import { MarketService } from './market';
+import { TradeGuard } from './trade';
 import { DailyService, JadeService, LeaderboardService } from './social';
 
 export interface AppOptions {
@@ -52,7 +54,9 @@ export async function buildApp(opts: AppOptions): Promise<BuiltApp> {
   const dungeonSvc = new DungeonService(game, mercSvc);
   const forge = new ForgeService(game);
   const mail = new MailService(game);
-  const auction = new AuctionService(game, mail);
+  const guard = new TradeGuard(game);
+  const auction = new AuctionService(game, mail, guard);
+  const market = new MarketService(game, mail, guard);
   const guild = new GuildService(game);
   const achieve = new AchievementService(game);
   const board = new LeaderboardService(game);
@@ -155,7 +159,7 @@ export async function buildApp(opts: AppOptions): Promise<BuiltApp> {
   app.post('/api/dungeons/enter', async (req) => {
     const b = body(req);
     const ids = Array.isArray(b.mercIds) ? b.mercIds.map(String) : [];
-    return dungeonSvc.enter(charId(req), String(b.dungeonId ?? ''), ids, String(b.priority ?? 'weakest'), idem(req));
+    return dungeonSvc.enter(charId(req), String(b.dungeonId ?? ''), ids, String(b.priority ?? 'weakest'), Number(b.tier ?? 0), idem(req));
   });
   app.post('/api/dungeons/fight', async (req) => dungeonSvc.fight(charId(req), idem(req)));
   app.post('/api/dungeons/abandon', async (req) => dungeonSvc.abandon(charId(req), idem(req)));
@@ -175,6 +179,14 @@ export async function buildApp(opts: AppOptions): Promise<BuiltApp> {
   app.post('/api/forge/refine', async (req) => forge.refine(charId(req), String(body(req).itemId ?? ''), idem(req)));
 
   // ---- 郵箱
+  app.get('/api/market', async (req) => {
+    const q = req.query as Record<string, string>;
+    return market.browse(charId(req), q.kind, q.sort, Number(q.offset ?? 0));
+  });
+  app.get('/api/market/mine', async (req) => market.mine(charId(req)));
+  app.post('/api/market', async (req) => market.create(charId(req), String(body(req).kind ?? ''), Number(body(req).qty), Number(body(req).price), idem(req)));
+  app.post('/api/market/:id/buy', async (req) => market.buy(charId(req), (req.params as { id: string }).id, idem(req)));
+  app.post('/api/market/:id/cancel', async (req) => market.cancel(charId(req), (req.params as { id: string }).id, idem(req)));
   app.get('/api/mail', async (req) => mail.list(charId(req)));
   app.post('/api/mail/claim', async (req) => mail.claim(charId(req), String(body(req).mailId ?? ''), idem(req)));
   app.post('/api/mail/claim-all', async (req) => mail.claimAll(charId(req), idem(req)));

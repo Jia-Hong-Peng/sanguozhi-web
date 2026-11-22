@@ -293,3 +293,12 @@ function runCombat(input: CombatInput): CombatResult;
 
 ### 測試
 `phase4.test.ts` 有 39 個測試,包含多玩家的拍賣(搶標、反狙擊、直購、流標、託管退款)、公會權限、郵箱的背包已滿情況、成就補算、簽到的重複送出,以及冪等重播。`social.test.ts` 測純函式。
+
+## 15. 階段 5 的結構
+
+- **migration 5**:`dungeon_progress.tier_cleared`、`dungeon_runs.tier`、`market_listings`、`trade_log`。
+- **`market.ts`**:`MarketService`。材料託管、購買使用條件更新(`WHERE status = 'active'`)並與付款在同一交易,任何一步失敗整筆回滾。
+- **`trade.ts`**:`TradeGuard`,拍賣與市集共用的成交次數限制。拍賣在成交時寫入 `trade_log`,出價時檢查。
+- **關隘**:`enter` 多一個 `tier` 參數,`fight` 用 `balance.dungeon.tiers[tier]` 乘上敵人強度與獎勵。
+- **端對端冒煙測試**:`npm run build && npm run smoke` 會啟動真正的伺服器程序,用 HTTP 走一遍註冊、出征、簽到、市集、商店、拍賣、郵箱、公會、排行榜,最後重啟伺服器確認資料還在(23 項檢查)。沒有用 Playwright,因為不想為此多一個瀏覽器依賴;畫面本身仍靠手動在瀏覽器檢查。
+- `phase5.test.ts`:15 個測試(市集、防洗錢、難度階級、migration)。

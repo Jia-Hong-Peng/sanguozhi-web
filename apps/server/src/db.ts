@@ -420,6 +420,27 @@ const MIGRATIONS: Array<{ version: number; sql: string }> = [
       );
     `,
   },
+  {
+    version: 8,
+    sql: `
+      -- 兵法:職業、技能、戰術。class_id 為空代表還沒選職業
+      ALTER TABLE characters ADD COLUMN class_id TEXT;
+
+      CREATE TABLE learned_skills (
+        character_id TEXT NOT NULL REFERENCES characters(id),
+        skill_id TEXT NOT NULL,
+        PRIMARY KEY (character_id, skill_id)
+      );
+
+      -- 戰術(行動判斷)以 JSON 存成一份:owner_kind = 'char' 或 'merc'
+      CREATE TABLE tactic_sets (
+        owner_kind TEXT NOT NULL CHECK (owner_kind IN ('char', 'merc')),
+        owner_id TEXT NOT NULL,
+        rules TEXT NOT NULL,
+        PRIMARY KEY (owner_kind, owner_id)
+      );
+    `,
+  },
 ];
 
 export type Db = DatabaseSync;

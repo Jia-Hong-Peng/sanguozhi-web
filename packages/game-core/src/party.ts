@@ -1,7 +1,8 @@
 import type { BalanceConfig } from './config';
-import { doubleChance, resolveAttack } from './combat';
+import { critChance, doubleChance, armorReduction, resolveAttack } from './combat';
 import { buildEnemyCombatant } from './enemies';
 import { createRng, type Rng } from './rng';
+import type { BuffStat, SkillDef, SkillTable, Tactic } from './skills';
 import type { Combatant, Role, TargetPriority } from './types';
 
 /** 隊伍戰鬥的單位。hp 是目前生命(可以從上一場帶過來)。 */
@@ -11,6 +12,10 @@ export interface PartyUnit extends Combatant {
   priority: TargetPriority;
   /** 首領技能 */
   ability?: 'cleave' | 'enrage';
+  /** 兵法:有 tactics 的單位用技能與戰術行動;沒有的維持原本依職位的行為 */
+  maxSp?: number;
+  skills?: readonly string[];
+  tactics?: readonly Tactic[];
 }
 
 export interface UnitRef {
@@ -22,7 +27,7 @@ export interface PartyEvent {
   round: number;
   actor: UnitRef;
   target: UnitRef | null;
-  kind: 'hit' | 'miss' | 'dodge' | 'heal' | 'buff' | 'cleave';
+  kind: 'hit' | 'miss' | 'dodge' | 'heal' | 'buff' | 'cleave' | 'debuff' | 'dot' | 'stun' | 'drain';
   damage: number;
   heal: number;
   blocked: boolean;
@@ -30,6 +35,8 @@ export interface PartyEvent {
   double: boolean;
   /** 事件發生後,目標(治療則是被治療者)的生命 */
   targetHp: number;
+  /** 這個事件是用哪個技能造成的 */
+  skill?: string;
 }
 
 export interface PartyResult {
@@ -45,24 +52,58 @@ export interface PartyInput {
   allies: readonly PartyUnit[];
   enemies: readonly PartyUnit[];
   config: BalanceConfig;
+  /** 技能表。單位有技能時才需要 */
+  skillTable?: SkillTable;
+}
+
+interface Timed {
+  pct: number;
+  until: number;
+}
+interface Status {
+  buffs: Record<BuffStat, Timed[]>;
+  debuffs: Record<BuffStat, Timed[]>;
+  dots: Timed[];
+  hots: Timed[];
+  stunUntil: number;
+  tauntUntil: number;
 }
 
 interface Live extends PartyUnit {
   ref: UnitRef;
+  sp: number;
+  cds: Record<string, number>;
+  st: Status;
 }
 
 const alive = (u: Live) => u.hp > 0;
+const newStatus = (): Status => ({
+  buffs: { dmg: [], armor: [], agi: [] },
+  debuffs: { dmg: [], armor: [], agi: [] },
+  dots: [],
+  hots: [],
+  stunUntil: 0,
+  tauntUntil: 0,
+});
 
 /**
  * 隊伍自動戰鬥。純函式:相同的輸入與種子永遠得到相同的結果。
- * 單挑是它的特例(各一個單位)。
+ * 單挑是它的特例(各一個單位)。沒有技能的單位行為與階段 3 完全相同。
  */
 export function runPartyCombat(input: PartyInput): PartyResult {
   const cfg = input.config;
   const P = cfg.party;
+  const table: SkillTable = input.skillTable ?? new Map();
   const rng = createRng(input.seed);
   const side = (units: readonly PartyUnit[], s: 'a' | 'd'): Live[] =>
-    units.map((u, idx) => ({ ...u, hp: Math.min(u.maxHp, Math.max(0, Math.floor(u.hp))), ref: { side: s, idx } }));
+    units.map((u, idx) => ({
+      ...u,
+      hp: Math.min(u.maxHp, Math.max(0, Math.floor(u.hp))),
+      ref: { side: s, idx },
+      sp: u.maxSp ?? 0,
+      cds: {},
+      st: newStatus(),
+    }));
   const A = side(input.allies, 'a');
   const D = side(input.enemies, 'd');
   const all = [...A, ...D];
@@ -74,8 +115,25 @@ export function runPartyCombat(input: PartyInput): PartyResult {
   const buffUntil: Record<'a' | 'd', number> = { a: 0, d: 0 };
   const buffed = (u: Live, round: number) => round <= buffUntil[u.ref.side];
 
-  const pickTarget = (att: Live, foes: Live[]): Live => {
+  /** 某項增益/減益目前的倍率(沒有就是 1) */
+  const statMult = (u: Live, stat: BuffStat, round: number): number => {
+    let m = 1;
+    for (const b of u.st.buffs[stat]) if (b.until >= round) m *= 1 + b.pct;
+    for (const d of u.st.debuffs[stat]) if (d.until >= round) m *= 1 - d.pct;
+    return Math.max(0.1, m);
+  };
+  const hasStatus = (u: Live, round: number) =>
+    (['dmg', 'armor', 'agi'] as const).some((s) => u.st.buffs[s].some((b) => b.until >= round) || u.st.debuffs[s].some((b) => b.until >= round));
+  /** 套用增益減益後的戰鬥資料(護甲與敏捷)。沒有狀態時直接回傳原物件。 */
+  const view = (u: Live, round: number, pierce = 0): Live => {
+    if (!hasStatus(u, round) && pierce === 0) return u;
+    return { ...u, armor: u.armor * statMult(u, 'armor', round) * (1 - pierce), attrs: { ...u.attrs, agi: u.attrs.agi * statMult(u, 'agi', round) } };
+  };
+
+  const pickTarget = (att: Live, foes: Live[], round: number): Live => {
     const live = foes.filter(alive);
+    const taunters = live.filter((u) => u.st.tauntUntil >= round);
+    if (taunters.length > 0) return rng.pick(taunters);
     const tanks = live.filter((u) => u.role === 'tank');
     if (tanks.length > 0 && rng.chance(P.tauntChance)) return rng.pick(tanks);
     switch (att.priority) {
@@ -89,7 +147,7 @@ export function runPartyCombat(input: PartyInput): PartyResult {
   };
 
   const dmgMult = (u: Live, round: number) => {
-    let m = 1;
+    let m = statMult(u, 'dmg', round);
     if (buffed(u, round)) m *= 1 + P.buffPct;
     if (u.ability === 'enrage' && u.hp / u.maxHp < P.enrageBelow) m *= P.enrageMult;
     return m;
@@ -98,9 +156,239 @@ export function runPartyCombat(input: PartyInput): PartyResult {
   const strike = (att: Live, def: Live, round: number, factor: number, allowDouble: boolean) => {
     const swings = allowDouble && rng.chance(doubleChance(att, cfg)) ? 2 : 1;
     for (let i = 0; i < swings && alive(def); i++) {
-      const r = resolveAttack(att, def, rng, cfg, dmgMult(att, round) * factor);
+      const r = resolveAttack(att, view(def, round), rng, cfg, dmgMult(att, round) * factor);
       def.hp = Math.max(0, def.hp - r.damage);
       events.push({ round, actor: att.ref, target: def.ref, kind: r.kind, damage: r.damage, heal: 0, blocked: r.blocked, crit: r.crit, double: i === 1, targetHp: def.hp });
+    }
+  };
+
+  // ---------------------------------------------------------------- 兵法:技能與戰術
+
+  const pctHp = (u: Live) => (u.hp / u.maxHp) * 100;
+  const foesOf = (u: Live) => (u.ref.side === 'a' ? D : A);
+  const matesOf = (u: Live) => (u.ref.side === 'a' ? A : D);
+
+  const condOk = (u: Live, t: Tactic, round: number): boolean => {
+    const mates = matesOf(u).filter(alive);
+    const foes = foesOf(u).filter(alive);
+    switch (t.cond) {
+      case 'always':
+        return true;
+      case 'self_hp_le':
+        return pctHp(u) <= t.value;
+      case 'self_hp_ge':
+        return pctHp(u) >= t.value;
+      case 'ally_low_le':
+        return mates.some((m) => pctHp(m) <= t.value);
+      case 'ally_avg_le':
+        return mates.length > 0 && mates.reduce((s, m) => s + pctHp(m), 0) / mates.length <= t.value;
+      case 'sp_ge':
+        return !!u.maxSp && (u.sp / u.maxSp) * 100 >= t.value;
+      case 'sp_le':
+        return !!u.maxSp && (u.sp / u.maxSp) * 100 <= t.value;
+      case 'foes_ge':
+        return foes.length >= t.value;
+      case 'foes_le':
+        return foes.length <= t.value;
+      case 'allies_le':
+        return mates.length <= t.value;
+      case 'foe_low_le':
+        return foes.some((f) => pctHp(f) <= t.value);
+      case 'round_le':
+        return round <= t.value;
+      case 'round_ge':
+        return round >= t.value;
+      case 'round_every':
+        return t.value >= 1 && round % t.value === 0;
+      case 'chance':
+        return rng.chance(t.value / 100);
+    }
+  };
+
+  const hasBuff = (u: Live, stat: BuffStat, round: number) => u.st.buffs[stat].some((b) => b.until >= round);
+  const hasDebuff = (u: Live, stat: BuffStat, round: number) => u.st.debuffs[stat].some((b) => b.until >= round);
+  const dotted = (u: Live, round: number) => u.st.dots.some((d) => d.until >= round);
+
+  /** 技能的目標。沒有合適的目標就回傳空陣列(代表這招現在不該用)。 */
+  const targetsFor = (u: Live, sk: SkillDef, round: number): Live[] => {
+    const foes = foesOf(u).filter(alive);
+    const mates = matesOf(u).filter(alive);
+    switch (sk.target) {
+      case 'enemy':
+        return foes.length ? [pickTarget(u, foes, round)] : [];
+      case 'lowest_enemy':
+        return foes.length ? [foes.reduce((m, x) => (x.hp < m.hp ? x : m))] : [];
+      case 'enemies_n': {
+        const pool = [...foes];
+        const out: Live[] = [];
+        for (let i = 0; i < (sk.n ?? 1) && pool.length > 0; i++) out.push(pool.splice(Math.floor(rng.next() * pool.length), 1)[0]!);
+        return out;
+      }
+      case 'all_enemies':
+        return foes;
+      case 'self':
+        return [u];
+      case 'ally': {
+        if (sk.heal) {
+          const hurt = mates.filter((m) => m.hp / m.maxHp < 0.95);
+          return hurt.length ? [hurt.reduce((m, x) => (x.hp / x.maxHp < m.hp / m.maxHp ? x : m))] : [];
+        }
+        const need = mates.filter((m) => !(sk.effect && hasBuff(m, sk.effect.stat, round)));
+        if (sk.cleanse) {
+          const sick = mates.filter((m) => dotted(m, round));
+          return sick.length ? [sick[0]!] : [];
+        }
+        return need.length ? [need.reduce((m, x) => (x.hp < m.hp ? x : m))] : [];
+      }
+      case 'allies': {
+        if (sk.heal) return mates.some((m) => m.hp / m.maxHp < 0.95) ? mates : [];
+        if (sk.cleanse) return mates.some((m) => dotted(m, round)) ? mates.filter((m) => dotted(m, round)) : [];
+        if (sk.effect && mates.every((m) => hasBuff(m, sk.effect!.stat, round))) return [];
+        if (sk.hot && mates.every((m) => m.st.hots.some((h) => h.until >= round))) return [];
+        return mates;
+      }
+    }
+  };
+
+  const usable = (u: Live, sk: SkillDef, round: number): Live[] | null => {
+    if ((u.cds[sk.id] ?? 0) > 0) return null;
+    if (u.sp < sk.sp) return null;
+    if (sk.selfHpCost && u.hp <= Math.ceil(u.maxHp * sk.selfHpCost) + 1) return null;
+    if (sk.target === 'self') {
+      if (sk.heal && u.hp / u.maxHp >= 0.95) return null;
+      if (sk.effect && hasBuff(u, sk.effect.stat, round) && !sk.pow) return null;
+      if (sk.taunt && u.st.tauntUntil >= round) return null;
+      if (sk.spGain && u.maxSp && u.sp / u.maxSp > 0.7) return null;
+    }
+    const ts = targetsFor(u, sk, round);
+    if (ts.length === 0) return null;
+    // 純減益與純持續傷害:已經有的目標就不要再浪費
+    let filtered = ts;
+    const hostile = sk.target === 'enemy' || sk.target === 'lowest_enemy' || sk.target === 'enemies_n' || sk.target === 'all_enemies';
+    if (hostile && !sk.pow) {
+      if (sk.effect) filtered = filtered.filter((t) => !hasDebuff(t, sk.effect!.stat, round));
+      if (sk.dot) filtered = filtered.filter((t) => !dotted(t, round));
+    }
+    return filtered.length ? filtered : null;
+  };
+
+  const healAmount = (u: Live, t: Live, pct: number) => Math.max(1, Math.round(P.healPerInt * u.attrs.int + pct * t.maxHp));
+
+  /** 一次技能傷害(物理走一般攻擊公式;兵法法術不會落空、不能格擋,且只吃一半護甲)。 */
+  const skillHit = (u: Live, t: Live, sk: SkillDef, round: number) => {
+    const mult = (dmgMult(u, round) * (sk.pow ?? 100)) / 100;
+    if (sk.school === 'phys') return resolveAttack(u, view(t, round, sk.pierce ?? 0), rng, cfg, mult);
+    const c = cfg.combat;
+    let raw = rng.int(u.minDamage, Math.max(u.minDamage, u.maxDamage)) * (1 + c.strDamage * u.attrs.int) * mult;
+    raw *= 1 - armorReduction(view(t, round).armor, u.level, cfg) * 0.5 * (1 - (sk.pierce ?? 0));
+    const crit = rng.chance(critChance(u, cfg));
+    if (crit) raw *= c.critMult;
+    return { kind: 'hit' as const, damage: Math.max(c.minDamage, Math.floor(raw)), blocked: false, crit };
+  };
+
+  const push = (e: Omit<PartyEvent, 'damage' | 'heal' | 'blocked' | 'crit' | 'double'> & Partial<PartyEvent>) =>
+    events.push({ damage: 0, heal: 0, blocked: false, crit: false, double: false, ...e });
+
+  const cast = (u: Live, sk: SkillDef, targets: Live[], round: number) => {
+    u.sp -= sk.sp;
+    if (sk.cd) u.cds[sk.id] = sk.cd + 1; // 回合結束時會減 1,所以多加 1 才是「隔 cd 回合」
+    if (sk.selfHpCost) u.hp = Math.max(1, u.hp - Math.ceil(u.maxHp * sk.selfHpCost));
+    if (sk.spGain && u.maxSp) {
+      const g = Math.min(u.maxSp - u.sp, Math.round(u.maxSp * sk.spGain));
+      u.sp += g;
+      push({ round, actor: u.ref, target: u.ref, kind: 'buff', targetHp: u.hp, skill: sk.id });
+    }
+    if (sk.taunt) {
+      u.st.tauntUntil = round + sk.taunt;
+      push({ round, actor: u.ref, target: null, kind: 'buff', targetHp: u.hp, skill: sk.id });
+    }
+    if (sk.selfEffect) {
+      u.st.buffs[sk.selfEffect.stat].push({ pct: sk.selfEffect.pct, until: round + sk.selfEffect.rounds });
+    }
+    const friendly = sk.target === 'self' || sk.target === 'ally' || sk.target === 'allies';
+    if (friendly) {
+      if (sk.heal) {
+        for (const t of targets) {
+          const healed = Math.min(healAmount(u, t, sk.heal.pct), t.maxHp - t.hp);
+          t.hp += healed;
+          push({ round, actor: u.ref, target: t.ref, kind: 'heal', heal: healed, targetHp: t.hp, skill: sk.id });
+        }
+      }
+      if (sk.effect) {
+        for (const t of targets) t.st.buffs[sk.effect.stat].push({ pct: sk.effect.pct, until: round + sk.effect.rounds });
+        push({ round, actor: u.ref, target: targets.length === 1 ? targets[0]!.ref : null, kind: 'buff', targetHp: u.hp, skill: sk.id });
+      }
+      if (sk.hot) {
+        for (const t of targets) t.st.hots.push({ pct: sk.hot.pct, until: round + sk.hot.rounds });
+        push({ round, actor: u.ref, target: targets.length === 1 ? targets[0]!.ref : null, kind: 'buff', targetHp: u.hp, skill: sk.id });
+      }
+      if (sk.cleanse) {
+        for (const t of targets) t.st.dots = [];
+        push({ round, actor: u.ref, target: targets.length === 1 ? targets[0]!.ref : null, kind: 'buff', targetHp: u.hp, skill: sk.id });
+      }
+      return;
+    }
+    // 攻擊類
+    for (const t of targets) {
+      if (!alive(t)) continue;
+      for (let h = 0; h < (sk.hits ?? 1) && alive(t); h++) {
+        if (sk.pow) {
+          const r = skillHit(u, t, sk, round);
+          t.hp = Math.max(0, t.hp - r.damage);
+          push({ round, actor: u.ref, target: t.ref, kind: r.kind, damage: r.damage, blocked: r.blocked, crit: r.crit, targetHp: t.hp, skill: sk.id });
+        }
+      }
+      if (!alive(t)) continue;
+      if (sk.effect) {
+        t.st.debuffs[sk.effect.stat].push({ pct: sk.effect.pct, until: round + sk.effect.rounds });
+        push({ round, actor: u.ref, target: t.ref, kind: 'debuff', targetHp: t.hp, skill: sk.id });
+      }
+      if (sk.dot) {
+        t.st.dots.push({ pct: sk.dot.pct, until: round + sk.dot.rounds });
+        push({ round, actor: u.ref, target: t.ref, kind: 'debuff', targetHp: t.hp, skill: sk.id });
+      }
+      if (sk.stun && rng.chance(sk.stun.chance)) {
+        t.st.stunUntil = Math.max(t.st.stunUntil, round + sk.stun.rounds);
+        push({ round, actor: u.ref, target: t.ref, kind: 'stun', targetHp: t.hp, skill: sk.id });
+      }
+      if (sk.spDrain && t.maxSp) {
+        const d = Math.min(t.sp, Math.round(t.maxSp * sk.spDrain));
+        t.sp -= d;
+        push({ round, actor: u.ref, target: t.ref, kind: 'drain', damage: d, targetHp: t.hp, skill: sk.id });
+      }
+    }
+  };
+
+  /** 依戰術挑一招來用。回傳是否用掉了這回合。 */
+  const actWithTactics = (u: Live, round: number): boolean => {
+    for (const t of u.tactics ?? []) {
+      if (!u.skills?.includes(t.skill)) continue;
+      const sk = table.get(t.skill);
+      if (!sk) continue;
+      if (!condOk(u, t, round)) continue;
+      const targets = usable(u, sk, round);
+      if (!targets) continue;
+      cast(u, sk, targets, round);
+      return true;
+    }
+    return false;
+  };
+
+  /** 回合開始:持續傷害與持續治療。回傳是否因此倒下。 */
+  const upkeep = (u: Live, round: number): void => {
+    for (const d of u.st.dots) {
+      if (d.until < round || !alive(u)) continue;
+      const dmg = Math.max(1, Math.round(d.pct * u.maxHp));
+      u.hp = Math.max(0, u.hp - dmg);
+      push({ round, actor: u.ref, target: u.ref, kind: 'dot', damage: dmg, targetHp: u.hp });
+    }
+    for (const h of u.st.hots) {
+      if (h.until < round || !alive(u)) continue;
+      const amount = Math.min(Math.max(1, Math.round(h.pct * u.maxHp)), u.maxHp - u.hp);
+      if (amount > 0) {
+        u.hp += amount;
+        push({ round, actor: u.ref, target: u.ref, kind: 'heal', heal: amount, targetHp: u.hp });
+      }
     }
   };
 
@@ -112,6 +400,22 @@ export function runPartyCombat(input: PartyInput): PartyResult {
       if (!alive(u) || done()) continue;
       const mates = u.ref.side === 'a' ? A : D;
       const foes = u.ref.side === 'a' ? D : A;
+
+      if (u.st.dots.length > 0 || u.st.hots.length > 0) upkeep(u, round);
+      if (!alive(u) || done()) continue;
+      if (u.st.stunUntil >= round) {
+        push({ round, actor: u.ref, target: null, kind: 'stun', targetHp: u.hp });
+        continue;
+      }
+      for (const id of Object.keys(u.cds)) if (u.cds[id]! > 0) u.cds[id]!--;
+
+      if (u.tactics) {
+        // 兵法單位:先看戰術,沒有合適的招式就普通攻擊
+        const acted = actWithTactics(u, round);
+        if (!acted) strike(u, pickTarget(u, foes, round), round, 1, true);
+        if (u.maxSp) u.sp = Math.min(u.maxSp, u.sp + Math.round(u.maxSp * P.spRegen));
+        continue;
+      }
 
       if (u.role === 'healer') {
         const hurt = mates.filter((m) => alive(m) && m.hp / m.maxHp < P.healThreshold);
@@ -131,13 +435,13 @@ export function runPartyCombat(input: PartyInput): PartyResult {
       }
       if (u.ability === 'cleave' && round % P.cleaveEvery === 0) {
         for (const f of foes.filter(alive)) {
-          const r = resolveAttack(u, f, rng, cfg, dmgMult(u, round) * P.cleaveFactor);
+          const r = resolveAttack(u, view(f, round), rng, cfg, dmgMult(u, round) * P.cleaveFactor);
           f.hp = Math.max(0, f.hp - r.damage);
           events.push({ round, actor: u.ref, target: f.ref, kind: 'cleave', damage: r.damage, heal: 0, blocked: r.blocked, crit: r.crit, double: false, targetHp: f.hp });
         }
         continue;
       }
-      strike(u, pickTarget(u, foes), round, 1, true);
+      strike(u, pickTarget(u, foes, round), round, 1, true);
     }
   }
 
@@ -165,7 +469,7 @@ export interface PartyReportRound {
   lines: string[];
 }
 
-export function describePartyRounds(result: PartyResult, names: PartyNames): PartyReportRound[] {
+export function describePartyRounds(result: PartyResult, names: PartyNames, skillTable?: SkillTable): PartyReportRound[] {
   const nm = (r: UnitRef) => (r.side === 'a' ? names.a[r.idx] : names.d[r.idx]) ?? '?';
   const out: PartyReportRound[] = [];
   for (const e of result.events) {
@@ -177,25 +481,39 @@ export function describePartyRounds(result: PartyResult, names: PartyNames): Par
     const who = nm(e.actor);
     const t = e.target ? nm(e.target) : '';
     const pre = e.double ? '趁勢再攻,' : '';
+    const sk = e.skill ? skillTable?.get(e.skill) : undefined;
+    const via = sk ? `使出「${sk.name}」,` : '';
     let line: string;
     switch (e.kind) {
       case 'heal':
-        line = `${who}為${t}療傷,回復 ${e.heal} 點生命。`;
+        line = sk ? `${who}使出「${sk.name}」,${t}回復 ${e.heal} 點生命。` : e.actor.idx === e.target?.idx && e.actor.side === e.target?.side ? `${who}回復了 ${e.heal} 點生命。` : `${who}為${t}療傷,回復 ${e.heal} 點生命。`;
         break;
       case 'buff':
-        line = `${who}鼓舞全軍士氣,傷害提高!`;
+        line = sk ? `${who}使出「${sk.name}」${t ? `,${t}` : ''}${sk.effect ? `的${statName(sk.effect.stat)}提高了` : sk.taunt ? ',吸引了敵人的注意' : ''}。` : `${who}鼓舞全軍士氣,傷害提高!`;
+        break;
+      case 'debuff':
+        line = sk ? `${who}使出「${sk.name}」,${t}${sk.dot ? '身上開始持續受傷' : sk.effect ? `的${statName(sk.effect.stat)}下降了` : '受到影響'}。` : `${who}削弱了${t}。`;
+        break;
+      case 'dot':
+        line = `${who}受到持續傷害,損失 ${e.damage} 點生命${e.targetHp <= 0 ? ',倒下了' : ''}。`;
+        break;
+      case 'stun':
+        line = e.skill ? `${t}被「${sk?.name ?? '技能'}」震懾,動彈不得。` : `${who}動彈不得,這回合沒有行動。`;
+        break;
+      case 'drain':
+        line = `${who}奪走了${t} ${e.damage} 點氣力。`;
         break;
       case 'miss':
-        line = `${pre}${who}攻擊${t},落空了。`;
+        line = `${pre}${who}${via}攻擊${t},落空了。`;
         break;
       case 'dodge':
-        line = `${pre}${who}攻擊${t},被迴避。`;
+        line = `${pre}${who}${via}攻擊${t},被迴避。`;
         break;
       case 'cleave':
         line = `${who}橫掃全場,${t}受到 ${e.damage} 點傷害${e.blocked ? '(格擋)' : ''}${e.targetHp <= 0 ? ',倒下了' : ''}。`;
         break;
       default:
-        line = e.crit ? `${pre}${who}打出致命一擊,對${t}造成 ${e.damage} 點傷害` : `${pre}${who}攻擊${t},造成 ${e.damage} 點傷害`;
+        line = e.crit ? `${pre}${who}${via}打出致命一擊,對${t}造成 ${e.damage} 點傷害` : `${pre}${who}${via}攻擊${t},造成 ${e.damage} 點傷害`;
         if (e.blocked) line += '(被格擋)';
         line += e.targetHp <= 0 ? ',' + t + '倒下了。' : '。';
     }
@@ -203,6 +521,8 @@ export function describePartyRounds(result: PartyResult, names: PartyNames): Par
   }
   return out;
 }
+
+const statName = (s: BuffStat) => ({ dmg: '傷害', armor: '護甲', agi: '敏捷' })[s];
 
 export type { Rng };
 

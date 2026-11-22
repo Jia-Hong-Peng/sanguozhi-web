@@ -10,3 +10,4 @@ export * from './mercenaries';
 export * from './social';
 export * from './npcs';
 export * from './strategy';
+export * from './skills';

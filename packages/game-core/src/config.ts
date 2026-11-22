@@ -281,8 +281,24 @@ export interface BalanceConfig {
     /** 超過這麼久沒簽到,連續天數歸零(小時) */
     resetHours: number;
   };
+  /** 兵法:職業、技能與戰術 */
+  skills: {
+    /** 戰鬥氣力上限 = (base + perLevel × 等級 + perInt × 智慧) × 職業係數 */
+    sp: { base: number; perLevel: number; perInt: number };
+    /** 技能點:從 startLevel 級起,每級 perLevel 點 */
+    points: { startLevel: number; perLevel: number };
+    respecGoldPerLevel: number;
+    /** 選擇本職的等級、轉職的等級(進階職業各自有需求,見 game-data) */
+    chooseLevel: number;
+    /** 部將依職位的氣力係數 */
+    roleCoe: Record<'tank' | 'dps' | 'healer' | 'support', number>;
+    /** 部將每隔多少等級自動學會一招(依職位的技能順序) */
+    mercUnlockEvery: number;
+  };
   party: {
     maxRounds: number;
+    /** 每次行動後回復的氣力比例(最大氣力) */
+    spRegen: number;
     /** 防守方有盾兵時,一次攻擊直接打向盾兵的機率 */
     tauntChance: number;
     /** 隊友生命比例低於這個值,軍醫才會治療 */

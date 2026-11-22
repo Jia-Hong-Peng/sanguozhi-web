@@ -245,8 +245,17 @@ export const balance: BalanceConfig = {
     cooldownHours: 24,
     resetHours: 48,
   },
+  skills: {
+    sp: { base: 10, perLevel: 1.2, perInt: 0.2 },
+    points: { startLevel: 5, perLevel: 1 },
+    respecGoldPerLevel: 150,
+    chooseLevel: 8,
+    roleCoe: { tank: 0.8, dps: 0.7, healer: 1.4, support: 1.3 },
+    mercUnlockEvery: 5,
+  },
   party: {
     maxRounds: 60,
+    spRegen: 0.03,
     tauntChance: 0.55,
     healThreshold: 0.7,
     healPerInt: 0.8,
@@ -279,8 +288,8 @@ export const balance: BalanceConfig = {
   dungeon: {
     levelSpan: 3,
     reviveHpPct: 0.25,
-    hpMult: 1.7,
-    dmgMult: 1.4,
+    hpMult: 2.05,
+    dmgMult: 1.68,
     tiers: [
       { name: '普通', power: 1, reward: 1, loot: 1, unique: 1 },
       { name: '困難', power: 1.15, reward: 1.5, loot: 1.5, unique: 2 },

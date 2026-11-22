@@ -51,7 +51,7 @@ import {
   type Slot,
   SLOTS,
 } from '@sgz/core';
-import { affixes, cities, enemies, factionById, itemTemplates, seasonalEvents, startCityId, startYear, starterWeaponTemplateId } from '@sgz/data';
+import { affixes, cities, enemies, factionById, skillById, itemTemplates, seasonalEvents, startCityId, startYear, starterWeaponTemplateId } from '@sgz/data';
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 import { transaction, type Db } from './db';
@@ -722,7 +722,7 @@ export class Game {
         title: rep.title as string,
         allies: (rep.allies as Array<Row>).map((u, i) => ({ ...u, hpAfter: res.finalHp.a[i] as number })),
         enemies: (rep.enemies as Array<Row>).map((u, i) => ({ ...u, hpAfter: res.finalHp.d[i] as number })),
-        rounds: describePartyRounds(res, { a: (rep.allies as Array<Row>).map((u) => u.name), d: (rep.enemies as Array<Row>).map((u) => u.name) }),
+        rounds: describePartyRounds(res, { a: (rep.allies as Array<Row>).map((u) => u.name), d: (rep.enemies as Array<Row>).map((u) => u.name) }, skillById),
         timedOut: !!res.timedOut,
         rewards: JSON.parse(b.rewards),
       };

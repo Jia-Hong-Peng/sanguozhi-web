@@ -20,6 +20,7 @@ import { AuctionService } from './auction';
 import { GuildService } from './guild';
 import { MailService } from './mail';
 import { NpcService } from './npc';
+import { ClassService } from './classes';
 import { IntrigueService } from './intrigue';
 import { StrategyService } from './strategy';
 import { WarService } from './war';
@@ -61,13 +62,14 @@ export async function buildApp(opts: AppOptions): Promise<BuiltApp> {
   const questSvc = new QuestService(game);
   const arena = new ArenaService(game);
   const mercSvc = new MercenaryService(game);
-  const dungeonSvc = new DungeonService(game, mercSvc);
+  const classSvc = new ClassService(game, mercSvc);
+  const dungeonSvc = new DungeonService(game, mercSvc, classSvc);
   const forge = new ForgeService(game);
   const mail = new MailService(game);
   const guard = new TradeGuard(game);
   const strategy = new StrategyService(game);
   strategy.seed();
-  const war = new WarService(game, strategy, mercSvc);
+  const war = new WarService(game, strategy, mercSvc, classSvc);
   const intrigue = new IntrigueService(game, strategy);
   intrigue.seed();
   const npc = opts.npc ? new NpcService(game, mail, strategy, war) : null;
@@ -259,6 +261,13 @@ export async function buildApp(opts: AppOptions): Promise<BuiltApp> {
     const ids = Array.isArray(b.mercIds) ? b.mercIds.map(String) : [];
     return war.fight(charId(req), (req.params as { id: string }).id, ids, String(b.priority ?? 'weakest'), idem(req));
   });
+  // ---- 兵法:職業、技能、戰術
+  app.get('/api/skills', async (req) => classSvc.view(charId(req)));
+  app.post('/api/skills/class', async (req) => classSvc.chooseClass(charId(req), String(body(req).classId ?? ''), idem(req)));
+  app.post('/api/skills/learn', async (req) => classSvc.learn(charId(req), String(body(req).skillId ?? ''), idem(req)));
+  app.post('/api/skills/respec', async (req) => classSvc.respec(charId(req), idem(req)));
+  app.post('/api/skills/tactics', async (req) => classSvc.setTactics(charId(req), String(body(req).kind ?? ''), String(body(req).ownerId ?? ''), body(req).rules, idem(req)));
+  app.post('/api/skills/tactics/reset', async (req) => classSvc.resetTactics(charId(req), String(body(req).kind ?? ''), String(body(req).ownerId ?? ''), idem(req)));
   app.get('/api/intrigue', async (req) => intrigue.view(charId(req)));
   app.post('/api/intrigue/intel', async (req) => intrigue.intel(charId(req), String(body(req).cityId ?? ''), idem(req)));
   app.post('/api/intrigue/scheme', async (req) => intrigue.scheme(charId(req), String(body(req).kind ?? ''), String(body(req).cityId ?? ''), idem(req)));

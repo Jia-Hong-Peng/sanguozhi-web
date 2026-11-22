@@ -23,10 +23,11 @@ import {
   type Role,
   type TargetPriority,
 } from '@sgz/core';
-import { cities, factionById, factions, type DungeonEnemy } from '@sgz/data';
+import { cities, factionById, factions, skillById, type DungeonEnemy } from '@sgz/data';
 import { GameError } from './errors';
 import type { Game } from './game';
 import type { MercenaryService } from './mercenaries';
+import type { ClassService } from './classes';
 import type { StrategyService } from './strategy';
 
 type Row = Record<string, any>;
@@ -48,6 +49,7 @@ export class WarService {
     private readonly g: Game,
     private readonly strat: StrategyService,
     private readonly mercs: MercenaryService,
+    private readonly classes: ClassService,
   ) {}
 
   private durationMs(): number {
@@ -295,11 +297,11 @@ export class WarService {
       const roster = new Map(this.mercs.loadMercs(characterId).map((x) => [x.id, x]));
       const equipment = this.mercs.mercEquipment(characterId);
       const player = buildPlayerCombatant({ name: r.name, level: r.level, trained: live.trained, equipped, temporary: live.temp, hp: Math.max(1, Math.floor(live.hp.hp)) }, cfg);
-      const allies: PartyUnit[] = [toPartyUnit(player, 'dps', priority as TargetPriority, player.hp!)];
+      const allies: PartyUnit[] = [this.classes.playerUnit(characterId, toPartyUnit(player, 'dps', priority as TargetPriority, player.hp!))];
       for (const id of ids) {
         const mc = roster.get(id);
         if (!mc) throw new GameError('NOT_FOUND', '找不到這名部將', 404);
-        allies.push(buildMercenaryUnit(mc, equipment.get(id) ?? {}, cfg));
+        allies.push(this.classes.mercUnit(mc, buildMercenaryUnit(mc, equipment.get(id) ?? {}, cfg)));
       }
       // 對手:另一方的小隊。等級取城池出征區域的下限與玩家等級之間,不會比玩家高太多
       const regionLv = cityById.get(w.target_city)!.regions[0]?.unlockLevel ?? 1;
@@ -309,7 +311,7 @@ export class WarService {
       );
       const seed = this.g.seedSource();
       const rng = createRng(seed);
-      const result = runPartyCombat({ seed, allies, enemies, config: cfg });
+      const result = runPartyCombat({ seed, allies, enemies, config: cfg, skillTable: skillById });
       const won = result.winner === 'a';
       this.g.db.prepare('UPDATE characters SET hp = ?, hp_updated_at = ? WHERE id = ?').run(Math.max(1, result.finalHp.a[0]!), now, characterId);
 

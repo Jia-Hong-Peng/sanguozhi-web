@@ -19,10 +19,11 @@ import {
   type PartyUnit,
   type TargetPriority,
 } from '@sgz/core';
-import { affixes, dungeonById, dungeons, itemTemplates, type DungeonDef } from '@sgz/data';
+import { affixes, skillById, dungeonById, dungeons, itemTemplates, type DungeonDef } from '@sgz/data';
 import { GameError } from './errors';
 import type { Game } from './game';
 import type { MercenaryService } from './mercenaries';
+import type { ClassService } from './classes';
 
 type Row = Record<string, any>;
 
@@ -42,6 +43,7 @@ export class DungeonService {
   constructor(
     private readonly g: Game,
     private readonly mercs: MercenaryService,
+    private readonly classes: ClassService,
   ) {}
 
   private loadRun(characterId: string): RunRow | null {
@@ -194,18 +196,18 @@ export class DungeonService {
         cfg,
       );
       const hpBefore = playerCombatant.hp!;
-      const allies: PartyUnit[] = [toPartyUnit(playerCombatant, 'dps', run.priority, hpBefore)];
+      const allies: PartyUnit[] = [this.classes.playerUnit(characterId, toPartyUnit(playerCombatant, 'dps', run.priority, hpBefore))];
       for (const p of run.party) {
         const m = roster.get(p.mercId);
         if (!m) continue;
-        allies.push(buildMercenaryUnit(m, equipment.get(m.id) ?? {}, cfg, p.hp));
+        allies.push(this.classes.mercUnit(m, buildMercenaryUnit(m, equipment.get(m.id) ?? {}, cfg, p.hp)));
       }
       const stageLevel = this.stageLevel(d, run.level, stage.levelOffset);
       const enemies = stage.enemies.map((x) => buildEnemyUnit({ name: x.name, role: x.role, hp: x.hp, dmg: x.dmg, armor: x.armor, attrs: x.attrs, ability: x.ability, priority: x.priority }, stageLevel, cfg, d.power * tierCfg.power));
 
       const seed = this.g.seedSource();
       const rng = createRng(seed);
-      const result = runPartyCombat({ seed, allies, enemies, config: cfg });
+      const result = runPartyCombat({ seed, allies, enemies, config: cfg, skillTable: skillById });
       const won = result.winner === 'a';
 
       // 消耗關隘點數(條件更新)並寫回玩家生命

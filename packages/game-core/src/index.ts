@@ -17,3 +17,4 @@ export * from './crafting';
 export * from './social';
 export * from './npc';
 export * from './strategy';
+export * from './skills';

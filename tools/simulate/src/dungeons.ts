@@ -9,10 +9,15 @@
  * 比較三種隊伍:沒有部將(單人)、部將沒穿裝備、部將穿了同等級的良品裝備。
  */
 process.env.MAX_LEVEL ??= '32';
+// 預設就是遊戲現在的樣子:部將會用技能、玩家有職業。LEGACY=1 可以回到沒有兵法的舊版,SKILLS=<職業 id> 指定玩家職業
+if (process.env.LEGACY !== '1') process.env.SKILLS ??= 'mix';
 const lib = await import('./lib');
 import {
   buildEnemyUnit,
   buildMercenaryUnit,
+  defaultTactics,
+  maxSpFor,
+  skillPointsAt,
   rollGrade,
   buildPlayerCombatant,
   createRng,
@@ -26,7 +31,7 @@ import {
   type Role,
   type Slot,
 } from '@sgz/core';
-import { affixes, balance as cfg, dungeons, itemTemplates } from '@sgz/data';
+import { affixes, balance as cfg, classAccess, classById, dungeons, itemTemplates, mercSkillOrder, skillById, skillTree, skills } from '@sgz/data';
 import type { Snapshot } from './lib';
 
 const { growth, mean, pct } = lib;
@@ -48,6 +53,50 @@ function gear(level: number, rarity: 'common' | 'uncommon', seed: number): Equip
   return out;
 }
 
+/** 兵法模式(環境變數 SKILLS):玩家有職業並依預設戰術用技能,部將依等級學會技能。
+ *  SKILLS=<職業 id> 指定職業;SKILLS=mix 輪流用幾種代表性職業。 */
+const ARCHETYPES = ['wu_hu', 'wu_xian', 'fang_yin', 'gong_shen', 'yi_tai'];
+function learnGreedy(classId: string, level: number): string[] {
+  const access = new Set(classAccess(classId));
+  let points = skillPointsAt(level, cfg);
+  const learned: string[] = [];
+  const pool = skills.filter((sk) => access.has(skillTree[sk.id]!.from)).sort((a, b) => skillTree[a.id]!.cost - skillTree[b.id]!.cost);
+  for (let changed = true; changed; ) {
+    changed = false;
+    for (const sk of pool) {
+      const node = skillTree[sk.id]!;
+      if (learned.includes(sk.id) || node.cost > points || !node.need.every((n) => learned.includes(n))) continue;
+      learned.push(sk.id);
+      points -= node.cost;
+      changed = true;
+    }
+  }
+  return learned;
+}
+function skilledPlayer(base: PartyUnit, level: number, seed: number): PartyUnit {
+  const spec = process.env.SKILLS!;
+  const want = spec === 'mix' ? ARCHETYPES[seed % ARCHETYPES.length]! : spec;
+  let cls = classById.get(want)!;
+  if (level < cls.minLevel) cls = classById.get(cls.parent ?? cls.id)!;
+  if (level < cls.minLevel) return base;
+  const learned = learnGreedy(cls.id, level);
+  const dm = 1 + (cls.passive.dmg ?? 0);
+  return {
+    ...base,
+    role: cls.role,
+    minDamage: Math.round(base.minDamage * dm),
+    maxDamage: Math.round(base.maxDamage * dm),
+    armor: Math.round(base.armor * (1 + (cls.passive.armor ?? 0))),
+    maxSp: maxSpFor(level, base.attrs.int, cls.coe, cfg),
+    skills: learned,
+    tactics: defaultTactics(learned, skillById),
+  };
+}
+function skilledMerc(base: PartyUnit, role: Role): PartyUnit {
+  const have = mercSkillOrder[role].slice(0, Math.floor(base.level / cfg.skills.mercUnlockEvery));
+  return { ...base, maxSp: maxSpFor(base.level, base.attrs.int, cfg.skills.roleCoe[role], cfg), skills: have, tactics: defaultTactics(have, skillById) };
+}
+
 function runDungeon(dIdx: number, playerLevel: number, snap: Snapshot, mode: Mode, seed: number) {
   const d = dungeons[dIdx]!;
   const rng = createRng(seed);
@@ -62,10 +111,14 @@ function runDungeon(dIdx: number, playerLevel: number, snap: Snapshot, mode: Mod
   for (let i = 0; i < d.stages.length; i++) {
     const stage = d.stages[i]!;
     const lv = runLevel + stage.levelOffset;
-    const allies: PartyUnit[] = [toPartyUnit(player, 'dps', 'weakest', playerHp)];
-    mercs.forEach((m, k) => allies.push(buildMercenaryUnit(m, eq(m), cfg, mercHp[k])));
+    const SK = !!process.env.SKILLS;
+    const allies: PartyUnit[] = [SK && process.env.NO_PLAYER_SK !== '1' ? skilledPlayer(toPartyUnit(player, 'dps', 'weakest', playerHp), playerLevel, seed) : toPartyUnit(player, 'dps', 'weakest', playerHp)];
+    mercs.forEach((m, k) => {
+      const u = buildMercenaryUnit(m, eq(m), cfg, mercHp[k]);
+      allies.push(SK && process.env.NO_MERC_SK !== '1' && process.env.NO_ROLE !== m.role ? skilledMerc(u, m.role) : u);
+    });
     const enemies = stage.enemies.map((x) => buildEnemyUnit({ name: x.name, role: x.role, hp: x.hp, dmg: x.dmg, armor: x.armor, attrs: x.attrs, ability: x.ability, priority: x.priority }, lv, cfg, d.power * (cfg.dungeon.tiers[Number(process.env.TIER ?? 0)]?.power ?? 1)));
-    const res = runPartyCombat({ seed: rng.int(1, 2 ** 31 - 1), allies, enemies, config: cfg });
+    const res = runPartyCombat({ seed: rng.int(1, 2 ** 31 - 1), allies, enemies, config: cfg, skillTable: skillById });
     if (res.winner !== 'a') break;
     cleared++;
     if (stage.boss) bossWon = true;

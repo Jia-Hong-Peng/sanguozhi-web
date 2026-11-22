@@ -1,6 +1,6 @@
 # 技術架構
 
-版本:0.1(規劃,尚未實作)。
+版本:0.2(階段 1 已實作)。
 
 ## 1. 技術選型
 
@@ -10,10 +10,12 @@ repo 目前是空的,沒有既有架構需要遵循,所以採用需求文件建�
 |---|---|---|
 | 前端 | React + TypeScript + Vite | 元件化,適合背包、戰報等複雜介面 |
 | 後端 | Node.js + TypeScript + Fastify | 與前端共用型別與遊戲核心 |
-| 資料庫 | SQLite(開發),保留換 PostgreSQL 的可能 | 零設定,支援交易 |
-| ORM | Prisma | 版本化 migration,型別安全 |
-| 測試 | Vitest(單元/整合)、Playwright(端對端) | |
+| 資料庫 | SQLite,使用 Node 內建的 `node:sqlite` | 零設定、零原生相依套件,支援交易。需要 Node 22.5 以上(實測 24) |
+| 資料存取 | 手寫 SQL + 自己的版本化遷移(`schema_migrations` 表) | 階段 1 只有 6 張表,不需要 ORM;`node:sqlite` 目前是實驗性功能,啟動時會有警告 |
+| 測試 | Vitest(單元 + 以 `app.inject` 打 API 的整合測試) | Playwright 端對端測試尚未加入,階段 1 的端對端流程是用瀏覽器手動走過一次 |
 | 樣式 | CSS Modules | 不引入大型 UI 套件,方便做復古介面 |
+
+> **與 0.1 版規劃的差異:** 原本寫 Prisma 與 Playwright,實作時改成 `node:sqlite` 與純 Vitest,理由見上表。如果之後要換成 PostgreSQL,資料存取集中在 `apps/server/src/db.ts` 與 `game.ts`,範圍有限。
 
 注意:三國誌NET 是 Perl CGI + 純文字檔,`profile.html` 所屬專案是 ASP.NET。這兩個都只作設計參考,不沿用程式碼或技術。如果你想用 .NET,這一份要重寫。
 
@@ -44,15 +46,17 @@ repo 目前是空的,沒有既有架構需要遵循,所以採用需求文件建�
 │   ├── web/                 React 前端
 │   └── server/              Fastify 後端、Prisma schema、migration
 ├── packages/
-│   ├── game-core/           領域層:戰鬥、屬性、裝備產生、任務、計時
-│   └── game-data/           設定與內容:平衡數值、城池、敵人、範本、詞綴、任務
+│   ├── game-core/           領域層(純函式):戰鬥、屬性、裝備產生、獎勵、背包格子、計時
+│   └── game-data/           內容與平衡:balance.ts、items.ts(範本與詞綴)、world.ts(城池與敵人)
 ├── tools/
-│   └── simulate/            戰鬥與經濟模擬
-├── docs/
-└── e2e/                     Playwright 測試
+│   └── simulate/            戰鬥與成長模擬
+├── scripts/                 dev.mjs(同時啟動前後端)、clean.mjs(刪除資料夾)
+└── docs/
 ```
 
-`game-core` 內部模組:
+階段 1 的實際模組:`game-core` 有 `attributes`、`progression`、`timers`、`combat`、`report`、`equipment`、`enemies`、`inventory`;`apps/server` 有 `db.ts`(遷移與交易)、`game.ts`(所有遊戲動作)、`app.ts`(Fastify 路由);`apps/web` 有 `Layout`、`pages/`、`components/`。下面「建議模組」是長期目標,尚未全部建立。
+
+長期目標的 `game-core` 模組:
 
 ```text
 character/  attributes/  combat/  equipment/  inventory/
@@ -184,4 +188,5 @@ function runCombat(input: CombatInput): CombatResult;
 - 單人存檔式遊戲,每個帳號一名武將。不做即時多人。
 - 任務、商店、擂台、副本會逐階段加入,階段 1 的資料模型要預留。
 - 沒有排程器:所有計時都在讀取時補算,不依賴背景工作。
+- 在 Windows、Node 24、專案路徑含中文時,`fs.rmSync`(包括 Vite 的 `emptyOutDir`)會讓 Node 程序直接當機。所以建置前改用 `scripts/clean.mjs` 以系統指令清除 `dist`,並把 `emptyOutDir` 關掉。
 - 部署方式(本機、雲端)尚未決定。

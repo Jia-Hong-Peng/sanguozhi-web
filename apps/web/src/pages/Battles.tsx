@@ -1,0 +1,128 @@
+import { useEffect, useState } from 'react';
+import { ATTRS, ATTR_NAMES } from '@sgz/core';
+import { api, type BattleSummary, type BattleView } from '../api';
+import { EnemyIcon, Scene } from '../components/Art';
+import { ItemCard } from '../components/ItemCard';
+
+export function BattleList() {
+  const [list, setList] = useState<BattleSummary[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    api<{ battles: BattleSummary[] }>('GET', '/api/battles')
+      .then((r) => setList(r.battles))
+      .catch((e: Error) => setError(e.message));
+  }, []);
+
+  return (
+    <div>
+      <Scene kind="battle" title="戰報" />
+      <section className="panel">
+        {error && <div className="error">{error}</div>}
+        {!list && !error && <div className="muted">讀取中…</div>}
+        {list && list.length === 0 && <div className="muted">還沒有戰鬥紀錄。去「出征」打一場吧。</div>}
+        {list && list.length > 0 && (
+          <table className="table">
+            <thead><tr><th>時間</th><th>對手</th><th>結果</th><th>獲得</th><th /></tr></thead>
+            <tbody>
+              {list.map((b) => (
+                <tr key={b.id}>
+                  <td>{new Date(b.createdAt).toLocaleString('zh-TW', { hour12: false })}</td>
+                  <td>{b.enemyName}(Lv.{b.enemyLevel})</td>
+                  <td className={b.won ? 'good' : 'bad'}>{b.won ? '勝利' : '落敗'}</td>
+                  <td className="small">
+                    {b.won ? `經驗 ${b.rewards.exp} · 金幣 ${b.rewards.gold}${b.rewards.item ? ` · ${b.rewards.item.name}` : ''}` : '–'}
+                  </td>
+                  <td><a className="btn" href={`#/battle/${b.id}`}>查看</a></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </section>
+    </div>
+  );
+}
+
+export function BattleReport({ id }: { id: string }) {
+  const [b, setB] = useState<BattleView | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    setB(null);
+    api<BattleView>('GET', `/api/battles/${id}`)
+      .then(setB)
+      .catch((e: Error) => setError(e.message));
+  }, [id]);
+
+  if (error) return <div className="panel"><div className="error">{error}</div><a className="btn" href="#/battles">回戰報列表</a></div>;
+  if (!b) return <div className="panel muted">讀取戰報中…</div>;
+
+  const r = b.rewards;
+  return (
+    <div>
+      <Scene kind="battle" title="戰報" />
+      <section className="panel report">
+        <div className="vs">
+          <Fighter name={b.player.name} level={b.player.level} hp={`${b.finalHp.a} / ${b.player.maxHp}`} info={b.player} />
+          <div className="vs-mid">對</div>
+          <Fighter name={b.enemy.name} level={b.enemy.level} hp={`${b.finalHp.d} / ${b.enemy.maxHp}`} info={b.enemy} art={b.enemy.art} />
+        </div>
+
+        <h2 className={b.won ? 'good' : 'bad'}>{b.won ? '勝利!' : '落敗…'}</h2>
+        {b.timedOut && <div className="muted small">回合上限已到,依剩餘生命比例判定。</div>}
+
+        <div className="log" aria-label="戰鬥過程">
+          <div className="log-start">戰鬥開始!</div>
+          {b.rounds.map((rd) => (
+            <div key={rd.round} className="log-round">
+              <div className="log-title">第 {rd.round} 回合</div>
+              {rd.lines.map((l, i) => <div key={i}>{l}</div>)}
+            </div>
+          ))}
+          <div className="log-start">戰鬥結束!</div>
+        </div>
+
+        <div className="rewards">
+          {b.won ? (
+            <>
+              <div>獲得經驗:<b>{r.exp}</b></div>
+              <div>獲得金幣:<b>{r.gold}</b></div>
+              {r.fame > 0 && <div>名聲:<b>+{r.fame}</b></div>}
+              {r.levelsGained > 0 && <div className="good">升級了!現在是 {r.newLevel} 級。</div>}
+              {r.item ? (
+                <div>
+                  <div>獲得物品:</div>
+                  <ItemCard item={r.item} />
+                </div>
+              ) : (
+                <div className="muted">沒有掉落物品。</div>
+              )}
+            </>
+          ) : (
+            <div className="muted">戰敗沒有獎勵。生命會隨時間回復,去訓練道場強化自己再來吧。</div>
+          )}
+        </div>
+        <div className="row">
+          <a className="btn primary" href="#/expedition">繼續出征</a>
+          <a className="btn" href="#/overview">回到總覽</a>
+          <a className="btn" href="#/battles">戰報列表</a>
+        </div>
+      </section>
+    </div>
+  );
+}
+
+function Fighter({ name, level, hp, info, art }: { name: string; level: number; hp: string; info: BattleView['player'] | BattleView['enemy']; art?: string }) {
+  return (
+    <div className="fighter">
+      {art && <EnemyIcon art={art} size={64} />}
+      <div className="fighter-name">{name} <span className="muted small">Lv.{level}</span></div>
+      <div className="small">生命 {hp}</div>
+      <div className="small">傷害 {info.minDamage}–{info.maxDamage} · 護甲 {info.armor}</div>
+      <div className="small muted">
+        {ATTRS.map((a) => `${ATTR_NAMES[a]}${info.attrs[a]}`).join(' ')}
+      </div>
+    </div>
+  );
+}

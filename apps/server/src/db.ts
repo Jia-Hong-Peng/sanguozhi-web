@@ -1,0 +1,131 @@
+import { DatabaseSync } from 'node:sqlite';
+import { mkdirSync } from 'node:fs';
+import { dirname } from 'node:path';
+
+/** 版本化的資料庫遷移。只能往後加,不改已發佈的項目。 */
+const MIGRATIONS: Array<{ version: number; sql: string }> = [
+  {
+    version: 1,
+    sql: `
+      CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+
+      CREATE TABLE accounts (
+        id TEXT PRIMARY KEY,
+        username TEXT NOT NULL UNIQUE,
+        salt TEXT NOT NULL,
+        pass_hash TEXT NOT NULL,
+        created_at INTEGER NOT NULL
+      );
+
+      CREATE TABLE sessions (
+        token TEXT PRIMARY KEY,
+        account_id TEXT NOT NULL REFERENCES accounts(id),
+        created_at INTEGER NOT NULL
+      );
+
+      CREATE TABLE characters (
+        id TEXT PRIMARY KEY,
+        account_id TEXT NOT NULL UNIQUE REFERENCES accounts(id),
+        name TEXT NOT NULL UNIQUE,
+        gender TEXT NOT NULL,
+        avatar INTEGER NOT NULL,
+        level INTEGER NOT NULL CHECK (level >= 1),
+        exp INTEGER NOT NULL CHECK (exp >= 0),
+        gold INTEGER NOT NULL CHECK (gold >= 0),
+        jade INTEGER NOT NULL CHECK (jade >= 0),
+        fame INTEGER NOT NULL CHECK (fame >= 0),
+        hp REAL NOT NULL CHECK (hp >= 0),
+        hp_updated_at INTEGER NOT NULL,
+        exp_points INTEGER NOT NULL CHECK (exp_points >= 0),
+        exp_points_updated_at INTEGER NOT NULL,
+        city_id TEXT NOT NULL,
+        t_str INTEGER NOT NULL DEFAULT 0 CHECK (t_str >= 0),
+        t_dex INTEGER NOT NULL DEFAULT 0 CHECK (t_dex >= 0),
+        t_agi INTEGER NOT NULL DEFAULT 0 CHECK (t_agi >= 0),
+        t_con INTEGER NOT NULL DEFAULT 0 CHECK (t_con >= 0),
+        t_cha INTEGER NOT NULL DEFAULT 0 CHECK (t_cha >= 0),
+        t_int INTEGER NOT NULL DEFAULT 0 CHECK (t_int >= 0),
+        wins INTEGER NOT NULL DEFAULT 0,
+        losses INTEGER NOT NULL DEFAULT 0,
+        created_at INTEGER NOT NULL
+      );
+
+      CREATE TABLE items (
+        id TEXT PRIMARY KEY,
+        character_id TEXT NOT NULL REFERENCES characters(id),
+        data TEXT NOT NULL,
+        location TEXT NOT NULL CHECK (location IN ('bag', 'equip')),
+        slot TEXT,
+        page INTEGER,
+        cell INTEGER,
+        created_at INTEGER NOT NULL
+      );
+      -- 同一個裝備欄只能放一件;同一個背包格只能放一件。資料庫層面防止重疊與複製。
+      CREATE UNIQUE INDEX items_equip_slot ON items(character_id, slot) WHERE location = 'equip' AND slot IS NOT NULL;
+      CREATE UNIQUE INDEX items_bag_cell ON items(character_id, page, cell) WHERE location = 'bag';
+      CREATE INDEX items_character ON items(character_id);
+
+      CREATE TABLE battles (
+        id TEXT PRIMARY KEY,
+        character_id TEXT NOT NULL REFERENCES characters(id),
+        enemy_id TEXT NOT NULL,
+        enemy_level INTEGER NOT NULL,
+        seed INTEGER NOT NULL,
+        won INTEGER NOT NULL,
+        report TEXT NOT NULL,
+        rewards TEXT NOT NULL,
+        created_at INTEGER NOT NULL
+      );
+      CREATE INDEX battles_character ON battles(character_id, created_at DESC);
+
+      CREATE TABLE idempotency (
+        key TEXT NOT NULL,
+        character_id TEXT NOT NULL,
+        response TEXT NOT NULL,
+        created_at INTEGER NOT NULL,
+        PRIMARY KEY (key, character_id)
+      );
+    `,
+  },
+];
+
+export type Db = DatabaseSync;
+
+export function openDb(path: string): Db {
+  if (path !== ':memory:') mkdirSync(dirname(path), { recursive: true });
+  const db = new DatabaseSync(path);
+  db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;');
+  migrate(db);
+  return db;
+}
+
+function migrate(db: Db): void {
+  db.exec('CREATE TABLE IF NOT EXISTS schema_migrations (version INTEGER PRIMARY KEY, applied_at INTEGER NOT NULL)');
+  const row = db.prepare('SELECT MAX(version) AS v FROM schema_migrations').get() as { v: number | null };
+  const current = row.v ?? 0;
+  for (const m of MIGRATIONS) {
+    if (m.version <= current) continue;
+    db.exec('BEGIN');
+    try {
+      db.exec(m.sql);
+      db.prepare('INSERT INTO schema_migrations (version, applied_at) VALUES (?, ?)').run(m.version, Date.now());
+      db.exec('COMMIT');
+    } catch (e) {
+      db.exec('ROLLBACK');
+      throw e;
+    }
+  }
+}
+
+/** 在單一交易中執行。成功才提交,丟出例外就整筆回滾。 */
+export function transaction<T>(db: Db, fn: () => T): T {
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    const result = fn();
+    db.exec('COMMIT');
+    return result;
+  } catch (e) {
+    db.exec('ROLLBACK');
+    throw e;
+  }
+}

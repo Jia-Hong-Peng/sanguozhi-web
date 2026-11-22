@@ -1,0 +1,85 @@
+import type { Rarity, Slot } from './types';
+
+/** 所有平衡數值。公式只讀這個物件,不在程式裡寫死。 */
+export interface BalanceConfig {
+  /** 遊戲速度倍率。只影響:點數回復、生命回復。 */
+  gameSpeed: number;
+  level: { max: number; expCoef: number; expExponent: number; expMin: number };
+  attributes: {
+    start: number;
+    trainCapBase: number;
+    trainCapPerLevel: number;
+    trainCost: { base: number; growth: number; exponent: number };
+  };
+  hp: {
+    base: number;
+    perLevel: number;
+    perCon: number;
+    regenPctPerHour: number;
+    regenPerInt: number;
+    /** 生命低於最大生命的這個比例時,不能出征(避免白白浪費點數) */
+    minFightPct: number;
+  };
+  points: { expedition: { max: number; regenMinutes: number } };
+  combat: {
+    baseHit: number;
+    hitSpread: number;
+    minHit: number;
+    maxHit: number;
+    armorPerLevel: number;
+    armorBase: number;
+    armorCap: number;
+    blockReduction: number;
+    blockCap: number;
+    blockPerStr: number;
+    baseCrit: number;
+    critCap: number;
+    critMult: number;
+    doubleMax: number;
+    doubleBase: number;
+    doublePerLevel: number;
+    strDamage: number;
+    maxRounds: number;
+    minDamage: number;
+  };
+  unarmed: { min: number; max: number };
+  enemy: {
+    attrBase: number;
+    attrPerLevel: number;
+    weaponBase: number;
+    weaponPerLevel: number;
+    armorBase: number;
+    armorPerLevel: number;
+  };
+  rewards: {
+    /** 同等級敵人升一級需要打幾場:fightsBase + fightsSlope × 等級 */
+    fightsBase: number;
+    fightsSlope: number;
+    goldBase: number;
+    goldPerLevel: number;
+    goldVariance: number;
+    fameBase: number;
+  };
+  loot: {
+    dropChance: number;
+    rarityWeights: Record<Rarity, number>;
+    rarityMult: Record<Rarity, number>;
+    sellMult: Record<Rarity, number>;
+    modCount: Record<Rarity, [number, number]>;
+    /** 部位係數:武器傷害、防具護甲的相對大小 */
+    slotCoef: Record<Slot, number>;
+    attrPerLevel: number;
+    critPerLevel: number;
+    critBase: number;
+    critMax: number;
+    armorAffixPerLevel: number;
+    weaponPerLevel: number;
+    armorPerLevel: number;
+    weaponSpread: number;
+    sellBase: number;
+    sellExponent: number;
+    sellRatio: number;
+  };
+  inventory: { pages: number; cols: number; rows: number };
+  start: { gold: number; jade: number };
+}

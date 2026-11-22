@@ -1,0 +1,639 @@
+import { randomBytes, randomInt, randomUUID, scryptSync, timingSafeEqual } from 'node:crypto';
+import {
+  ATTRS,
+  addExp,
+  attributeDetails,
+  bagCapacity,
+  buildEnemyCombatant,
+  buildPlayerCombatant,
+  canEquip,
+  checkTrain,
+  computeRewards,
+  createRng,
+  critChance,
+  describeRounds,
+  doubleChance,
+  expToNext,
+  firstFreeCell,
+  generateItem,
+  gameDate,
+  hpPerHour,
+  isValidCell,
+  maxHp,
+  msToNextPoint,
+  regenExpeditionPoints,
+  regenHp,
+  rollLoot,
+  runCombat,
+  type Attr,
+  type AttrRecord,
+  type BalanceConfig,
+  type Cell,
+  type Equipped,
+  type Item,
+  type Slot,
+  SLOTS,
+} from '@sgz/core';
+import { affixes, cities, enemies, itemTemplates, startCityId, startYear, starterWeaponTemplateId } from '@sgz/data';
+import { transaction, type Db } from './db';
+import { GameError } from './errors';
+
+type Row = Record<string, any>;
+
+export interface GameOptions {
+  db: Db;
+  config: BalanceConfig;
+  /** 目前時間(毫秒)。測試可以注入假時鐘。 */
+  clock?: () => number;
+  /** 戰鬥種子來源。測試可以注入固定值。 */
+  seedSource?: () => number;
+}
+
+interface ItemRow {
+  item: Item;
+  location: 'bag' | 'equip';
+  slot: Slot | null;
+  page: number | null;
+  cell: number | null;
+}
+
+const USERNAME_RE = /^[A-Za-z0-9_]{3,20}$/;
+
+export class Game {
+  readonly db: Db;
+  readonly cfg: BalanceConfig;
+  private readonly clock: () => number;
+  private readonly seedSource: () => number;
+
+  constructor(opts: GameOptions) {
+    this.db = opts.db;
+    this.cfg = opts.config;
+    this.clock = opts.clock ?? Date.now;
+    this.seedSource = opts.seedSource ?? (() => randomInt(1, 2 ** 31 - 1));
+    const epoch = this.db.prepare("SELECT value FROM meta WHERE key = 'world_epoch'").get() as Row | undefined;
+    if (!epoch) this.db.prepare("INSERT INTO meta (key, value) VALUES ('world_epoch', ?)").run(String(this.clock()));
+  }
+
+  now(): number {
+    return this.clock();
+  }
+
+  private worldEpoch(): number {
+    const r = this.db.prepare("SELECT value FROM meta WHERE key = 'world_epoch'").get() as Row;
+    return Number(r.value);
+  }
+
+  // ---------------------------------------------------------------- 帳號
+
+  register(username: string, password: string): { token: string } {
+    if (!USERNAME_RE.test(username)) throw new GameError('BAD_USERNAME', '帳號需為 3–20 個英數字或底線');
+    if (typeof password !== 'string' || password.length < 6 || password.length > 100)
+      throw new GameError('BAD_PASSWORD', '密碼至少 6 個字元');
+    return transaction(this.db, () => {
+      const exists = this.db.prepare('SELECT 1 FROM accounts WHERE username = ?').get(username);
+      if (exists) throw new GameError('USERNAME_TAKEN', '這個帳號已經有人使用', 409);
+      const id = randomUUID();
+      const salt = randomBytes(16).toString('hex');
+      const hash = scryptSync(password, salt, 64).toString('hex');
+      this.db
+        .prepare('INSERT INTO accounts (id, username, salt, pass_hash, created_at) VALUES (?, ?, ?, ?, ?)')
+        .run(id, username, salt, hash, this.now());
+      return { token: this.newSession(id) };
+    });
+  }
+
+  login(username: string, password: string): { token: string } {
+    const acc = this.db.prepare('SELECT * FROM accounts WHERE username = ?').get(String(username)) as Row | undefined;
+    const fail = () => new GameError('BAD_LOGIN', '帳號或密碼錯誤', 401);
+    if (!acc) throw fail();
+    const hash = scryptSync(String(password), acc.salt, 64);
+    const expected = Buffer.from(acc.pass_hash, 'hex');
+    if (hash.length !== expected.length || !timingSafeEqual(hash, expected)) throw fail();
+    return { token: this.newSession(acc.id) };
+  }
+
+  private newSession(accountId: string): string {
+    const token = randomBytes(32).toString('hex');
+    this.db.prepare('INSERT INTO sessions (token, account_id, created_at) VALUES (?, ?, ?)').run(token, accountId, this.now());
+    return token;
+  }
+
+  /** 回傳帳號 ID;token 無效則丟出 401。 */
+  authenticate(token: string | undefined): string {
+    if (!token) throw new GameError('UNAUTHORIZED', '請先登入', 401);
+    const s = this.db.prepare('SELECT account_id FROM sessions WHERE token = ?').get(token) as Row | undefined;
+    if (!s) throw new GameError('UNAUTHORIZED', '登入已失效,請重新登入', 401);
+    return s.account_id;
+  }
+
+  logout(token: string): void {
+    this.db.prepare('DELETE FROM sessions WHERE token = ?').run(token);
+  }
+
+  characterIdOf(accountId: string): string | null {
+    const r = this.db.prepare('SELECT id FROM characters WHERE account_id = ?').get(accountId) as Row | undefined;
+    return r ? r.id : null;
+  }
+
+  requireCharacterId(accountId: string): string {
+    const id = this.characterIdOf(accountId);
+    if (!id) throw new GameError('NO_CHARACTER', '請先建立武將', 409);
+    return id;
+  }
+
+  // ---------------------------------------------------------------- 建立角色
+
+  createCharacter(accountId: string, input: { name: string; gender: string; avatar: number }) {
+    const name = String(input.name ?? '').trim();
+    if (name.length < 2 || name.length > 8) throw new GameError('BAD_NAME', '武將名稱需為 2–8 個字');
+    if (/[<>&"'\\\s]/.test(name)) throw new GameError('BAD_NAME', '名稱含有不允許的字元');
+    if (input.gender !== 'male' && input.gender !== 'female') throw new GameError('BAD_GENDER', '請選擇性別');
+    const avatar = Number(input.avatar);
+    if (!Number.isInteger(avatar) || avatar < 0 || avatar > 5) throw new GameError('BAD_AVATAR', '請選擇肖像');
+
+    const id = randomUUID();
+    transaction(this.db, () => {
+      if (this.characterIdOf(accountId)) throw new GameError('HAS_CHARACTER', '你已經有武將了', 409);
+      if (this.db.prepare('SELECT 1 FROM characters WHERE name = ?').get(name))
+        throw new GameError('NAME_TAKEN', '這個名稱已經有人使用', 409);
+      const now = this.now();
+      const hp = maxHp(1, this.cfg.attributes.start, this.cfg);
+      this.db
+        .prepare(
+          `INSERT INTO characters (id, account_id, name, gender, avatar, level, exp, gold, jade, fame,
+             hp, hp_updated_at, exp_points, exp_points_updated_at, city_id, created_at)
+           VALUES (?, ?, ?, ?, ?, 1, 0, ?, ?, 0, ?, ?, ?, ?, ?, ?)`,
+        )
+        .run(
+          id, accountId, name, input.gender, avatar,
+          this.cfg.start.gold, this.cfg.start.jade,
+          hp, now, this.cfg.points.expedition.max, now, startCityId, now,
+        );
+      // 新手武器:固定為沒有詞綴的凡品環首刀,直接裝備
+      const tmpl = itemTemplates.find((t) => t.id === starterWeaponTemplateId)!;
+      const weapon = generateItem(createRng(this.seedSource()), this.cfg, affixes, {
+        id: randomUUID(), template: tmpl, itemLevel: 1, rarity: 'common', forceMods: 0,
+      });
+      this.insertItem(id, weapon, { location: 'equip', slot: 'weapon' });
+    });
+    return this.getOverview(id);
+  }
+
+  // ---------------------------------------------------------------- 讀取
+
+  private loadChar(id: string): Row {
+    const r = this.db.prepare('SELECT * FROM characters WHERE id = ?').get(id) as Row | undefined;
+    if (!r) throw new GameError('NO_CHARACTER', '找不到武將', 404);
+    return r;
+  }
+
+  private trainedOf(r: Row): AttrRecord {
+    return { str: r.t_str, dex: r.t_dex, agi: r.t_agi, con: r.t_con, cha: r.t_cha, int: r.t_int };
+  }
+
+  private loadItems(characterId: string): ItemRow[] {
+    const rows = this.db.prepare('SELECT * FROM items WHERE character_id = ?').all(characterId) as Row[];
+    return rows.map((r) => ({
+      item: { ...(JSON.parse(r.data) as Item), id: r.id },
+      location: r.location,
+      slot: r.slot,
+      page: r.page,
+      cell: r.cell,
+    }));
+  }
+
+  private equippedOf(items: ItemRow[]): Equipped {
+    const e: Equipped = {};
+    for (const it of items) if (it.location === 'equip' && it.slot) e[it.slot] = it.item;
+    return e;
+  }
+
+  private bagCells(items: ItemRow[]): Cell[] {
+    return items.filter((i) => i.location === 'bag').map((i) => ({ page: i.page!, cell: i.cell! }));
+  }
+
+  private insertItem(
+    characterId: string,
+    item: Item,
+    where: { location: 'bag'; page: number; cell: number } | { location: 'equip'; slot: Slot },
+  ): void {
+    this.db
+      .prepare('INSERT INTO items (id, character_id, data, location, slot, page, cell, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+      .run(
+        item.id, characterId, JSON.stringify(item), where.location,
+        where.location === 'equip' ? where.slot : null,
+        where.location === 'bag' ? where.page : null,
+        where.location === 'bag' ? where.cell : null,
+        this.now(),
+      );
+  }
+
+  /** 套用時間回復後的即時狀態(只算,不寫入)。 */
+  private liveState(r: Row, equipped: Equipped, now: number) {
+    const trained = this.trainedOf(r);
+    const attrs = attributeDetails({ level: r.level, trained, equipped }, this.cfg);
+    const max = maxHp(r.level, attrs.con.effective, this.cfg);
+    const ap = regenExpeditionPoints({ points: r.exp_points, updatedAt: r.exp_points_updated_at }, now, this.cfg);
+    const hp = regenHp({ hp: r.hp, updatedAt: r.hp_updated_at }, now, max, attrs.int.effective, this.cfg);
+    return { trained, attrs, max, ap, hp };
+  }
+
+  getOverview(characterId: string) {
+    const r = this.loadChar(characterId);
+    const items = this.loadItems(characterId);
+    const equipped = this.equippedOf(items);
+    const now = this.now();
+    const live = this.liveState(r, equipped, now);
+    const combatant = buildPlayerCombatant({ name: r.name, level: r.level, trained: live.trained, equipped }, this.cfg);
+    const city = cities.find((c) => c.id === r.city_id)!;
+    return {
+      serverTime: now,
+      id: r.id as string,
+      name: r.name as string,
+      gender: r.gender as string,
+      avatar: r.avatar as number,
+      level: r.level as number,
+      exp: r.exp as number,
+      expToNext: expToNext(r.level, this.cfg),
+      maxLevel: this.cfg.level.max,
+      gold: r.gold as number,
+      jade: r.jade as number,
+      fame: r.fame as number,
+      wins: r.wins as number,
+      losses: r.losses as number,
+      hp: Math.floor(live.hp.hp),
+      maxHp: live.max,
+      hpPerHour: Math.round(hpPerHour(live.max, live.attrs.int.effective, this.cfg)),
+      points: {
+        expedition: {
+          current: live.ap.points,
+          max: this.cfg.points.expedition.max,
+          msToNext: msToNextPoint(live.ap, now, this.cfg),
+        },
+      },
+      city: { id: city.id, name: city.name },
+      date: gameDate(now, this.worldEpoch(), startYear),
+      attributes: live.attrs,
+      combat: {
+        minDamage: combatant.minDamage,
+        maxDamage: combatant.maxDamage,
+        armor: combatant.armor,
+        block: combatant.block,
+        crit: critChance(combatant, this.cfg),
+        double: doubleChance(combatant, this.cfg),
+      },
+      equipped,
+    };
+  }
+
+  // ---------------------------------------------------------------- 冪等包裝
+
+  /** 在交易內執行,並以冪等鍵擋掉重複送出的請求。 */
+  private run<T>(characterId: string, key: string | undefined, fn: () => T): T {
+    return transaction(this.db, () => {
+      if (key) {
+        const prev = this.db
+          .prepare('SELECT response FROM idempotency WHERE key = ? AND character_id = ?')
+          .get(key, characterId) as Row | undefined;
+        if (prev) return JSON.parse(prev.response) as T;
+      }
+      const result = fn();
+      if (key) {
+        this.db
+          .prepare('INSERT INTO idempotency (key, character_id, response, created_at) VALUES (?, ?, ?, ?)')
+          .run(key, characterId, JSON.stringify(result), this.now());
+      }
+      return result;
+    });
+  }
+
+  // ---------------------------------------------------------------- 訓練
+
+  train(characterId: string, attr: string, key?: string) {
+    if (!(ATTRS as readonly string[]).includes(attr)) throw new GameError('BAD_ATTR', '未知的屬性');
+    const a = attr as Attr;
+    this.run(characterId, key, () => {
+      const r = this.loadChar(characterId);
+      const trained = this.trainedOf(r)[a];
+      const check = checkTrain(trained, r.level, r.gold, this.cfg);
+      if (!check.ok) {
+        if (check.reason === 'cap') throw new GameError('TRAIN_CAP', '這項屬性已達目前等級的訓練上限');
+        throw new GameError('NOT_ENOUGH_GOLD', `金幣不足,需要 ${check.cost} 金幣`);
+      }
+      // 條件更新:扣款與加點在同一句,金幣不足或已被改過則影響筆數為 0
+      const res = this.db
+        .prepare(`UPDATE characters SET gold = gold - ?, t_${a} = t_${a} + 1 WHERE id = ? AND gold >= ? AND t_${a} = ?`)
+        .run(check.cost, characterId, check.cost, trained);
+      if (Number(res.changes) !== 1) throw new GameError('CONFLICT', '資料已變動,請重試', 409);
+      this.settleVitals(characterId);
+      return { ok: true };
+    });
+    return this.getOverview(characterId);
+  }
+
+  /** 把即時的生命與點數寫回資料庫(屬性或裝備改變會影響最大生命,先結算再改)。 */
+  private settleVitals(characterId: string): void {
+    const r = this.loadChar(characterId);
+    const equipped = this.equippedOf(this.loadItems(characterId));
+    const live = this.liveState(r, equipped, this.now());
+    this.db
+      .prepare('UPDATE characters SET hp = ?, hp_updated_at = ?, exp_points = ?, exp_points_updated_at = ? WHERE id = ?')
+      .run(live.hp.hp, live.hp.updatedAt, live.ap.points, live.ap.updatedAt, characterId);
+  }
+
+  // ---------------------------------------------------------------- 出征
+
+  getExpedition(characterId: string) {
+    const r = this.loadChar(characterId);
+    const items = this.loadItems(characterId);
+    const equipped = this.equippedOf(items);
+    const live = this.liveState(r, equipped, this.now());
+    const player = buildPlayerCombatant({ name: r.name, level: r.level, trained: live.trained, equipped, hp: Math.floor(live.hp.hp) }, this.cfg);
+    const city = cities.find((c) => c.id === r.city_id)!;
+    const cap = bagCapacity(this.cfg);
+    return {
+      city: { id: city.id, name: city.name },
+      points: live.ap.points,
+      minHp: Math.ceil(live.max * this.cfg.hp.minFightPct),
+      bagFree: cap - this.bagCells(items).length,
+      regions: city.regions.map((reg) => ({
+        id: reg.id,
+        name: reg.name,
+        description: reg.description,
+        unlockLevel: reg.unlockLevel,
+        locked: r.level < reg.unlockLevel,
+        enemies: enemies
+          .filter((e) => e.regionId === reg.id)
+          .map((e) => {
+            const lv = Math.min(e.levelMax, Math.max(e.levelMin, r.level));
+            const enemy = buildEnemyCombatant(e, lv, this.cfg);
+            // 以目前的生命估算勝算(生命低時勝算也會低),固定種子所以每次顯示一致
+            let wins = 0;
+            const N = 60;
+            for (let i = 0; i < N; i++) {
+              if (runCombat({ seed: 9000 + i, attacker: player, defender: enemy, config: this.cfg }).winner === 'a') wins++;
+            }
+            return {
+              id: e.id,
+              name: e.name,
+              description: e.description,
+              tag: e.tag,
+              art: e.art,
+              boss: !!e.boss,
+              levelMin: e.levelMin,
+              levelMax: e.levelMax,
+              unlockLevel: e.unlockLevel,
+              locked: r.level < e.unlockLevel,
+              estimatedWinRate: wins / N,
+            };
+          }),
+      })),
+    };
+  }
+
+  fight(characterId: string, enemyId: string, key?: string) {
+    const enemyDef = enemies.find((e) => e.id === enemyId);
+    if (!enemyDef) throw new GameError('BAD_ENEMY', '找不到這個敵人', 404);
+
+    const battleId = this.run(characterId, key, () => {
+      const r = this.loadChar(characterId);
+      const items = this.loadItems(characterId);
+      const equipped = this.equippedOf(items);
+      const now = this.now();
+      const live = this.liveState(r, equipped, now);
+
+      // 驗證
+      const city = cities.find((c) => c.id === r.city_id)!;
+      const region = city.regions.find((x) => x.id === enemyDef.regionId);
+      if (!region) throw new GameError('WRONG_CITY', '這個敵人不在你所在的城池');
+      if (r.level < region.unlockLevel || r.level < enemyDef.unlockLevel)
+        throw new GameError('LOCKED', `需要等級 ${Math.max(region.unlockLevel, enemyDef.unlockLevel)}`);
+      if (live.ap.points < 1) throw new GameError('NO_POINTS', '出征點數不足');
+      const minHp = Math.ceil(live.max * this.cfg.hp.minFightPct);
+      if (live.hp.hp < minHp)
+        throw new GameError('HP_TOO_LOW', `生命過低(至少需要 ${minHp} 點),請等待生命回復`);
+      const slot = firstFreeCell(this.bagCells(items), this.cfg);
+      if (!slot) throw new GameError('BAG_FULL', '背包已滿,請先整理背包');
+
+      // 戰鬥
+      const seed = this.seedSource();
+      const rng = createRng(seed);
+      const enemyLevel = rng.int(enemyDef.levelMin, enemyDef.levelMax);
+      const hpBefore = Math.max(1, Math.floor(live.hp.hp));
+      const player = buildPlayerCombatant(
+        { name: r.name, level: r.level, trained: live.trained, equipped, hp: hpBefore },
+        this.cfg,
+      );
+      const enemy = buildEnemyCombatant(enemyDef, enemyLevel, this.cfg);
+      const result = runCombat({ seed, attacker: player, defender: enemy, config: this.cfg });
+      const won = result.winner === 'a';
+
+      // 獎勵(只在勝利時發放;戰鬥 ID 唯一,整段在同一個交易內,不會重複結算)
+      let exp = 0;
+      let gold = 0;
+      let fame = 0;
+      let drop: Item | null = null;
+      let level = r.level;
+      let expTotal = r.exp;
+      let levelsGained = 0;
+      if (won) {
+        const rw = computeRewards(rng, this.cfg, enemyDef, enemyLevel, r.level);
+        exp = rw.exp;
+        gold = rw.gold;
+        fame = rw.fame;
+        drop = rollLoot(rng, this.cfg, enemyDef, enemyLevel, itemTemplates, affixes, () => randomUUID());
+        const g = addExp(r.level, r.exp, exp, this.cfg);
+        level = g.level;
+        expTotal = g.exp;
+        levelsGained = g.levelsGained;
+      }
+
+      // 生命:戰敗不會死亡,最低保留 1 點。升級時最大生命增加,生命一併增加同樣的量。
+      const newMax = maxHp(level, live.attrs.con.effective, this.cfg);
+      let hpAfter = Math.max(1, result.finalHp.a);
+      if (levelsGained > 0) hpAfter = Math.min(newMax, hpAfter + (newMax - live.max));
+
+      const res = this.db
+        .prepare(
+          `UPDATE characters SET level = ?, exp = ?, gold = gold + ?, fame = fame + ?,
+             hp = ?, hp_updated_at = ?, exp_points = ?, exp_points_updated_at = ?,
+             wins = wins + ?, losses = losses + ?
+           WHERE id = ? AND exp_points_updated_at = ? AND level = ?`,
+        )
+        .run(
+          level, expTotal, gold, fame,
+          hpAfter, now,
+          live.ap.points - 1, live.ap.updatedAt,
+          won ? 1 : 0, won ? 0 : 1,
+          characterId, r.exp_points_updated_at, r.level,
+        );
+      if (Number(res.changes) !== 1) throw new GameError('CONFLICT', '資料已變動,請重試', 409);
+
+      if (drop) this.insertItem(characterId, drop, { location: 'bag', page: slot.page, cell: slot.cell });
+
+      const battleId = randomUUID();
+      const report = {
+        playerName: r.name,
+        player,
+        enemy: enemy,
+        enemyInfo: { id: enemyDef.id, name: enemyDef.name, level: enemyLevel, art: enemyDef.art, tag: enemyDef.tag },
+        hpBefore,
+        result,
+      };
+      const rewards = { exp, gold, fame, item: drop, levelsGained, newLevel: level };
+      this.db
+        .prepare(
+          'INSERT INTO battles (id, character_id, enemy_id, enemy_level, seed, won, report, rewards, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        )
+        .run(battleId, characterId, enemyDef.id, enemyLevel, seed, won ? 1 : 0, JSON.stringify(report), JSON.stringify(rewards), now);
+      return battleId;
+    });
+
+    return { battle: this.getBattle(characterId, battleId), character: this.getOverview(characterId) };
+  }
+
+  // ---------------------------------------------------------------- 戰報
+
+  listBattles(characterId: string, limit = 30) {
+    const rows = this.db
+      .prepare('SELECT id, enemy_id, enemy_level, won, rewards, created_at, report FROM battles WHERE character_id = ? ORDER BY created_at DESC, rowid DESC LIMIT ?')
+      .all(characterId, Math.min(100, Math.max(1, limit))) as Row[];
+    return rows.map((b) => {
+      const rep = JSON.parse(b.report);
+      return {
+        id: b.id as string,
+        createdAt: b.created_at as number,
+        won: !!b.won,
+        enemyName: rep.enemyInfo.name as string,
+        enemyLevel: b.enemy_level as number,
+        rewards: JSON.parse(b.rewards),
+      };
+    });
+  }
+
+  getBattle(characterId: string, battleId: string) {
+    const b = this.db.prepare('SELECT * FROM battles WHERE id = ? AND character_id = ?').get(battleId, characterId) as Row | undefined;
+    if (!b) throw new GameError('NOT_FOUND', '找不到這場戰報', 404);
+    const rep = JSON.parse(b.report);
+    const names = { a: rep.playerName as string, d: rep.enemyInfo.name as string };
+    return {
+      id: b.id as string,
+      createdAt: b.created_at as number,
+      won: !!b.won,
+      seed: b.seed as number,
+      player: { name: names.a, level: rep.player.level, maxHp: rep.player.maxHp, hpBefore: rep.hpBefore, attrs: rep.player.attrs, minDamage: rep.player.minDamage, maxDamage: rep.player.maxDamage, armor: rep.player.armor },
+      enemy: { ...rep.enemyInfo, maxHp: rep.enemy.maxHp, attrs: rep.enemy.attrs, minDamage: rep.enemy.minDamage, maxDamage: rep.enemy.maxDamage, armor: rep.enemy.armor },
+      rounds: describeRounds(rep.result, names),
+      finalHp: rep.result.finalHp as { a: number; d: number },
+      timedOut: !!rep.result.timedOut,
+      rewards: JSON.parse(b.rewards),
+    };
+  }
+
+  // ---------------------------------------------------------------- 背包
+
+  getInventory(characterId: string) {
+    const items = this.loadItems(characterId);
+    const r = this.loadChar(characterId);
+    return {
+      level: r.level as number,
+      pages: this.cfg.inventory.pages,
+      cols: this.cfg.inventory.cols,
+      rows: this.cfg.inventory.rows,
+      capacity: bagCapacity(this.cfg),
+      bag: items
+        .filter((i) => i.location === 'bag')
+        .map((i) => ({ page: i.page!, cell: i.cell!, item: i.item })),
+      equipped: this.equippedOf(items),
+    };
+  }
+
+  private bagItem(characterId: string, itemId: string): ItemRow {
+    const it = this.loadItems(characterId).find((i) => i.item.id === itemId);
+    if (!it) throw new GameError('NOT_FOUND', '找不到這件物品', 404);
+    return it;
+  }
+
+  equip(characterId: string, itemId: string, key?: string) {
+    this.run(characterId, key, () => {
+      const r = this.loadChar(characterId);
+      const all = this.loadItems(characterId);
+      const inc = all.find((i) => i.item.id === itemId);
+      if (!inc) throw new GameError('NOT_FOUND', '找不到這件物品', 404);
+      if (inc.location !== 'bag') throw new GameError('NOT_IN_BAG', '這件物品已經穿在身上');
+      const can = canEquip(inc.item, r.level);
+      if (!can.ok) throw new GameError('LEVEL_TOO_LOW', can.reason);
+      const slot = inc.item.slot;
+      const cur = all.find((i) => i.location === 'equip' && i.slot === slot);
+      this.settleVitals(characterId);
+
+      const setLoc = this.db.prepare('UPDATE items SET location = ?, slot = ?, page = ?, cell = ? WHERE id = ? AND character_id = ?');
+      // 先把要穿的放到暫存(equip + 沒有欄位),騰出背包格,再把舊裝備放回該格,最後才填入欄位
+      setLoc.run('equip', null, null, null, inc.item.id, characterId);
+      if (cur) setLoc.run('bag', null, inc.page, inc.cell, cur.item.id, characterId);
+      setLoc.run('equip', slot, null, null, inc.item.id, characterId);
+      this.clampHp(characterId);
+      return { ok: true };
+    });
+    return this.getInventory(characterId);
+  }
+
+  unequip(characterId: string, slot: string, key?: string) {
+    if (!(SLOTS as readonly string[]).includes(slot)) throw new GameError('BAD_SLOT', '未知的裝備欄位');
+    this.run(characterId, key, () => {
+      const all = this.loadItems(characterId);
+      const cur = all.find((i) => i.location === 'equip' && i.slot === slot);
+      if (!cur) throw new GameError('EMPTY_SLOT', '這個欄位沒有裝備');
+      const free = firstFreeCell(this.bagCells(all), this.cfg);
+      if (!free) throw new GameError('BAG_FULL', '背包已滿');
+      this.settleVitals(characterId);
+      this.db
+        .prepare("UPDATE items SET location = 'bag', slot = NULL, page = ?, cell = ? WHERE id = ? AND character_id = ?")
+        .run(free.page, free.cell, cur.item.id, characterId);
+      this.clampHp(characterId);
+      return { ok: true };
+    });
+    return this.getInventory(characterId);
+  }
+
+  /** 換裝後最大生命可能變小,生命不能超過新上限。 */
+  private clampHp(characterId: string): void {
+    const r = this.loadChar(characterId);
+    const equipped = this.equippedOf(this.loadItems(characterId));
+    const live = this.liveState(r, equipped, this.now());
+    if (r.hp > live.max) this.db.prepare('UPDATE characters SET hp = ? WHERE id = ?').run(live.max, characterId);
+  }
+
+  moveItem(characterId: string, itemId: string, to: Cell, key?: string) {
+    if (!isValidCell(to, this.cfg)) throw new GameError('BAD_CELL', '無效的格子');
+    this.run(characterId, key, () => {
+      const all = this.loadItems(characterId);
+      const it = all.find((i) => i.item.id === itemId);
+      if (!it) throw new GameError('NOT_FOUND', '找不到這件物品', 404);
+      if (it.location !== 'bag') throw new GameError('NOT_IN_BAG', '請先卸下裝備');
+      const other = all.find((i) => i.location === 'bag' && i.page === to.page && i.cell === to.cell);
+      if (other?.item.id === it.item.id) return { ok: true };
+      const setCell = this.db.prepare("UPDATE items SET page = ?, cell = ? WHERE id = ? AND character_id = ? AND location = 'bag'");
+      if (other) {
+        setCell.run(null, null, it.item.id, characterId);
+        setCell.run(it.page, it.cell, other.item.id, characterId);
+      }
+      setCell.run(to.page, to.cell, it.item.id, characterId);
+      return { ok: true };
+    });
+    return this.getInventory(characterId);
+  }
+
+  sell(characterId: string, itemId: string, key?: string) {
+    this.run(characterId, key, () => {
+      const it = this.bagItem(characterId, itemId);
+      if (it.location !== 'bag') throw new GameError('NOT_IN_BAG', '請先卸下裝備再出售');
+      // 先刪除再加錢:刪除影響筆數不是 1 代表已被賣掉,不會重複得到金幣
+      const del = this.db.prepare("DELETE FROM items WHERE id = ? AND character_id = ? AND location = 'bag'").run(itemId, characterId);
+      if (Number(del.changes) !== 1) throw new GameError('CONFLICT', '物品已不存在', 409);
+      this.db.prepare('UPDATE characters SET gold = gold + ? WHERE id = ?').run(it.item.sellValue, characterId);
+      return { ok: true, gold: it.item.sellValue };
+    });
+    return { inventory: this.getInventory(characterId), character: this.getOverview(characterId) };
+  }
+}

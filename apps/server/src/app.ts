@@ -1,0 +1,123 @@
+import Fastify, { type FastifyInstance, type FastifyRequest } from 'fastify';
+import fastifyStatic from '@fastify/static';
+import { existsSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { balance, cities } from '@sgz/data';
+import type { BalanceConfig } from '@sgz/core';
+import { openDb, type Db } from './db';
+import { GameError } from './errors';
+import { Game } from './game';
+
+export interface AppOptions {
+  dbPath: string;
+  config?: BalanceConfig;
+  clock?: () => number;
+  seedSource?: () => number;
+  /** 前端建置輸出;存在才會提供靜態檔案 */
+  webDist?: string;
+  logger?: boolean;
+}
+
+export interface BuiltApp {
+  app: FastifyInstance;
+  game: Game;
+  db: Db;
+  close: () => Promise<void>;
+}
+
+type Body = Record<string, unknown>;
+
+export async function buildApp(opts: AppOptions): Promise<BuiltApp> {
+  const db = openDb(opts.dbPath);
+  const game = new Game({ db, config: opts.config ?? balance, clock: opts.clock, seedSource: opts.seedSource });
+  const app = Fastify({ logger: opts.logger ?? false });
+
+  app.setErrorHandler((err, _req, reply) => {
+    if (err instanceof GameError) {
+      return reply.status(err.status).send({ error: { code: err.code, message: err.message } });
+    }
+    const e = err as { statusCode?: number; message?: string };
+    if (e.statusCode && e.statusCode < 500) {
+      return reply.status(e.statusCode).send({ error: { code: 'BAD_REQUEST', message: '請求格式錯誤' } });
+    }
+    app.log.error(err);
+    return reply.status(500).send({ error: { code: 'INTERNAL', message: '伺服器發生錯誤' } });
+  });
+
+  const token = (req: FastifyRequest): string | undefined => {
+    const h = req.headers.authorization;
+    return h?.startsWith('Bearer ') ? h.slice(7) : undefined;
+  };
+  const charId = (req: FastifyRequest): string => game.requireCharacterId(game.authenticate(token(req)));
+  const idem = (req: FastifyRequest): string | undefined => {
+    const k = req.headers['idempotency-key'];
+    return typeof k === 'string' && k.length > 0 && k.length <= 100 ? k : undefined;
+  };
+  const body = (req: FastifyRequest): Body => (req.body && typeof req.body === 'object' ? (req.body as Body) : {});
+
+  // ---- 公開資料
+  app.get('/api/health', async () => ({ ok: true, time: game.now() }));
+  app.get('/api/world', async () => ({
+    cities: cities.map((c) => ({ id: c.id, name: c.name, neighbors: c.neighbors, playable: c.playable })),
+  }));
+
+  // ---- 帳號
+  app.post('/api/auth/register', async (req) => game.register(String(body(req).username ?? ''), String(body(req).password ?? '')));
+  app.post('/api/auth/login', async (req) => game.login(String(body(req).username ?? ''), String(body(req).password ?? '')));
+  app.post('/api/auth/logout', async (req) => {
+    const t = token(req);
+    if (t) game.logout(t);
+    return { ok: true };
+  });
+  app.get('/api/session', async (req) => {
+    const accountId = game.authenticate(token(req));
+    const id = game.characterIdOf(accountId);
+    return { hasCharacter: !!id };
+  });
+
+  // ---- 角色
+  app.post('/api/character', async (req) => {
+    const accountId = game.authenticate(token(req));
+    const b = body(req);
+    return game.createCharacter(accountId, { name: String(b.name ?? ''), gender: String(b.gender ?? ''), avatar: Number(b.avatar) });
+  });
+  app.get('/api/character', async (req) => game.getOverview(charId(req)));
+  app.post('/api/character/train', async (req) => game.train(charId(req), String(body(req).attr ?? ''), idem(req)));
+
+  // ---- 出征與戰報
+  app.get('/api/expedition', async (req) => game.getExpedition(charId(req)));
+  app.post('/api/expedition/fight', async (req) => game.fight(charId(req), String(body(req).enemyId ?? ''), idem(req)));
+  app.get('/api/battles', async (req) => ({ battles: game.listBattles(charId(req)) }));
+  app.get('/api/battles/:id', async (req) => game.getBattle(charId(req), (req.params as { id: string }).id));
+
+  // ---- 背包
+  app.get('/api/inventory', async (req) => game.getInventory(charId(req)));
+  app.post('/api/inventory/equip', async (req) => game.equip(charId(req), String(body(req).itemId ?? ''), idem(req)));
+  app.post('/api/inventory/unequip', async (req) => game.unequip(charId(req), String(body(req).slot ?? ''), idem(req)));
+  app.post('/api/inventory/move', async (req) => {
+    const b = body(req);
+    return game.moveItem(charId(req), String(b.itemId ?? ''), { page: Number(b.page), cell: Number(b.cell) }, idem(req));
+  });
+  app.post('/api/inventory/sell', async (req) => game.sell(charId(req), String(body(req).itemId ?? ''), idem(req)));
+
+  // ---- 前端靜態檔
+  const dist = opts.webDist ? resolve(opts.webDist) : undefined;
+  if (dist && existsSync(dist)) {
+    await app.register(fastifyStatic, { root: dist });
+    app.setNotFoundHandler((req, reply) => {
+      if (req.url.startsWith('/api/')) return reply.status(404).send({ error: { code: 'NOT_FOUND', message: '找不到' } });
+      return reply.sendFile('index.html');
+    });
+  }
+
+  await app.ready();
+  return {
+    app,
+    game,
+    db,
+    close: async () => {
+      await app.close();
+      db.close();
+    },
+  };
+}

@@ -1,0 +1,59 @@
+import type { Affix, ItemTemplate } from '@sgz/core';
+
+/**
+ * 裝備範本。名稱取自世界框架:武器階梯(環首刀、柳葉刀、雙槍、鎖鏈球…)與飾品階梯(翡翠、紅玉、碧玉…)。
+ * minLevel / maxLevel 是可以掉落的物品等級範圍。
+ */
+export const itemTemplates: ItemTemplate[] = [
+  // 武器
+  { id: 'wpn_mugun', name: '木棍', slot: 'weapon', minLevel: 1, maxLevel: 6, weight: 10, power: 3 },
+  { id: 'wpn_huanshou', name: '環首刀', slot: 'weapon', minLevel: 1, maxLevel: 10, weight: 10, power: 5 },
+  { id: 'wpn_liuye', name: '柳葉刀', slot: 'weapon', minLevel: 5, maxLevel: 16, weight: 10, power: 8 },
+  { id: 'wpn_shuangqiang', name: '雙槍', slot: 'weapon', minLevel: 8, maxLevel: 20, weight: 8, power: 10 },
+  { id: 'wpn_suolian', name: '鎖鏈球', slot: 'weapon', minLevel: 10, maxLevel: 25, weight: 8, power: 13 },
+  // 盾牌
+  { id: 'shd_mudun', name: '木盾', slot: 'shield', minLevel: 1, maxLevel: 8, weight: 8, power: 3, block: 0.08 },
+  { id: 'shd_tengpai', name: '藤牌', slot: 'shield', minLevel: 5, maxLevel: 16, weight: 8, power: 5, block: 0.1 },
+  { id: 'shd_tiedun', name: '鐵盾', slot: 'shield', minLevel: 10, maxLevel: 25, weight: 6, power: 8, block: 0.12 },
+  // 頭盔
+  { id: 'hlm_bujin', name: '布巾', slot: 'helmet', minLevel: 1, maxLevel: 8, weight: 8, power: 2 },
+  { id: 'hlm_pikui', name: '皮盔', slot: 'helmet', minLevel: 4, maxLevel: 14, weight: 8, power: 4 },
+  { id: 'hlm_tiekui', name: '鐵盔', slot: 'helmet', minLevel: 10, maxLevel: 25, weight: 6, power: 7 },
+  // 胸甲
+  { id: 'chs_buyi', name: '布衣', slot: 'chest', minLevel: 1, maxLevel: 8, weight: 8, power: 3 },
+  { id: 'chs_pijia', name: '皮甲', slot: 'chest', minLevel: 4, maxLevel: 14, weight: 8, power: 6 },
+  { id: 'chs_tengjia', name: '藤甲', slot: 'chest', minLevel: 8, maxLevel: 20, weight: 6, power: 9 },
+  { id: 'chs_tiejia', name: '鐵甲', slot: 'chest', minLevel: 12, maxLevel: 25, weight: 6, power: 12 },
+  // 手套
+  { id: 'glv_bushou', name: '布手套', slot: 'gloves', minLevel: 1, maxLevel: 10, weight: 8, power: 2 },
+  { id: 'glv_pihuwan', name: '皮護腕', slot: 'gloves', minLevel: 8, maxLevel: 25, weight: 8, power: 5 },
+  // 鞋
+  { id: 'bts_caoxie', name: '草鞋', slot: 'boots', minLevel: 1, maxLevel: 10, weight: 8, power: 2 },
+  { id: 'bts_pixue', name: '皮靴', slot: 'boots', minLevel: 8, maxLevel: 25, weight: 8, power: 5 },
+  // 戒指與護符(沒有基礎數值,只靠詞綴)
+  { id: 'rng_feicui', name: '翡翠戒', slot: 'ring', minLevel: 1, maxLevel: 12, weight: 6, power: 0 },
+  { id: 'rng_hongyu', name: '紅玉戒', slot: 'ring', minLevel: 8, maxLevel: 25, weight: 6, power: 0 },
+  { id: 'amu_yupei', name: '玉佩', slot: 'amulet', minLevel: 1, maxLevel: 12, weight: 6, power: 0 },
+  { id: 'amu_biyu', name: '碧玉佩', slot: 'amulet', minLevel: 8, maxLevel: 25, weight: 6, power: 0 },
+];
+
+export const affixes: Affix[] = [
+  { id: 'p_str', name: '勇猛的', kind: 'prefix', stat: 'str' },
+  { id: 'p_dex', name: '靈巧的', kind: 'prefix', stat: 'dex' },
+  { id: 'p_agi', name: '迅捷的', kind: 'prefix', stat: 'agi' },
+  { id: 'p_con', name: '堅韌的', kind: 'prefix', stat: 'con' },
+  { id: 'p_cha', name: '魅惑的', kind: 'prefix', stat: 'cha' },
+  { id: 'p_int', name: '睿智的', kind: 'prefix', stat: 'int' },
+  { id: 'p_crit', name: '鋒利的', kind: 'prefix', stat: 'crit' },
+  { id: 'p_armor', name: '厚實的', kind: 'prefix', stat: 'armor' },
+  { id: 's_str', name: '猛虎', kind: 'suffix', stat: 'str' },
+  { id: 's_dex', name: '神射', kind: 'suffix', stat: 'dex' },
+  { id: 's_agi', name: '飛燕', kind: 'suffix', stat: 'agi' },
+  { id: 's_con', name: '磐石', kind: 'suffix', stat: 'con' },
+  { id: 's_cha', name: '鳳儀', kind: 'suffix', stat: 'cha' },
+  { id: 's_int', name: '麒麟', kind: 'suffix', stat: 'int' },
+  { id: 's_crit', name: '破陣', kind: 'suffix', stat: 'crit' },
+  { id: 's_armor', name: '鐵壁', kind: 'suffix', stat: 'armor' },
+];
+
+export const starterWeaponTemplateId = 'wpn_huanshou';

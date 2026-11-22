@@ -34,7 +34,7 @@ export function ItemCard({ item, worn, level }: { item: Item; worn?: Item; level
   const tooLow = level !== undefined && level < item.levelReq;
   return (
     <div className="item-card">
-      <div className={`item-name rarity-${item.rarity}`}>{item.name}</div>
+      <div className={`item-name rarity-${item.rarity}`}>{item.refine ? `+${item.refine} ` : ''}{item.name}</div>
       <div className="item-sub">
         {RARITY_NAMES[item.rarity]} · {SLOT_NAMES[item.slot]}
       </div>

@@ -30,6 +30,10 @@ function delta(q: QuestDef, e: GameEvent): { add: number } | { set: number } | n
       return e.type === 'LevelReached' ? { set: e.level } : null;
     case 'arena':
       return e.type === 'ArenaWon' ? { add: 1 } : null;
+    case 'dungeon':
+      return e.type === 'DungeonCompleted' && (q.target === 'any' || q.target === e.dungeonId) ? { add: 1 } : null;
+    case 'craft':
+      return e.type === 'ItemCrafted' ? { add: 1 } : null;
   }
 }
 
@@ -130,8 +134,8 @@ export class QuestService {
   claim(characterId: string, questId: string, key?: string) {
     const q = questById.get(questId);
     if (!q) throw new GameError('NOT_FOUND', '找不到這個任務', 404);
-    let item: Item | null = null;
-    this.g.run(characterId, key, () => {
+    const res = this.g.run(characterId, key, () => {
+      let item: Item | null = null;
       const r = this.g.loadChar(characterId);
       this.g.requireInCity(r);
       // 先確認背包有位置,再改狀態(狀態改了就不能反悔)
@@ -149,7 +153,7 @@ export class QuestService {
       if (q.rewards.item && cell) {
         const lvl = this.g.loadChar(characterId).level;
         const rng = createRng(this.g.seedSource());
-        const slotPool = itemTemplates.filter((t) => !q.rewards.item!.slot || t.slot === q.rewards.item!.slot);
+        const slotPool = itemTemplates.filter((t) => !t.unique && (!q.rewards.item!.slot || t.slot === q.rewards.item!.slot));
         let pool = slotPool.filter((t) => itemAvailableAt(t, lvl));
         if (pool.length === 0) pool = slotPool.slice(-3);
         const template = rng.weighted(pool, (t) => t.weight);
@@ -157,9 +161,8 @@ export class QuestService {
         item = generateItem(rng, this.g.cfg, affixes, { id: randomUUID(), template, itemLevel, rarity: q.rewards.item.rarity });
         this.g.insertItem(characterId, item, { location: 'bag', page: cell.page, cell: cell.cell });
       }
-      return { ok: true };
+      return { item };
     });
-    // 重複送出(冪等鍵)時 item 會是 null;玩家可以在背包看到
-    return { quests: this.list(characterId), character: this.g.getOverview(characterId), item };
+    return { quests: this.list(characterId), character: this.g.getOverview(characterId), item: res.item };
   }
 }

@@ -65,9 +65,29 @@ export interface Item {
   prefix: string | null;
   suffix: string | null;
   sellValue: number;
+  /** 精煉等級(0–10)。每級提高傷害、護甲與詞綴數值。 */
+  refine?: number;
 }
 
 export type Equipped = Partial<Record<Slot, Item>>;
+
+export const ROLES = ['tank', 'dps', 'healer', 'support'] as const;
+export type Role = (typeof ROLES)[number];
+export const ROLE_NAMES: Record<Role, string> = { tank: '盾兵', dps: '猛將', healer: '軍醫', support: '軍師' };
+export const ROLE_HINTS: Record<Role, string> = {
+  tank: '生命與護甲高,會吸引敵人的攻擊。',
+  dps: '傷害最高,專心輸出。',
+  healer: '治療生命百分比最低的隊友。',
+  support: '定期鼓舞全隊,提高傷害。',
+};
+
+export const PRIORITIES = ['weakest', 'strongest', 'random'] as const;
+export type TargetPriority = (typeof PRIORITIES)[number];
+export const PRIORITY_NAMES: Record<TargetPriority, string> = { weakest: '先打最弱', strongest: '先打最強', random: '隨機' };
+
+export const MATERIALS = ['iron', 'leather', 'jade', 'essence'] as const;
+export type MaterialKind = (typeof MATERIALS)[number];
+export const MATERIAL_NAMES: Record<MaterialKind, string> = { iron: '鐵礦', leather: '皮革', jade: '玉屑', essence: '精華' };
 
 export interface Combatant {
   name: string;

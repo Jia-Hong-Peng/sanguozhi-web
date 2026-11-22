@@ -3,14 +3,19 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "workspaces": ["packages/*", "apps/*", "tools/*"],
+  "workspaces": [
+    "packages/*",
+    "apps/*",
+    "tools/*"
+  ],
   "scripts": {
     "dev": "node scripts/dev.mjs",
     "build": "npm run build -w @sgz/web",
     "start": "npm run start -w @sgz/server",
     "test": "vitest run",
     "typecheck": "npm run typecheck --workspaces --if-present",
-    "simulate": "npm run simulate -w @sgz/simulate"
+    "simulate": "npm run simulate -w @sgz/simulate",
+    "dungeons": "npm run dungeons -w @sgz/simulate"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",

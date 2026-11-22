@@ -295,3 +295,48 @@ input[type='text'], input:not([type]), input[type='password'] {
 .effect-chip { background: #2e7d32; color: #fff; padding: 1px 10px; border-radius: 10px; font-size: 0.85rem; }
 
 .tag.boss { background: var(--red); color: #fff; margin-left: 4px; }
+
+/* ---------- 階段 3 ---------- */
+select { font: inherit; padding: 3px 6px; border: 2px solid #a8905a; background: #fbf4dc; color: var(--ink); }
+label.inline { display: inline-flex; align-items: center; gap: 6px; margin: 0; font-weight: 700; }
+h3 { margin: 10px 0 4px; font-size: 1rem; }
+.materials { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
+.mat { background: #cdb67e; border: 1px solid #8a6f3a; padding: 2px 10px; border-radius: 10px; }
+.tabs .tab { background: #cdb67e; color: var(--ink); border-color: #8a6f3a; }
+.tabs .tab.on { background: var(--bronze-1); color: #fbe9b8; }
+.mercs { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 10px; }
+.merc { background: #f0e4c0; border: 1px solid #a8905a; padding: 8px 10px; display: flex; flex-direction: column; gap: 3px; }
+.merc-head .bar { margin-top: 3px; }
+.merc-slots { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 10px; margin-top: 6px; }
+.merc-slot { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; font-size: 0.85rem; position: relative; }
+.merc-slot select { max-width: 120px; font-size: 0.8rem; }
+.merc-item { position: relative; display: inline-flex; gap: 4px; align-items: center; }
+.merc-item:hover .tooltip { display: block; }
+.tooltip.left { left: 0; top: 100%; margin: 4px 0 0; z-index: 40; }
+.dis-item:hover .tooltip { display: block; }
+.dis-list { display: flex; flex-direction: column; gap: 2px; max-height: 360px; overflow: auto; border: 1px solid #a8905a; background: #f6ecc8; padding: 4px; }
+.dis-item { display: flex; gap: 8px; align-items: center; margin: 0; font-weight: 400; padding: 2px 6px; position: relative; }
+.dis-item.on { background: #e0c890; }
+.refine-grid { display: grid; grid-template-columns: 300px 1fr; gap: 14px; align-items: start; }
+.refine-grid .item-card { box-shadow: none; max-width: 260px; }
+.pick { display: flex; flex-direction: column; gap: 4px; margin: 6px 0; }
+.pick-item { display: flex; gap: 8px; align-items: center; margin: 0; font-weight: 400; padding: 4px 8px; background: #f0e4c0; border: 1px solid #a8905a; }
+.pick-item.on { border: 2px solid var(--green); }
+.dungeon-head { display: flex; justify-content: space-between; gap: 14px; align-items: flex-start; flex-wrap: wrap; }
+.dungeon-actions { display: flex; flex-direction: column; gap: 6px; align-items: flex-end; }
+.dungeon.locked { opacity: 0.6; }
+.dungeon-detail { margin-top: 8px; border-top: 1px dashed #a8905a; padding-top: 6px; }
+.stage-list { margin: 6px 0 0; padding-left: 20px; }
+.stage-track { display: flex; gap: 8px; margin: 6px 0; }
+.stage-dot { width: 30px; height: 30px; border-radius: 50%; border: 2px solid #8a6f3a; display: flex; align-items: center; justify-content: center; font-weight: 700; background: #e8d8b0; }
+.stage-dot.done { background: var(--green); color: #fff; }
+.stage-dot.now { background: var(--bronze-1); color: #fff; border-color: #3b2208; }
+.stage-dot.boss { border-color: var(--red); }
+.foe { text-align: center; min-width: 80px; }
+.party { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; margin: 6px 0; }
+.party-member { background: #f0e4c0; border: 1px solid #a8905a; padding: 6px 8px; display: flex; flex-direction: column; gap: 2px; }
+.party-member .bar { height: 8px; }
+@media (max-width: 800px) {
+  .refine-grid { grid-template-columns: 1fr; }
+  .merc-slots { grid-template-columns: 1fr; }
+}

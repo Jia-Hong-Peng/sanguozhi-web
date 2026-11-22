@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
-import { ATTRS, ATTR_NAMES } from '@sgz/core';
+import { ATTRS, ATTR_NAMES, MATERIAL_NAMES } from '@sgz/core';
 import { api, type BattleSummary, type BattleView } from '../api';
+import type { PartyBattleView } from '../api3';
+import { PartyReport } from './PartyReport';
 import { EnemyIcon, Scene } from '../components/Art';
 import { ItemCard } from '../components/ItemCard';
 
@@ -45,18 +47,19 @@ export function BattleList() {
 }
 
 export function BattleReport({ id }: { id: string }) {
-  const [b, setB] = useState<BattleView | null>(null);
+  const [b, setB] = useState<BattleView | PartyBattleView | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     setB(null);
-    api<BattleView>('GET', `/api/battles/${id}`)
+    api<BattleView | PartyBattleView>('GET', `/api/battles/${id}`)
       .then(setB)
       .catch((e: Error) => setError(e.message));
   }, [id]);
 
   if (error) return <div className="panel"><div className="error">{error}</div><a className="btn" href="#/battles">回戰報列表</a></div>;
   if (!b) return <div className="panel muted">讀取戰報中…</div>;
+  if (b.party) return <PartyReport b={b} />;
 
   const r = b.rewards;
   return (
@@ -90,6 +93,9 @@ export function BattleReport({ id }: { id: string }) {
               <div>獲得金幣:<b>{r.gold}</b></div>
               {r.fame > 0 && <div>名聲:<b>+{r.fame}</b></div>}
               {r.levelsGained > 0 && <div className="good">升級了!現在是 {r.newLevel} 級。</div>}
+              {r.materials && Object.keys(r.materials).length > 0 && (
+                <div>材料:{Object.entries(r.materials).map(([k, v]) => `${MATERIAL_NAMES[k as keyof typeof MATERIAL_NAMES]} ${v}`).join('、')}</div>
+              )}
               {r.item ? (
                 <div>
                   <div>獲得物品:</div>

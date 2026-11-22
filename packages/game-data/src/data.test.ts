@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { SLOTS, itemAvailableAt } from '@sgz/core';
-import { cities, consumables, enemies, itemTemplates, quests, rivals } from './index';
+import { cities, consumables, dungeons, enemies, itemTemplates, quests, rivals } from './index';
 
 describe('內容資料完整性', () => {
   it('每種敵人都屬於某座城的某個出征區域', () => {
@@ -15,9 +15,11 @@ describe('內容資料完整性', () => {
   });
 
   it('任務指向的敵人都存在', () => {
-    const ids = new Set(enemies.map((e) => e.id));
+    const ids = new Set([...enemies.map((e) => e.id), ...dungeons.map((d) => `${d.id}:boss`)]);
+    const dungeonIds = new Set(dungeons.map((d) => d.id));
     for (const q of quests) {
       if ((q.type === 'kill' && q.target !== 'any') || (q.type === 'boss' && q.target)) expect(ids.has(q.target), q.id).toBe(true);
+      if (q.type === 'dungeon' && q.target !== 'any') expect(dungeonIds.has(q.target), q.id).toBe(true);
     }
   });
 

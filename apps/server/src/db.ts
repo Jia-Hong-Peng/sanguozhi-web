@@ -131,6 +131,80 @@ const MIGRATIONS: Array<{ version: number; sql: string }> = [
       );
     `,
   },
+  {
+    version: 3,
+    sql: `
+      -- 物品可以裝備在部將身上:重建 items 表以放寬 location 的限制並加入 merc_id
+      CREATE TABLE items_new (
+        id TEXT PRIMARY KEY,
+        character_id TEXT NOT NULL REFERENCES characters(id),
+        data TEXT NOT NULL,
+        location TEXT NOT NULL CHECK (location IN ('bag', 'equip', 'merc')),
+        slot TEXT,
+        page INTEGER,
+        cell INTEGER,
+        created_at INTEGER NOT NULL,
+        merc_id TEXT
+      );
+      INSERT INTO items_new (id, character_id, data, location, slot, page, cell, created_at)
+        SELECT id, character_id, data, location, slot, page, cell, created_at FROM items;
+      DROP TABLE items;
+      ALTER TABLE items_new RENAME TO items;
+      CREATE UNIQUE INDEX items_equip_slot ON items(character_id, slot) WHERE location = 'equip' AND slot IS NOT NULL;
+      CREATE UNIQUE INDEX items_bag_cell ON items(character_id, page, cell) WHERE location = 'bag';
+      CREATE UNIQUE INDEX items_merc_slot ON items(merc_id, slot) WHERE location = 'merc' AND slot IS NOT NULL;
+      CREATE INDEX items_character ON items(character_id);
+
+      ALTER TABLE characters ADD COLUMN dungeon_points INTEGER NOT NULL DEFAULT 6 CHECK (dungeon_points >= 0);
+      ALTER TABLE characters ADD COLUMN dungeon_points_updated_at INTEGER NOT NULL DEFAULT 0;
+
+      CREATE TABLE mercenaries (
+        id TEXT PRIMARY KEY,
+        character_id TEXT NOT NULL REFERENCES characters(id),
+        name TEXT NOT NULL,
+        role TEXT NOT NULL CHECK (role IN ('tank', 'dps', 'healer', 'support')),
+        level INTEGER NOT NULL CHECK (level >= 1),
+        exp INTEGER NOT NULL DEFAULT 0 CHECK (exp >= 0),
+        priority TEXT NOT NULL DEFAULT 'weakest',
+        recruited_at INTEGER NOT NULL
+      );
+      CREATE INDEX mercenaries_character ON mercenaries(character_id);
+
+      CREATE TABLE recruit_pool (
+        character_id TEXT PRIMARY KEY REFERENCES characters(id),
+        refresh_at INTEGER NOT NULL,
+        level INTEGER NOT NULL,
+        candidates TEXT NOT NULL
+      );
+
+      CREATE TABLE materials (
+        character_id TEXT NOT NULL REFERENCES characters(id),
+        kind TEXT NOT NULL,
+        count INTEGER NOT NULL CHECK (count >= 0),
+        PRIMARY KEY (character_id, kind)
+      );
+
+      CREATE TABLE dungeon_progress (
+        character_id TEXT NOT NULL REFERENCES characters(id),
+        dungeon_id TEXT NOT NULL,
+        completions INTEGER NOT NULL DEFAULT 0,
+        attempts INTEGER NOT NULL DEFAULT 0,
+        best_stage INTEGER NOT NULL DEFAULT 0,
+        PRIMARY KEY (character_id, dungeon_id)
+      );
+
+      -- 進行中的關隘。每個角色最多一個;生命與進度都存在這裡,重新整理後仍在。
+      CREATE TABLE dungeon_runs (
+        character_id TEXT PRIMARY KEY REFERENCES characters(id),
+        dungeon_id TEXT NOT NULL,
+        stage INTEGER NOT NULL,
+        level INTEGER NOT NULL,
+        priority TEXT NOT NULL,
+        party TEXT NOT NULL,
+        started_at INTEGER NOT NULL
+      );
+    `,
+  },
 ];
 
 export type Db = DatabaseSync;

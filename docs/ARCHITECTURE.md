@@ -230,3 +230,43 @@ function runCombat(input: CombatInput): CombatResult;
 
 - 商店購買、任務領獎、擂台冷卻、道具使用全部用條件式 `UPDATE`(例如 `WHERE gold >= ?`、`WHERE status = 'ready'`、`WHERE count >= 1`),影響筆數不是 1 就整筆回滾。
 - 所有會改資料的請求照樣支援冪等鍵。
+
+## 13. 階段 3 的結構
+
+### 新增服務
+
+| 檔案 | 責任 |
+|---|---|
+| `mercenaries.ts` | 部將名冊、招募候選人、訓練、裝備、攻擊優先順序 |
+| `dungeons.ts` | 進入、逐關戰鬥、放棄;進行中的關隘存進資料庫 |
+| `forge.ts` | 拆解、鍛造、精煉、預覽 |
+
+`Game` 多了:材料(`getMaterials` / `addMaterials` / `spendMaterials`)、關隘點數、`getBattle` 同時支援單挑與隊伍戰報。
+
+### 核心(`game-core`)
+
+- `party.ts`:`runPartyCombat`(隊伍戰鬥)、`describePartyRounds`(戰報文字)、`buildEnemyUnit`、`toPartyUnit`。`combat.ts` 抽出 `resolveAttack`,單挑與隊伍共用。
+- `mercenary.ts`:職位係數、`buildMercenaryUnit`(基礎 + 裝備)、招募與訓練費用、部將經驗。
+- `crafting.ts`:拆解產出、配方成本、鍛造稀有度、精煉(機率、成本、`applyRefine` 純函式)、材料掉落。
+- `Item` 多了選用欄位 `refine`;`ItemTemplate` 多了 `unique`(神器),`itemAvailableAt` 對神器一律回傳 false,所以所有一般池自動排除神器。
+
+### 資料庫(遷移 3)
+
+- **重建 `items` 表**:`location` 允許 `merc`,加 `merc_id`,並用部分唯一索引保證一個部將每個欄位只有一件裝備。遷移裡用「建新表、複製、刪舊表、改名、重建索引」,階段 1、2 的資料完整保留(有測試)。
+- 新表:`mercenaries`、`recruit_pool`、`materials`、`dungeon_progress`、`dungeon_runs`。`characters` 加 `dungeon_points`、`dungeon_points_updated_at`。
+
+### 新增 API
+
+| 路徑 | 說明 |
+|---|---|
+| `GET /api/mercenaries`、`POST .../hire`、`dismiss`、`train`、`priority`、`equip`、`unequip` | 部將 |
+| `GET /api/dungeons`、`POST .../enter`、`fight`、`abandon` | 關隘 |
+| `GET /api/forge`、`POST .../preview`、`dismantle`、`craft`、`refine`、`GET /api/forge/refine/:itemId` | 鍛造 |
+
+### 重播(冪等)的語意
+
+會改資料的請求用冪等鍵重複送出時,回傳的是第一次的**結果內容**(例如拆解得到的材料、鍛造出的物品),不是重新計算。實作時把這些內容放進 `run()` 的回傳值裡一起存起來。
+
+### 工具
+
+`tools/simulate` 拆成 `lib.ts`(貪心玩家與共用函式)、`simulate.ts`(一般戰鬥驗收)與 `dungeons.ts`(關隘驗收,`npm run dungeons`)。

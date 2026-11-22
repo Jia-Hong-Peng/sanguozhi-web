@@ -12,6 +12,9 @@ import { ConsumableService } from './consumables';
 import { QuestService } from './quests';
 import { ShopService } from './shops';
 import { TravelService } from './travel';
+import { DungeonService } from './dungeons';
+import { ForgeService } from './forge';
+import { MercenaryService } from './mercenaries';
 
 export interface AppOptions {
   dbPath: string;
@@ -40,6 +43,9 @@ export async function buildApp(opts: AppOptions): Promise<BuiltApp> {
   const shops = new ShopService(game, consumablesSvc);
   const questSvc = new QuestService(game);
   const arena = new ArenaService(game);
+  const mercSvc = new MercenaryService(game);
+  const dungeonSvc = new DungeonService(game, mercSvc);
+  const forge = new ForgeService(game);
   const app = Fastify({ logger: opts.logger ?? false });
 
   app.setErrorHandler((err, _req, reply) => {
@@ -122,6 +128,39 @@ export async function buildApp(opts: AppOptions): Promise<BuiltApp> {
   // ---- 道具
   app.get('/api/items', async (req) => consumablesSvc.list(charId(req)));
   app.post('/api/items/use', async (req) => consumablesSvc.use(charId(req), String(body(req).kind ?? ''), idem(req)));
+
+  // ---- 部將
+  app.get('/api/mercenaries', async (req) => mercSvc.list(charId(req)));
+  app.post('/api/mercenaries/hire', async (req) => mercSvc.hire(charId(req), String(body(req).candidateId ?? ''), idem(req)));
+  app.post('/api/mercenaries/dismiss', async (req) => mercSvc.dismiss(charId(req), String(body(req).mercId ?? ''), idem(req)));
+  app.post('/api/mercenaries/train', async (req) => mercSvc.train(charId(req), String(body(req).mercId ?? ''), idem(req)));
+  app.post('/api/mercenaries/priority', async (req) => mercSvc.setPriority(charId(req), String(body(req).mercId ?? ''), String(body(req).priority ?? ''), idem(req)));
+  app.post('/api/mercenaries/equip', async (req) => mercSvc.equip(charId(req), String(body(req).mercId ?? ''), String(body(req).itemId ?? ''), idem(req)));
+  app.post('/api/mercenaries/unequip', async (req) => mercSvc.unequip(charId(req), String(body(req).mercId ?? ''), String(body(req).slot ?? ''), idem(req)));
+
+  // ---- 關隘
+  app.get('/api/dungeons', async (req) => dungeonSvc.list(charId(req)));
+  app.post('/api/dungeons/enter', async (req) => {
+    const b = body(req);
+    const ids = Array.isArray(b.mercIds) ? b.mercIds.map(String) : [];
+    return dungeonSvc.enter(charId(req), String(b.dungeonId ?? ''), ids, String(b.priority ?? 'weakest'), idem(req));
+  });
+  app.post('/api/dungeons/fight', async (req) => dungeonSvc.fight(charId(req), idem(req)));
+  app.post('/api/dungeons/abandon', async (req) => dungeonSvc.abandon(charId(req), idem(req)));
+
+  // ---- 鍛造
+  app.get('/api/forge', async (req) => forge.state(charId(req)));
+  app.post('/api/forge/preview', async (req) => {
+    const b = body(req);
+    return { gained: forge.previewDismantle(charId(req), Array.isArray(b.itemIds) ? b.itemIds.map(String) : []) };
+  });
+  app.post('/api/forge/dismantle', async (req) => {
+    const b = body(req);
+    return forge.dismantle(charId(req), Array.isArray(b.itemIds) ? b.itemIds.map(String) : [], idem(req));
+  });
+  app.post('/api/forge/craft', async (req) => forge.craft(charId(req), String(body(req).recipeId ?? ''), idem(req)));
+  app.get('/api/forge/refine/:itemId', async (req) => forge.refinePreview(charId(req), (req.params as { itemId: string }).itemId));
+  app.post('/api/forge/refine', async (req) => forge.refine(charId(req), String(body(req).itemId ?? ''), idem(req)));
 
   // ---- 背包
   app.get('/api/inventory', async (req) => game.getInventory(charId(req)));

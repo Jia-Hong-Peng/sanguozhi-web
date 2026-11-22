@@ -7,7 +7,9 @@ export type QuestType =
   | 'item' // 取得掉落物品
   | 'level' // 到達等級
   | 'arena' // 擊敗擂台對手
-  | 'boss'; // 擊敗首領
+  | 'boss' // 擊敗首領
+  | 'dungeon' // 通關關隘(target = 關隘 id;'any' = 任何關隘)
+  | 'craft'; // 鍛造裝備
 
 export interface QuestReward {
   gold: number;
@@ -49,6 +51,10 @@ export const quests: QuestDef[] = [
   { id: 'q_turban_chief', title: '黃巾渠帥', description: '潁川道上的黃巾渠帥懸賞千金,取他首級。', type: 'boss', target: 'turban_chief', amount: 1, levelReq: 17, rewards: { gold: 2500, exp: 2200, jade: 3, item: { rarity: 'epic' } } },
   { id: 'q_arena10', title: '擂台常勝', description: '在比武擂台贏得 10 場。', type: 'arena', target: '', amount: 10, levelReq: 10, rewards: { gold: 1000, exp: 800, jade: 2 }, repeatMinutes: 1440 },
   { id: 'q_level20', title: '名動一方', description: '練到 20 級。', type: 'level', target: '', amount: 20, levelReq: 10, rewards: { gold: 1500, exp: 0, item: { rarity: 'epic', slot: 'chest' } } },
+  { id: 'q_forge_first', title: '鐵匠學徒', description: '拆解不要的裝備,用材料鍛造 1 件新裝備。', type: 'craft', target: '', amount: 1, levelReq: 8, rewards: { gold: 300, exp: 200, item: { rarity: 'uncommon' } } },
+  { id: 'q_cao_tomb', title: '疑塚探秘', description: '組好隊伍,通關曹操疑塚。', type: 'dungeon', target: 'cao_tomb', amount: 1, levelReq: 10, rewards: { gold: 1200, exp: 900, jade: 2, item: { rarity: 'rare' } } },
+  { id: 'q_tomb_lord', title: '擊敗塚主', description: '在曹操疑塚的墓室裡擊敗塚主。', type: 'boss', target: 'cao_tomb:boss', amount: 1, levelReq: 10, rewards: { gold: 800, exp: 600, jade: 1 } },
+  { id: 'q_altar', title: '搗毀祕壇', description: '通關黃巾祕壇。', type: 'dungeon', target: 'turban_altar', amount: 1, levelReq: 16, rewards: { gold: 3000, exp: 2400, jade: 3, item: { rarity: 'epic' } } },
   { id: 'q_any_kills', title: '日行一善', description: '擊敗任意 10 名敵人。', type: 'kill', target: 'any', amount: 10, levelReq: 1, rewards: { gold: 150, exp: 80 }, repeatMinutes: 360 },
 ];
 

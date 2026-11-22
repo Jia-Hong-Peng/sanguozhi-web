@@ -58,7 +58,11 @@ export interface CharacterView {
   hp: number;
   maxHp: number;
   hpPerHour: number;
-  points: { expedition: { current: number; max: number; msToNext: number | null } };
+  points: {
+    expedition: { current: number; max: number; msToNext: number | null };
+    dungeon: { current: number; max: number; msToNext: number | null };
+  };
+  materials: Record<'iron' | 'leather' | 'jade' | 'essence', number>;
   city: { id: string; name: string };
   travel: { to: string; toName: string; arrivesAt: number } | null;
   rank: string;
@@ -80,6 +84,7 @@ export interface InventoryView {
 }
 
 export interface Rewards {
+  materials?: Partial<Record<'iron' | 'leather' | 'jade' | 'essence', number>> | null;
   exp: number;
   gold: number;
   fame: number;
@@ -99,6 +104,7 @@ export interface FighterInfo {
 }
 
 export interface BattleView {
+  party: false;
   id: string;
   createdAt: number;
   won: boolean;

@@ -39,6 +39,13 @@ export function msToNextPoint(state: PointState, now: number, cfg: BalanceConfig
   return Math.max(0, state.updatedAt + interval - now);
 }
 
+/** 任何一種點數距離下一點的毫秒數;已滿為 null。 */
+export function msToNextOf(state: PointState, now: number, max: number, regenMinutes: number, gameSpeed: number): number | null {
+  if (state.points >= max) return null;
+  const interval = (regenMinutes * 60_000) / Math.max(0.0001, gameSpeed);
+  return Math.max(0, state.updatedAt + interval - now);
+}
+
 export interface HpState {
   hp: number;
   updatedAt: number;

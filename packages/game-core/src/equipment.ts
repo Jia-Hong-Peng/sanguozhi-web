@@ -21,6 +21,8 @@ export interface ItemTemplate {
   minLevel: number;
   maxLevel: number;
   weight: number;
+  /** 神器:不出現在一般掉落、商店與任務,只能從關隘首領或神兵配方取得,而且一律是神器品質 */
+  unique?: boolean;
   /** 武器為基礎傷害,防具為基礎護甲 */
   power: number;
   /** 盾牌的基礎格擋機率 */
@@ -52,7 +54,7 @@ export function itemPrice(item: Item, cfg: BalanceConfig): number {
 }
 
 export function itemAvailableAt(t: ItemTemplate, level: number): boolean {
-  return level >= t.minLevel && level <= t.maxLevel;
+  return !t.unique && level >= t.minLevel && level <= t.maxLevel;
 }
 
 export interface GenerateSpec {
@@ -84,11 +86,11 @@ export function generateItem(
   let block = 0;
 
   if (t.slot === 'weapon') {
-    const avg = (t.power + lvl * L.weaponPerLevel) * mult;
+    const avg = (t.power + lvl * L.weaponPerLevel + lvl * lvl * L.weaponQuad) * mult;
     minDamage = Math.max(1, Math.round(avg * (1 - L.weaponSpread)));
     maxDamage = Math.max(minDamage, Math.round(avg * (1 + L.weaponSpread)));
   } else if (t.slot !== 'ring' && t.slot !== 'amulet') {
-    armor = Math.max(0, Math.round((t.power + lvl * L.armorPerLevel) * L.slotCoef[t.slot] * mult));
+    armor = Math.max(0, Math.round((t.power + lvl * L.armorPerLevel + lvl * lvl * L.armorQuad) * L.slotCoef[t.slot] * mult));
   }
   if (t.slot === 'shield') block = round3(Math.min(0.35, (t.block ?? 0.1) * mult));
 

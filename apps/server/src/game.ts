@@ -2,6 +2,13 @@ import { randomBytes, randomInt, randomUUID, scryptSync, timingSafeEqual } from 
 import {
   ATTRS,
   activeTemporary,
+  describePartyRounds,
+  msToNextOf,
+  regenPoints,
+  rollMaterialDrop,
+  emptyMaterials,
+  MATERIALS,
+  type Materials,
   addExp,
   rankOf,
   type Effect,
@@ -57,7 +64,8 @@ export interface GameOptions {
 
 interface ItemRow {
   item: Item;
-  location: 'bag' | 'equip';
+  location: 'bag' | 'equip' | 'merc';
+  mercId: string | null;
   slot: Slot | null;
   page: number | null;
   cell: number | null;
@@ -203,6 +211,7 @@ export class Game {
     return rows.map((r) => ({
       item: { ...(JSON.parse(r.data) as Item), id: r.id },
       location: r.location,
+      mercId: r.merc_id ?? null,
       slot: r.slot,
       page: r.page,
       cell: r.cell,
@@ -249,7 +258,14 @@ export class Game {
     const max = maxHp(r.level, attrs.con.effective, this.cfg);
     const ap = regenExpeditionPoints({ points: r.exp_points, updatedAt: r.exp_points_updated_at }, now, this.cfg);
     const hp = regenHp({ hp: r.hp, updatedAt: r.hp_updated_at }, now, max, attrs.int.effective, this.cfg);
-    return { trained, attrs, max, ap, hp, temp, effects: effects.filter((e) => e.expiresAt > now) };
+    const dp = regenPoints(
+      { points: r.dungeon_points, updatedAt: r.dungeon_points_updated_at },
+      now,
+      this.cfg.points.dungeon.max,
+      this.cfg.points.dungeon.regenMinutes,
+      this.cfg.gameSpeed,
+    );
+    return { trained, attrs, max, ap, dp, hp, temp, effects: effects.filter((e) => e.expiresAt > now) };
   }
 
   /** 目前所在城池;旅行中則回傳目的地與到達時間。 */
@@ -330,7 +346,13 @@ export class Game {
           max: this.cfg.points.expedition.max,
           msToNext: msToNextPoint(live.ap, now, this.cfg),
         },
+        dungeon: {
+          current: live.dp.points,
+          max: this.cfg.points.dungeon.max,
+          msToNext: msToNextOf(live.dp, now, this.cfg.points.dungeon.max, this.cfg.points.dungeon.regenMinutes, this.cfg.gameSpeed),
+        },
       },
+      materials: this.getMaterials(characterId),
       city: { id: city.id, name: city.name },
       travel: cs.traveling ? { to: cs.to, toName: cities.find((c) => c.id === cs.to)?.name ?? '', arrivesAt: cs.arrivesAt } : null,
       rank: rankOf(r.fame).name,
@@ -400,8 +422,39 @@ export class Game {
     const equipped = this.equippedOf(this.loadItems(characterId));
     const live = this.liveState(r, equipped, this.now());
     this.db
-      .prepare('UPDATE characters SET hp = ?, hp_updated_at = ?, exp_points = ?, exp_points_updated_at = ? WHERE id = ?')
-      .run(live.hp.hp, live.hp.updatedAt, live.ap.points, live.ap.updatedAt, characterId);
+      .prepare('UPDATE characters SET hp = ?, hp_updated_at = ?, exp_points = ?, exp_points_updated_at = ?, dungeon_points = ?, dungeon_points_updated_at = ? WHERE id = ?')
+      .run(live.hp.hp, live.hp.updatedAt, live.ap.points, live.ap.updatedAt, live.dp.points, live.dp.updatedAt, characterId);
+  }
+
+  // ---------------------------------------------------------------- 材料
+
+  getMaterials(characterId: string): Materials {
+    const out = emptyMaterials();
+    const rows = this.db.prepare('SELECT kind, count FROM materials WHERE character_id = ?').all(characterId) as Array<{ kind: string; count: number }>;
+    for (const r of rows) if ((MATERIALS as readonly string[]).includes(r.kind)) out[r.kind as keyof Materials] = r.count;
+    return out;
+  }
+
+  addMaterials(characterId: string, m: Partial<Materials>): void {
+    for (const k of MATERIALS) {
+      const n = m[k] ?? 0;
+      if (n <= 0) continue;
+      this.db
+        .prepare('INSERT INTO materials (character_id, kind, count) VALUES (?, ?, ?) ON CONFLICT(character_id, kind) DO UPDATE SET count = count + excluded.count')
+        .run(characterId, k, n);
+    }
+  }
+
+  /** 扣材料。任何一種不夠就丟出例外(整筆交易回滾)。 */
+  spendMaterials(characterId: string, cost: Partial<Materials>): void {
+    for (const k of MATERIALS) {
+      const n = cost[k] ?? 0;
+      if (n <= 0) continue;
+      const res = this.db
+        .prepare('UPDATE materials SET count = count - ? WHERE character_id = ? AND kind = ? AND count >= ?')
+        .run(n, characterId, k, n);
+      if (Number(res.changes) !== 1) throw new GameError('NOT_ENOUGH_MATERIALS', '材料不足');
+    }
   }
 
   // ---------------------------------------------------------------- 出征
@@ -557,7 +610,12 @@ export class Game {
         hpBefore,
         result,
       };
-      const rewards = { exp, gold, fame, item: drop, levelsGained, newLevel: level };
+      let materials: Partial<Materials> | null = null;
+      if (won) {
+        materials = rollMaterialDrop(rng, this.cfg, enemyLevel, !!enemyDef.boss);
+        if (materials) this.addMaterials(characterId, materials);
+      }
+      const rewards = { exp, gold, fame, item: drop, levelsGained, newLevel: level, materials };
       this.db
         .prepare(
           'INSERT INTO battles (id, character_id, enemy_id, enemy_level, seed, won, report, rewards, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
@@ -592,8 +650,25 @@ export class Game {
     const b = this.db.prepare('SELECT * FROM battles WHERE id = ? AND character_id = ?').get(battleId, characterId) as Row | undefined;
     if (!b) throw new GameError('NOT_FOUND', '找不到這場戰報', 404);
     const rep = JSON.parse(b.report);
+    if (rep.party) {
+      const res = rep.result;
+      return {
+        id: b.id as string,
+        createdAt: b.created_at as number,
+        won: !!b.won,
+        seed: b.seed as number,
+        party: true as const,
+        title: rep.title as string,
+        allies: (rep.allies as Array<Row>).map((u, i) => ({ ...u, hpAfter: res.finalHp.a[i] as number })),
+        enemies: (rep.enemies as Array<Row>).map((u, i) => ({ ...u, hpAfter: res.finalHp.d[i] as number })),
+        rounds: describePartyRounds(res, { a: (rep.allies as Array<Row>).map((u) => u.name), d: (rep.enemies as Array<Row>).map((u) => u.name) }),
+        timedOut: !!res.timedOut,
+        rewards: JSON.parse(b.rewards),
+      };
+    }
     const names = { a: rep.playerName as string, d: rep.enemyInfo.name as string };
     return {
+      party: false as const,
       id: b.id as string,
       createdAt: b.created_at as number,
       won: !!b.won,

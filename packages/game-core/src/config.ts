@@ -1,4 +1,4 @@
-import type { Rarity, Slot } from './types';
+import type { AttrRecord, MaterialKind, Rarity, Role, Slot } from './types';
 
 /** 所有平衡數值。公式只讀這個物件,不在程式裡寫死。 */
 export interface BalanceConfig {
@@ -14,13 +14,15 @@ export interface BalanceConfig {
   hp: {
     base: number;
     perLevel: number;
+    /** 生命的二次項:等級平方 × 係數,讓高等級的戰鬥不會太短 */
+    quad: number;
     perCon: number;
     regenPctPerHour: number;
     regenPerInt: number;
     /** 生命低於最大生命的這個比例時,不能出征(避免白白浪費點數) */
     minFightPct: number;
   };
-  points: { expedition: { max: number; regenMinutes: number } };
+  points: { expedition: { max: number; regenMinutes: number }; dungeon: { max: number; regenMinutes: number } };
   combat: {
     baseHit: number;
     hitSpread: number;
@@ -83,6 +85,9 @@ export interface BalanceConfig {
     armorAffixPerLevel: number;
     weaponPerLevel: number;
     armorPerLevel: number;
+    /** 武器傷害與護甲的二次項:物品等級平方 × 係數,讓高等級裝備跟得上敵人 */
+    weaponQuad: number;
+    armorQuad: number;
     weaponSpread: number;
   };
   shop: {
@@ -115,6 +120,76 @@ export interface BalanceConfig {
     fameRankJump: number;
   };
   quests: { maxActive: number };
+  party: {
+    maxRounds: number;
+    /** 防守方有盾兵時,一次攻擊直接打向盾兵的機率 */
+    tauntChance: number;
+    /** 隊友生命比例低於這個值,軍醫才會治療 */
+    healThreshold: number;
+    /** 治療量 = healPerInt × 智慧 + healPct × 目標最大生命 */
+    healPerInt: number;
+    healPct: number;
+    /** 軍師每 buffEvery 回合鼓舞一次,持續 buffRounds 回合,全隊傷害 +buffPct */
+    buffEvery: number;
+    buffRounds: number;
+    buffPct: number;
+    /** 首領「橫掃」:每 cleaveEvery 回合攻擊所有人,傷害乘上 cleaveFactor */
+    cleaveEvery: number;
+    cleaveFactor: number;
+    /** 首領「狂暴」:生命低於 enrageBelow 時傷害 ×enrageMult */
+    enrageBelow: number;
+    enrageMult: number;
+  };
+  mercenary: {
+    maxRoster: number;
+    maxParty: number;
+    minLevel: number;
+    /** 部將的基礎能力 = 敵人曲線 × powerMult × 職位係數,再加上裝備 */
+    powerMult: number;
+    /** 招募費用 = hireFights × 一場同等級出征的金幣 */
+    hireFights: number;
+    /** 升 1 級的訓練費用 = trainFights × 一場同等級出征的金幣 */
+    trainFights: number;
+    /** 部將從隊伍副本獲得的經驗 = 玩家獲得的 × expShare */
+    expShare: number;
+    recruitRefreshMinutes: number;
+    candidates: number;
+    roles: Record<Role, { hp: number; dmg: number; armor: number; attrs: Partial<AttrRecord> }>;
+  };
+  dungeon: {
+    /** 關隘敵人的等級 = clamp(玩家等級, 關隘最低等級, 最低等級 + levelSpan) */
+    levelSpan: number;
+    /** 每打一關,倒下的部將以這個比例的生命被救起 */
+    reviveHpPct: number;
+    /** 關隘敵人相對於同等級一般敵人的額外倍率(關隘是隊伍戰鬥,要打得比單挑難) */
+    hpMult: number;
+    dmgMult: number;
+  };
+  materials: {
+    dropChance: number;
+    bossDropChance: number;
+    weights: Record<MaterialKind, number>;
+  };
+  crafting: {
+    /** 拆解獲得的主要材料 = max(1, round(物品等級 × dismantlePerLevel × 稀有度倍率)) */
+    dismantlePerLevel: number;
+    essenceYield: Record<Rarity, number>;
+    /** 鍛造配方的材料數量 = base × (1 + level × perLevel) */
+    recipePerLevel: number;
+    /** 鍛造金幣 = goldFights × 一場同等級出征的金幣 */
+    goldFights: number;
+    tiers: Record<'normal' | 'fine' | 'master', { rarityWeights: Record<Rarity, number>; essence: number; ironMult: number }>;
+    refine: {
+      max: number;
+      dropPerLevel: number;
+      minChance: number;
+      /** 每級精煉提高的傷害與護甲(原始數值的百分比) */
+      bonusPct: number;
+      ironBase: number;
+      ironPerRefine: number;
+      goldFights: number;
+    };
+  };
   inventory: { pages: number; cols: number; rows: number };
   start: { gold: number; jade: number };
 }

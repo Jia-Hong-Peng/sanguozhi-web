@@ -45,6 +45,21 @@ export const itemTemplates: ItemTemplate[] = [
   { id: 'bts_tiexue', name: '鐵靴', slot: 'boots', minLevel: 18, maxLevel: 40, weight: 8, power: 8 },
   { id: 'rng_biyu', name: '碧玉戒', slot: 'ring', minLevel: 20, maxLevel: 40, weight: 6, power: 0 },
   { id: 'amu_baiyu', name: '白玉環', slot: 'amulet', minLevel: 20, maxLevel: 40, weight: 6, power: 0 },
+  // 頂階(36 級以後)
+  { id: 'wpn_jinshe', name: '金蛇劍', slot: 'weapon', minLevel: 34, maxLevel: 60, weight: 8, power: 27 },
+  { id: 'wpn_xuantie', name: '玄鐵劍', slot: 'weapon', minLevel: 44, maxLevel: 60, weight: 8, power: 33 },
+  { id: 'shd_longlin', name: '龍鱗盾', slot: 'shield', minLevel: 36, maxLevel: 60, weight: 6, power: 15, block: 0.16 },
+  { id: 'hlm_longshou', name: '龍首盔', slot: 'helmet', minLevel: 36, maxLevel: 60, weight: 6, power: 15 },
+  { id: 'chs_longlin', name: '龍鱗甲', slot: 'chest', minLevel: 36, maxLevel: 60, weight: 6, power: 22 },
+  { id: 'glv_longzhua', name: '龍爪護手', slot: 'gloves', minLevel: 36, maxLevel: 60, weight: 8, power: 12 },
+  { id: 'bts_yunxue', name: '雲靴', slot: 'boots', minLevel: 36, maxLevel: 60, weight: 8, power: 12 },
+  { id: 'rng_zhenzhu', name: '真珠戒', slot: 'ring', minLevel: 36, maxLevel: 60, weight: 6, power: 0 },
+  { id: 'amu_jinerzhui', name: '金耳墜', slot: 'amulet', minLevel: 36, maxLevel: 60, weight: 6, power: 0 },
+  // 神器:只能從關隘首領或神兵配方取得,一律是神器品質。名稱取自三國誌NET 的名器。
+  { id: 'uni_yitian', name: '倚天劍', slot: 'weapon', minLevel: 25, maxLevel: 60, weight: 1, power: 26, unique: true },
+  { id: 'uni_shuangjian', name: '雌雄雙劍', slot: 'weapon', minLevel: 28, maxLevel: 60, weight: 1, power: 29, unique: true },
+  { id: 'uni_qinglong', name: '青龍偃月刀', slot: 'weapon', minLevel: 30, maxLevel: 60, weight: 1, power: 33, unique: true },
+  { id: 'uni_fangtian', name: '方天畫戟', slot: 'weapon', minLevel: 35, maxLevel: 60, weight: 1, power: 38, unique: true },
 ];
 
 export const affixes: Affix[] = [

@@ -7,8 +7,8 @@ export function expToNext(level: number, cfg: BalanceConfig): number {
 }
 
 export function maxHp(level: number, con: number, cfg: BalanceConfig): number {
-  const { base, perLevel, perCon } = cfg.hp;
-  return Math.floor(base + perLevel * level + perCon * con);
+  const { base, perLevel, quad, perCon } = cfg.hp;
+  return Math.floor(base + perLevel * level + quad * level * level + perCon * con);
 }
 
 export interface ExpGain {

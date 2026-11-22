@@ -3,6 +3,13 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "scripts": { "simulate": "tsx src/simulate.ts", "typecheck": "tsc -p tsconfig.json" },
-  "dependencies": { "@sgz/core": "*", "@sgz/data": "*" }
+  "scripts": {
+    "simulate": "tsx src/simulate.ts",
+    "typecheck": "tsc -p tsconfig.json",
+    "dungeons": "tsx src/dungeons.ts"
+  },
+  "dependencies": {
+    "@sgz/core": "*",
+    "@sgz/data": "*"
+  }
 }

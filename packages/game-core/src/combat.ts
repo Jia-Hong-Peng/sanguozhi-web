@@ -34,17 +34,19 @@ export function doubleChance(att: Combatant, cfg: BalanceConfig): number {
 }
 
 /** 一次攻擊。只讀取雙方資料與亂數,不寫入任何狀態。 */
-function attackOnce(
+/** 一次攻擊(命中、傷害、格擋、暴擊)。單挑與隊伍戰鬥共用。dmgMult 是額外的傷害倍率(增益、狂暴等)。 */
+export function resolveAttack(
   att: Combatant,
   def: Combatant,
   rng: Rng,
   cfg: BalanceConfig,
+  dmgMult = 1,
 ): { kind: RoundEvent['kind']; damage: number; blocked: boolean; crit: boolean } {
   const c = cfg.combat;
   if (!rng.chance(hitChance(att, def, cfg))) {
     return { kind: att.attrs.dex < def.attrs.agi ? 'dodge' : 'miss', damage: 0, blocked: false, crit: false };
   }
-  let raw = rng.int(att.minDamage, Math.max(att.minDamage, att.maxDamage)) * (1 + c.strDamage * att.attrs.str);
+  let raw = rng.int(att.minDamage, Math.max(att.minDamage, att.maxDamage)) * (1 + c.strDamage * att.attrs.str) * dmgMult;
   raw *= 1 - armorReduction(def.armor, att.level, cfg);
   const blocked = rng.chance(blockChance(def, cfg));
   if (blocked) raw *= 1 - c.blockReduction;
@@ -82,7 +84,7 @@ export function runCombat(input: CombatInput): CombatResult {
       const swings = 1 + (rng.chance(doubleChance(att, cfg)) ? 1 : 0);
       for (let i = 0; i < swings; i++) {
         if (hpA <= 0 || hpD <= 0) break;
-        const r = attackOnce(att, def, rng, cfg);
+        const r = resolveAttack(att, def, rng, cfg);
         if (who === 'a') hpD = Math.max(0, hpD - r.damage);
         else hpA = Math.max(0, hpA - r.damage);
         events.push({

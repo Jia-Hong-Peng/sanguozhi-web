@@ -1,6 +1,9 @@
 import { useEffect, useState } from 'react';
 import { formatDuration, useGame, useTick } from './game';
 import { Arena } from './pages/Arena';
+import { Dungeons } from './pages/Dungeons';
+import { Forge } from './pages/Forge';
+import { Mercenaries } from './pages/Mercenaries';
 import { BattleList, BattleReport } from './pages/Battles';
 import { Expedition } from './pages/Expedition';
 import { Overview } from './pages/Overview';
@@ -15,9 +18,12 @@ const MENU = [
   { id: 'stable', label: '馬廄' },
   { id: 'arena', label: '比武擂台' },
   { id: 'tavern', label: '酒館' },
+  { id: 'mercenaries', label: '部將' },
+  { id: 'dungeons', label: '關隘' },
   { id: 'training', label: '訓練道場' },
   { id: 'weaponsmith', label: '兵器鐵匠' },
   { id: 'armorsmith', label: '盔甲鐵匠' },
+  { id: 'forge', label: '鍛造爐' },
   { id: 'general', label: '南北雜貨' },
   { id: 'alchemist', label: '藥鋪' },
   { id: 'battles', label: '戰報' },
@@ -64,6 +70,9 @@ export function Layout() {
           {page === 'stable' && <Stable />}
           {page === 'arena' && <Arena />}
           {page === 'tavern' && <Tavern />}
+          {page === 'mercenaries' && <Mercenaries />}
+          {page === 'dungeons' && <Dungeons />}
+          {page === 'forge' && <Forge />}
           {page === 'training' && <Training />}
           {page === 'weaponsmith' && <Shop merchant="weaponsmith" />}
           {page === 'armorsmith' && <Shop merchant="armorsmith" />}
@@ -125,6 +134,12 @@ function Header() {
           <span className="stat-value">{ap.current} / {ap.max}</span>
           {remain !== null && <span className="muted small">(下一點 {formatDuration(remain)})</span>}
         </div>
+        {char.level >= 10 && (
+          <div className="stat wide">
+            <span className="stat-label">關隘點數</span>
+            <span className="stat-value">{char.points.dungeon.current} / {char.points.dungeon.max}</span>
+          </div>
+        )}
       </div>
       <div className="date">
         {d.year}年 {d.month}月 {d.day}日 {d.season} {char.travel ? `前往${char.travel.toName}` : char.city.name}

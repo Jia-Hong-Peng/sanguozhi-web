@@ -281,11 +281,11 @@ describe('戰鬥整合', () => {
 });
 
 describe('資料庫', () => {
-  it('職業欄位預設為空;migration 到第 8 版', async () => {
+  it('職業欄位預設為空;migration 到第 9 版', async () => {
     const w = await world();
     expect(classById.get('wu')).toBeTruthy();
     const v = w.built.db.prepare('SELECT version FROM schema_migrations ORDER BY version').all() as Array<{ version: number }>;
-    expect(v.at(-1)!.version).toBe(8);
+    expect(v.at(-1)!.version).toBe(9);
     expect((w.built.db.prepare('SELECT class_id FROM characters WHERE id = ?').get(w.p.id) as { class_id: string | null }).class_id).toBeNull();
   });
 });

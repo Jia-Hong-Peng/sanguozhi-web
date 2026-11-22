@@ -634,9 +634,9 @@ describe('NPC 勢力的行動', () => {
 });
 
 describe('資料庫版本', () => {
-  it('migration 到第 8 版', async () => {
+  it('migration 到第 9 版', async () => {
     const w = await world();
     const v = w.built.db.prepare('SELECT version FROM schema_migrations ORDER BY version').all() as Array<{ version: number }>;
-    expect(v.map((x) => x.version)).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
+    expect(v.map((x) => x.version)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9]);
   });
 });

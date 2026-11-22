@@ -6,7 +6,8 @@
   "scripts": {
     "simulate": "tsx src/simulate.ts",
     "typecheck": "tsc -p tsconfig.json",
-    "dungeons": "tsx src/dungeons.ts"
+    "dungeons": "tsx src/dungeons.ts",
+    "guildwar": "tsx src/guildwar.ts"
   },
   "dependencies": {
     "@sgz/core": "*",

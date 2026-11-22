@@ -10,6 +10,8 @@ import { Overview } from './pages/Overview';
 import { Shop } from './pages/Shop';
 import { WorldMap } from './pages/WorldMap';
 import { Hall, Intrigue, WarRoom } from './pages/Strategy';
+import { Skills } from './pages/Skills';
+import { GuildWar, GuildWarReport } from './pages/GuildWar';
 import { Tavern } from './pages/Tavern';
 import { Training } from './pages/Training';
 import { Auction } from './pages/Auction';
@@ -28,6 +30,7 @@ const MENU = [
   { id: 'mercenaries', label: '部將' },
   { id: 'dungeons', label: '關隘' },
   { id: 'training', label: '訓練道場' },
+  { id: 'skills', label: '兵法' },
   { id: 'weaponsmith', label: '兵器鐵匠' },
   { id: 'armorsmith', label: '盔甲鐵匠' },
   { id: 'forge', label: '鍛造爐' },
@@ -37,6 +40,7 @@ const MENU = [
   { id: 'market', label: '市集' },
   { id: 'jade', label: '玉石商人' },
   { id: 'guild', label: '公會' },
+  { id: 'guildwar', label: '公會戰' },
   { id: 'leaderboard', label: '排行榜' },
   { id: 'achievements', label: '成就' },
   { id: 'mailbox', label: '郵箱' },
@@ -92,6 +96,8 @@ export function Layout() {
           {page === 'market' && <Market />}
           {page === 'jade' && <JadeMerchant />}
           {page === 'guild' && <Guild />}
+          {page === 'guildwar' && (route[1] ? <GuildWarReport id={route[1]} /> : <GuildWar />)}
+          {page === 'skills' && <Skills />}
           {page === 'leaderboard' && <Leaderboard />}
           {page === 'achievements' && <Achievements />}
           {page === 'mailbox' && <Mailbox />}

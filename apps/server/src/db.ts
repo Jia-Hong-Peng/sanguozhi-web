@@ -441,6 +441,36 @@ const MIGRATIONS: Array<{ version: number; sql: string }> = [
       );
     `,
   },
+  {
+    version: 9,
+    sql: `
+      ALTER TABLE guilds ADD COLUMN war_wins INTEGER NOT NULL DEFAULT 0;
+      ALTER TABLE guilds ADD COLUMN war_losses INTEGER NOT NULL DEFAULT 0;
+      ALTER TABLE guilds ADD COLUMN war_last_at INTEGER;
+      ALTER TABLE guilds ADD COLUMN war_shield_until INTEGER NOT NULL DEFAULT 0;
+
+      -- 公會戰的戰隊:會長與幹部指定,最多 5 人
+      CREATE TABLE guild_war_team (
+        guild_id TEXT NOT NULL REFERENCES guilds(id),
+        character_id TEXT NOT NULL REFERENCES characters(id),
+        slot INTEGER NOT NULL,
+        PRIMARY KEY (guild_id, character_id)
+      );
+
+      CREATE TABLE guild_wars (
+        id TEXT PRIMARY KEY,
+        attacker TEXT NOT NULL REFERENCES guilds(id),
+        defender TEXT NOT NULL REFERENCES guilds(id),
+        seed INTEGER NOT NULL,
+        attacker_won INTEGER NOT NULL,
+        rewarded INTEGER NOT NULL,
+        report TEXT NOT NULL,
+        rewards TEXT NOT NULL,
+        created_at INTEGER NOT NULL
+      );
+      CREATE INDEX guild_wars_pair ON guild_wars(attacker, defender, created_at);
+    `,
+  },
 ];
 
 export type Db = DatabaseSync;

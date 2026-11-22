@@ -14,7 +14,7 @@ function Unit({ u }: { u: PartyBattleView['allies'][number] }) {
 }
 
 /** 關隘(隊伍)戰報。 */
-export function PartyReport({ b }: { b: PartyBattleView }) {
+export function PartyReport({ b, guildWar }: { b: PartyBattleView; guildWar?: { winnerText: string; sides: [string, string]; paid: number } }) {
   const r = b.rewards;
   const mats = r.materials ? Object.entries(r.materials).filter(([, v]) => (v ?? 0) > 0) : [];
   return (
@@ -24,16 +24,16 @@ export function PartyReport({ b }: { b: PartyBattleView }) {
         <h2>{b.title}</h2>
         <div className="vs">
           <div className="fighter">
-            <div className="fighter-name">我方</div>
+            <div className="fighter-name">{guildWar?.sides[0] ?? '我方'}</div>
             {b.allies.map((u, i) => <Unit key={i} u={u} />)}
           </div>
           <div className="vs-mid">對</div>
           <div className="fighter">
-            <div className="fighter-name">敵方</div>
+            <div className="fighter-name">{guildWar?.sides[1] ?? '敵方'}</div>
             {b.enemies.map((u, i) => <Unit key={i} u={u} />)}
           </div>
         </div>
-        <h2 className={b.won ? 'good' : 'bad'}>{b.won ? (r.completed ? '通關!' : '過關!') : '落敗…'}</h2>
+        <h2 className={b.won ? 'good' : 'bad'}>{guildWar ? guildWar.winnerText : b.won ? (r.completed ? '通關!' : '過關!') : '落敗…'}</h2>
         {b.timedOut && <div className="muted small">回合上限已到,依剩餘生命比例判定。</div>}
         <div className="log" aria-label="戰鬥過程">
           <div className="log-start">戰鬥開始!</div>
@@ -46,7 +46,9 @@ export function PartyReport({ b }: { b: PartyBattleView }) {
           <div className="log-start">戰鬥結束!</div>
         </div>
         <div className="rewards">
-          {b.won ? (
+          {guildWar ? (
+            <div className="muted">{guildWar.paid > 0 ? `勝方的 ${guildWar.paid} 名出戰者領到了獎勵。` : '這場沒有獎勵(同一組對手短時間內只有第一場有獎勵,或勝方是 NPC)。'}</div>
+          ) : b.won ? (
             <>
               <div>獲得經驗:<b>{r.exp}</b></div>
               <div>獲得金幣:<b>{r.gold}</b></div>
@@ -67,9 +69,15 @@ export function PartyReport({ b }: { b: PartyBattleView }) {
           )}
         </div>
         <div className="row">
-          <a className="btn primary" href="#/dungeons">回到關隘</a>
-          <a className="btn" href="#/mercenaries">部將</a>
-          <a className="btn" href="#/battles">戰報列表</a>
+          {guildWar ? (
+            <a className="btn primary" href="#/guildwar">回到公會戰</a>
+          ) : (
+            <>
+              <a className="btn primary" href="#/dungeons">回到關隘</a>
+              <a className="btn" href="#/mercenaries">部將</a>
+              <a className="btn" href="#/battles">戰報列表</a>
+            </>
+          )}
         </div>
       </section>
     </div>

@@ -21,6 +21,7 @@ import { GuildService } from './guild';
 import { MailService } from './mail';
 import { NpcService } from './npc';
 import { ClassService } from './classes';
+import { GuildWarService } from './guildwar';
 import { IntrigueService } from './intrigue';
 import { StrategyService } from './strategy';
 import { WarService } from './war';
@@ -64,6 +65,7 @@ export async function buildApp(opts: AppOptions): Promise<BuiltApp> {
   const mercSvc = new MercenaryService(game);
   const classSvc = new ClassService(game, mercSvc);
   const dungeonSvc = new DungeonService(game, mercSvc, classSvc);
+  const guildWar = new GuildWarService(game, classSvc);
   const forge = new ForgeService(game);
   const mail = new MailService(game);
   const guard = new TradeGuard(game);
@@ -268,6 +270,10 @@ export async function buildApp(opts: AppOptions): Promise<BuiltApp> {
   app.post('/api/skills/respec', async (req) => classSvc.respec(charId(req), idem(req)));
   app.post('/api/skills/tactics', async (req) => classSvc.setTactics(charId(req), String(body(req).kind ?? ''), String(body(req).ownerId ?? ''), body(req).rules, idem(req)));
   app.post('/api/skills/tactics/reset', async (req) => classSvc.resetTactics(charId(req), String(body(req).kind ?? ''), String(body(req).ownerId ?? ''), idem(req)));
+  app.get('/api/guild/war', async (req) => guildWar.view(charId(req)));
+  app.post('/api/guild/war/team', async (req) => guildWar.setTeam(charId(req), Array.isArray(body(req).memberIds) ? (body(req).memberIds as unknown[]).map(String) : [], idem(req)));
+  app.post('/api/guild/war/challenge', async (req) => guildWar.challenge(charId(req), String(body(req).guildId ?? ''), idem(req)));
+  app.get('/api/guild/wars/:id', async (req) => guildWar.report(charId(req), (req.params as { id: string }).id));
   app.get('/api/intrigue', async (req) => intrigue.view(charId(req)));
   app.post('/api/intrigue/intel', async (req) => intrigue.intel(charId(req), String(body(req).cityId ?? ''), idem(req)));
   app.post('/api/intrigue/scheme', async (req) => intrigue.scheme(charId(req), String(body(req).kind ?? ''), String(body(req).cityId ?? ''), idem(req)));

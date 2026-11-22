@@ -133,6 +133,20 @@ try {
   check('戰事清單可以讀取', (await call(a.token, 'GET', '/api/wars')).status === 200);
   check('謀略頁可以讀取(含可挖角的武將)', (await call(a.token, 'GET', '/api/intrigue')).json.officers.length >= 1);
 
+  // 兵法:職業、技能、戰術;公會戰
+  const sk0 = await call(a.token, 'GET', '/api/skills');
+  check('兵法頁可以讀取(15 個職業)', sk0.status === 200 && sk0.json.classes.length === 15 && sk0.json.class === null);
+  const cls = await call(a.token, 'POST', '/api/skills/class', { classId: 'wu' });
+  check('選擇本職', cls.status === 200 && cls.json.skills.class.id === 'wu');
+  check('學習技能', (await call(a.token, 'POST', '/api/skills/learn', { skillId: 'w1' })).status === 200);
+  check('自訂戰術', (await call(a.token, 'POST', '/api/skills/tactics', { kind: 'char', ownerId: '', rules: [{ cond: 'always', value: 0, skill: 'w1' }] })).status === 200);
+  const gw = await call(a.token, 'GET', '/api/guild/war');
+  check('公會戰頁可以讀取,有 NPC 公會', gw.status === 200 && gw.json.rivals.some((r) => r.npc));
+  check('設定公會戰戰隊', (await call(a.token, 'POST', '/api/guild/war/team', { memberIds: [a.id] })).status === 200);
+  const npcGuild = gw.json.rivals.find((r) => r.npc);
+  const war = await call(a.token, 'POST', '/api/guild/war/challenge', { guildId: npcGuild.id });
+  check('挑戰 NPC 公會並留下戰報', war.status === 200 && war.json.war.rounds.length > 0);
+
   // NPC:世界有人氣,傳聞可以讀,NPC 不能登入
   const feed = await call(a.token, 'GET', '/api/feed');
   check('江湖傳聞可以讀取', feed.status === 200 && Array.isArray(feed.json.feed));

@@ -13,6 +13,7 @@ export const BOARDS = {
   dungeons: { name: '關隘通關', unit: '次' },
   achievements: { name: '成就', unit: '個' },
   guild: { name: '公會(累計捐獻)', unit: '金幣' },
+  guildwar: { name: '公會戰(勝場)', unit: '場' },
 } as const;
 export type BoardKey = keyof typeof BOARDS;
 export const isBoard = (k: string): k is BoardKey => k in BOARDS;
@@ -25,8 +26,9 @@ export class LeaderboardService {
 
   top(characterId: string, board: string) {
     if (!isBoard(board)) throw new GameError('BAD_BOARD', '找不到這個排行榜', 404);
-    if (board === 'guild') return this.guilds(characterId);
-    const value: Record<Exclude<BoardKey, 'guild'>, string> = {
+    if (board === 'guild') return this.guilds(characterId, 'donated_total', 'guild');
+    if (board === 'guildwar') return this.guilds(characterId, 'war_wins', 'guildwar');
+    const value: Record<Exclude<BoardKey, 'guild' | 'guildwar'>, string> = {
       level: 'c.level',
       fame: 'c.fame',
       wins: 'c.wins',
@@ -69,12 +71,12 @@ export class LeaderboardService {
     };
   }
 
-  private guilds(characterId: string) {
+  private guilds(characterId: string, col: 'donated_total' | 'war_wins', board: 'guild' | 'guildwar') {
     const rows = this.g.db
       .prepare(
-        `SELECT g.id, g.name, g.donated_total, c.name AS leader,
+        `SELECT g.id, g.name, g.${col} AS score, c.name AS leader,
                 (SELECT COUNT(*) FROM guild_members m WHERE m.guild_id = g.id) AS members,
-                ROW_NUMBER() OVER (ORDER BY g.donated_total DESC, g.created_at) AS rn
+                ROW_NUMBER() OVER (ORDER BY g.${col} DESC, g.created_at) AS rn
          FROM guilds g JOIN characters c ON c.id = g.leader_id ORDER BY rn LIMIT ${LIMIT}`,
       )
       .all() as Row[];
@@ -88,10 +90,10 @@ export class LeaderboardService {
       gender: 'male',
       title: `${r.members} 人 · 會長 ${r.leader}`,
       guild: null as string | null,
-      value: r.donated_total as number,
+      value: r.score as number,
       isMe: r.id === mine?.guild_id,
     }));
-    return { board: 'guild', name: BOARDS.guild.name, unit: BOARDS.guild.unit, entries, me: entries.find((e) => e.isMe) ?? null, boards: Object.entries(BOARDS).map(([key, b]) => ({ key, name: b.name })) };
+    return { board, name: BOARDS[board].name, unit: BOARDS[board].unit, entries, me: entries.find((e) => e.isMe) ?? null, boards: Object.entries(BOARDS).map(([key, b]) => ({ key, name: b.name })) };
   }
 }
 

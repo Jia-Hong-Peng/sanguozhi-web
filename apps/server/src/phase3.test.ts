@@ -646,6 +646,6 @@ describe('遷移', () => {
     const inv = (await ctx.call('GET', '/api/inventory')).json;
     expect(inv.equipped.weapon.name).toBe('環首刀');
     const versions = ctx.built.db.prepare('SELECT version FROM schema_migrations ORDER BY version').all() as Array<{ version: number }>;
-    expect(versions.map((v) => v.version)).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
+    expect(versions.map((v) => v.version)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9]);
   });
 });

@@ -12,6 +12,7 @@ export type GameEvent =
   | { type: 'UniqueObtained'; characterId: string }
   | { type: 'MercHired'; characterId: string }
   | { type: 'AuctionSold'; characterId: string }
+  | { type: 'GuildWar'; characterId: string; won: boolean }
   | { type: 'ClassChosen'; characterId: string; tier: 0 | 1 }
   | { type: 'SkillLearned'; characterId: string }
   | { type: 'FactionJoined'; characterId: string }

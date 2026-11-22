@@ -281,6 +281,19 @@ export interface BalanceConfig {
     /** 超過這麼久沒簽到,連續天數歸零(小時) */
     resetHours: number;
   };
+  /** 公會戰:公會之間的隊伍戰 */
+  guildWar: {
+    teamMax: number;
+    cooldownHours: number;
+    shieldHours: number;
+    /** 勝方真人出戰者的獎勵 = goldFights × 一場同等級出征的金幣 */
+    goldFights: number;
+    fame: number;
+    /** 同一組對手在這段時間內只有第一場有獎勵 */
+    rewardCooldownHours: number;
+    /** NPC 公會替身的「裝備」係數(部將公式沒有裝備) */
+    npcGear: { hp: number; dmg: number; armor: number };
+  };
   /** 兵法:職業、技能與戰術 */
   skills: {
     /** 戰鬥氣力上限 = (base + perLevel × 等級 + perInt × 智慧) × 職業係數 */

@@ -300,7 +300,7 @@ function runCombat(input: CombatInput): CombatResult;
 - **`market.ts`**:`MarketService`。材料託管、購買使用條件更新(`WHERE status = 'active'`)並與付款在同一交易,任何一步失敗整筆回滾。
 - **`trade.ts`**:`TradeGuard`,拍賣與市集共用的成交次數限制。拍賣在成交時寫入 `trade_log`,出價時檢查。
 - **關隘**:`enter` 多一個 `tier` 參數,`fight` 用 `balance.dungeon.tiers[tier]` 乘上敵人強度與獎勵。
-- **端對端冒煙測試**:`npm run build && npm run smoke` 會啟動真正的伺服器程序,用 HTTP 走一遍註冊、出征、簽到、市集、商店、拍賣、郵箱、公會、排行榜,最後重啟伺服器確認資料還在(31 項檢查)。沒有用 Playwright,因為不想為此多一個瀏覽器依賴;畫面本身仍靠手動在瀏覽器檢查。
+- **端對端冒煙測試**:`npm run build && npm run smoke` 會啟動真正的伺服器程序,用 HTTP 走一遍註冊、出征、簽到、市集、商店、拍賣、郵箱、公會、排行榜,最後重啟伺服器確認資料還在(38 項檢查)。沒有用 Playwright,因為不想為此多一個瀏覽器依賴;畫面本身仍靠手動在瀏覽器檢查。
 - `phase5.test.ts`:15 個測試(市集、防洗錢、難度階級、migration)。
 
 ## 16. NPC 的結構
@@ -324,3 +324,14 @@ function runCombat(input: CombatInput): CombatResult;
 - **NPC**:`NpcService.cityRound` 每輪讓城池自己建設、徵兵,並讓各勢力機率性出兵。沒有開 NPC 時勢力靜止。
 - **新野開局**屬荊襄府;玩家的出生地沒有改。
 - **測試**:`phase7.test.ts`(35 個)、`strategy.test.ts`(13 個)、`data.test.ts` 的地圖測試。
+
+## 18. 兵法與公會戰的結構(階段 7)
+
+- **migration 8**:`characters.class_id`、`learned_skills`、`tactic_sets`(戰術存成一份 JSON)。**migration 9**:`guilds` 的戰績與冷卻欄位、`guild_war_team`、`guild_wars`。
+- **`game-core/src/skills.ts`**:技能型別(`SkillDef`)、戰術條件與格式整理(`normalizeTactic`)、氣力與技能點公式、預設戰術產生(`defaultTactics`)。
+- **`game-core/src/party.ts`**:隊伍引擎加上氣力、冷卻、增益 / 減益、持續傷害與治療、暈眩、嘲諷與戰術判斷。**`PartyUnit` 沒有 `tactics` 的單位走原本的路徑**,亂數消耗順序完全相同,所以舊的戰鬥結果不變(測試:有沒有給技能表,結果 `toEqual`)。新增的亂數只在有技能的單位身上才會被消耗。
+- **`game-data/src/skills.ts`**:15 個職業、46 個技能、技能樹與部將技能順序。
+- **`server/src/classes.ts`**(`ClassService`):選職業 / 轉職、學技能、洗點、戰術存取,以及 `playerUnit` / `mercUnit` 把職業、被動、氣力、技能與戰術套到戰鬥單位上。關隘、戰場、公會戰都從這裡取得單位。
+- **`server/src/guildwar.ts`**(`GuildWarService`):戰隊、挑戰、獎勵、戰報。成員的單位在挑戰當下即時組出來(現在的裝備與技能),NPC 公會用替身。**同一個冪等鍵只打一場**。
+- **工具**:`tools/simulate/src/skilled.ts`(貪心學技能的模擬單位)、`guildwar.ts`。
+- **測試**:`skills.test.ts`(29 個,含資料完整性、引擎行為、與舊行為相同)、`phase8.test.ts`(17 個)、`phase9.test.ts`(14 個)。

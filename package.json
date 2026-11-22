@@ -16,6 +16,7 @@
     "typecheck": "npm run typecheck --workspaces --if-present",
     "simulate": "npm run simulate -w @sgz/simulate",
     "dungeons": "npm run dungeons -w @sgz/simulate",
+    "guildwar": "npm run guildwar -w @sgz/simulate",
     "smoke": "node scripts/smoke.mjs"
   },
   "devDependencies": {

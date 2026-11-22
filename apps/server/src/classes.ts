@@ -159,6 +159,7 @@ export class ClassService {
         const t = this.mercTactics(m);
         return { id: m.id, name: m.name, role: m.role, level: m.level, skills: have, tactics: t.tactics, custom: t.custom, nextUnlock: mercSkillOrder[m.role][have.length] ?? null, nextLevel: (have.length + 1) * cfg.skills.mercUnlockEvery };
       }),
+      catalog: skills.map((s) => ({ id: s.id, name: s.name, sp: s.sp, cd: s.cd ?? 0, desc: s.desc })),
       conds: TACTIC_CONDS.map((c) => ({ id: c, ...TACTIC_INFO[c] })),
       maxTactics: MAX_TACTICS,
     };

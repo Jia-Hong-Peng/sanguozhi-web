@@ -366,3 +366,9 @@ h3 { margin: 10px 0 4px; font-size: 1rem; }
 .statbar i { display: block; height: 100%; background: #4c8a3c; }
 .war-card { border: 2px solid #a8905a; background: #f3e7c3; padding: 8px 10px; margin: 6px 0; }
 @media (prefers-reduced-motion: reduce) { .map-here, .map-war { animation: none; } }
+
+/* ───── 兵法 ───── */
+.class-card { border: 1px solid #a8905a; background: #f6ecc8; padding: 6px 8px; margin: 4px 0; }
+.class-card.here { border: 3px solid var(--red); }
+.tactic-box { border: 2px solid #a8905a; background: #f3e7c3; padding: 8px 10px; margin: 8px 0; }
+.tactic-list { padding-left: 4px; list-style: none; margin: 4px 0; }

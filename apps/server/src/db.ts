@@ -335,6 +335,91 @@ const MIGRATIONS: Array<{ version: number; sql: string }> = [
       );
     `,
   },
+  {
+    version: 7,
+    sql: `
+      ALTER TABLE characters ADD COLUMN gov_points INTEGER NOT NULL DEFAULT 12;
+      ALTER TABLE characters ADD COLUMN gov_points_updated_at INTEGER NOT NULL DEFAULT 0;
+      ALTER TABLE characters ADD COLUMN faction_left_at INTEGER;
+
+      -- 城池的動態狀態。勢力與城池的靜態資料在 game-data
+      CREATE TABLE city_state (
+        city_id TEXT PRIMARY KEY,
+        faction_id TEXT NOT NULL,
+        gold INTEGER NOT NULL CHECK (gold >= 0),
+        food INTEGER NOT NULL CHECK (food >= 0),
+        troops INTEGER NOT NULL CHECK (troops >= 0),
+        agri REAL NOT NULL,
+        commerce REAL NOT NULL,
+        tech REAL NOT NULL,
+        training REAL NOT NULL,
+        defense REAL NOT NULL,
+        loyalty REAL NOT NULL,
+        updated_at INTEGER NOT NULL
+      );
+
+      -- 仕官:一個武將同時只能屬於一個勢力
+      CREATE TABLE faction_members (
+        character_id TEXT PRIMARY KEY REFERENCES characters(id),
+        faction_id TEXT NOT NULL,
+        joined_at INTEGER NOT NULL,
+        contribution INTEGER NOT NULL DEFAULT 0 CHECK (contribution >= 0),
+        salary_at INTEGER NOT NULL
+      );
+      CREATE INDEX faction_members_faction ON faction_members(faction_id);
+
+      -- 戰爭:進軍後等時間到才結算(延遲結算,沒有排程器)
+      CREATE TABLE wars (
+        id TEXT PRIMARY KEY,
+        attacker TEXT NOT NULL,
+        defender TEXT NOT NULL,
+        from_city TEXT NOT NULL,
+        target_city TEXT NOT NULL,
+        troops INTEGER NOT NULL CHECK (troops >= 0),
+        atk_bonus REAL NOT NULL DEFAULT 0,
+        def_bonus REAL NOT NULL DEFAULT 0,
+        declared_by TEXT,
+        declared_at INTEGER NOT NULL,
+        resolves_at INTEGER NOT NULL,
+        status TEXT NOT NULL CHECK (status IN ('pending', 'resolved')),
+        result TEXT,
+        resolved_at INTEGER
+      );
+      CREATE INDEX wars_status ON wars(status, resolves_at);
+
+      CREATE TABLE war_fights (
+        war_id TEXT NOT NULL REFERENCES wars(id),
+        character_id TEXT NOT NULL REFERENCES characters(id),
+        side TEXT NOT NULL,
+        fights INTEGER NOT NULL DEFAULT 0,
+        wins INTEGER NOT NULL DEFAULT 0,
+        PRIMARY KEY (war_id, character_id)
+      );
+
+      -- 情報:偵察過的城池,在期限內可以看到準確數字
+      CREATE TABLE intel (
+        character_id TEXT NOT NULL REFERENCES characters(id),
+        city_id TEXT NOT NULL,
+        expires_at INTEGER NOT NULL,
+        PRIMARY KEY (character_id, city_id)
+      );
+
+      -- 謀略冷卻:同一座城同一種謀略不能連續進行
+      CREATE TABLE intrigue_cd (
+        city_id TEXT NOT NULL,
+        kind TEXT NOT NULL,
+        at INTEGER NOT NULL,
+        PRIMARY KEY (city_id, kind)
+      );
+
+      -- 可挖角的武將:平常待在原本的城,被挖走後會離開一陣子
+      CREATE TABLE officers (
+        id TEXT PRIMARY KEY,
+        city_id TEXT NOT NULL,
+        available_at INTEGER NOT NULL DEFAULT 0
+      );
+    `,
+  },
 ];
 
 export type Db = DatabaseSync;

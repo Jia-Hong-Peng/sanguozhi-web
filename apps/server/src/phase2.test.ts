@@ -91,7 +91,7 @@ describe('馬廄(旅行)', () => {
 
   it('不能前往不存在或尚未開放的城池,也不能原地旅行', async () => {
     const ctx = await setup();
-    expect((await ctx.call('POST', '/api/world/travel', { cityId: 'changan' })).status).toBe(404);
+    expect((await ctx.call('POST', '/api/world/travel', { cityId: 'atlantis' })).status).toBe(404);
     expect((await ctx.call('POST', '/api/world/travel', { cityId: 'nowhere' })).status).toBe(404);
     expect((await ctx.call('POST', '/api/world/travel', { cityId: 'xinye' })).json.error.code).toBe('ALREADY_THERE');
   });

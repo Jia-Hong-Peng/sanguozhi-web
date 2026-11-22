@@ -5,6 +5,8 @@ export interface Region {
   name: string;
   description: string;
   unlockLevel: number;
+  /** 出征敵人取自哪一組區域(預設是自己的 id)。新增的城池借用既有的敵人組,不另寫一份。 */
+  poolId?: string;
 }
 
 export interface City {
@@ -15,75 +17,40 @@ export interface City {
   /** 商店物品等級的城池加成:越往後的城池,鐵匠賣的貨越好 */
   shopLevelBonus: number;
   regions: Region[];
+  /** 大地圖上的位置(0–1000 × 0–760,北在上) */
+  x: number;
+  y: number;
+  /** 城池規模:決定初始的人口、金、糧、兵力 */
+  size: 'capital' | 'large' | 'medium' | 'small';
+  /** 開局屬於哪個勢力 */
+  faction: string;
 }
 
-/** 城池取自三國誌NET 的城名與相鄰關係(起始子集)。 */
+const R = (id: string, name: string, description: string, unlockLevel: number, poolId?: string): Region => ({ id, name, description, unlockLevel, ...(poolId ? { poolId } : {}) });
+
+/** 城池取自三國誌NET 的城名與相鄰關係(挑選其中 21 座),座標是本專案自己畫的示意位置。 */
 export const cities: City[] = [
-  {
-    id: 'xinye',
-    name: '新野',
-    description: '荊州北境的小城,南來北往的商旅都在這裡歇腳。',
-    neighbors: ['wan', 'xiangyang'],
-    shopLevelBonus: 0,
-    regions: [
-      { id: 'xinye_suburb', name: '新野郊外', description: '城外的荒野與樹林,野獸與落草的山賊出沒。', unlockLevel: 1 },
-    ],
-  },
-  {
-    id: 'xiangyang',
-    name: '襄陽',
-    description: '荊州治所,依山傍水,富庶而安穩。',
-    neighbors: ['xinye', 'jiangling', 'jiangxia'],
-    shopLevelBonus: 0,
-    regions: [
-      { id: 'jingzhou_path', name: '荊州山道', description: '通往襄陽的山間小路,猛虎與山賊盤踞。', unlockLevel: 6 },
-    ],
-  },
-  {
-    id: 'wan',
-    name: '宛',
-    description: '南陽郡治,黃巾餘波未平,流民四處可見。',
-    neighbors: ['xinye', 'xuchang', 'luoyang'],
-    shopLevelBonus: 1,
-    regions: [
-      { id: 'wan_wilds', name: '宛城荒野', description: '荒廢的田地,流民與黃巾殘黨在此聚集。', unlockLevel: 9 },
-    ],
-  },
-  {
-    id: 'xuchang',
-    name: '許昌',
-    description: '潁川重鎮,豪強林立,人才輩出。',
-    neighbors: ['wan', 'chenliu', 'luoyang'],
-    shopLevelBonus: 1,
-    regions: [
-      { id: 'yingchuan_road', name: '潁川道', description: '豪強的私兵與遊俠往來,黃巾渠帥藏身其間。', unlockLevel: 13 },
-    ],
-  },
-  {
-    id: 'chenliu',
-    name: '陳留',
-    description: '兗州要地,平原千里,兵家必爭。',
-    neighbors: ['xuchang', 'puyang'],
-    shopLevelBonus: 2,
-    regions: [
-      { id: 'yanzhou_plain', name: '兗州平原', description: '一馬平川,亂兵與斥候騎兵橫行。', unlockLevel: 17 },
-    ],
-  },
-  {
-    id: 'luoyang',
-    name: '洛陽',
-    description: '帝都,繁華之下暗流洶湧。',
-    neighbors: ['wan', 'xuchang', 'changan'],
-    shopLevelBonus: 2,
-    regions: [
-      { id: 'mang_ruins', name: '邙山廢墟', description: '歷代陵墓所在,亡命徒與前朝名將的亡魂出沒。', unlockLevel: 21 },
-    ],
-  },
-  // 尚未開放的相鄰城池(只用來顯示地圖,不能前往)
-  { id: 'jiangling', name: '江陵', description: '', neighbors: ['xiangyang'], shopLevelBonus: 2, regions: [] },
-  { id: 'jiangxia', name: '江夏', description: '', neighbors: ['xiangyang'], shopLevelBonus: 2, regions: [] },
-  { id: 'puyang', name: '濮陽', description: '', neighbors: ['chenliu'], shopLevelBonus: 2, regions: [] },
-  { id: 'changan', name: '長安', description: '', neighbors: ['luoyang'], shopLevelBonus: 3, regions: [] },
+  { id: 'xinye', name: '新野', description: '荊州北境的小城,南來北往的商旅都在這裡歇腳。', neighbors: ['wan', 'xiangyang', 'runan'], shopLevelBonus: 0, regions: [R('xinye_suburb', '新野郊外', '城外的荒野與樹林,野獸與落草的山賊出沒。', 1)], x: 470, y: 500, size: 'small', faction: 'jing' },
+  { id: 'xiangyang', name: '襄陽', description: '荊州治所,依山傍水,富庶而安穩。', neighbors: ['xinye', 'jiangling', 'jiangxia'], shopLevelBonus: 0, regions: [R('jingzhou_path', '荊州山道', '通往襄陽的山間小路,猛虎與山賊盤踞。', 6)], x: 450, y: 585, size: 'large', faction: 'jing' },
+  { id: 'wan', name: '宛', description: '南陽郡治,黃巾餘波未平,流民四處可見。', neighbors: ['xinye', 'xuchang', 'luoyang', 'hanzhong'], shopLevelBonus: 1, regions: [R('wan_wilds', '宛城荒野', '荒廢的田地,流民與黃巾殘黨在此聚集。', 9)], x: 460, y: 430, size: 'medium', faction: 'yu' },
+  { id: 'xuchang', name: '許昌', description: '潁川重鎮,豪強林立,人才輩出。', neighbors: ['wan', 'chenliu', 'luoyang', 'runan'], shopLevelBonus: 1, regions: [R('yingchuan_road', '潁川道', '豪強的私兵與遊俠往來,黃巾渠帥藏身其間。', 13)], x: 585, y: 385, size: 'large', faction: 'yu' },
+  { id: 'chenliu', name: '陳留', description: '兗州要地,平原千里,兵家必爭。', neighbors: ['xuchang', 'puyang', 'luoyang'], shopLevelBonus: 2, regions: [R('yanzhou_plain', '兗州平原', '一馬平川,亂兵與斥候騎兵橫行。', 17)], x: 625, y: 320, size: 'medium', faction: 'yu' },
+  { id: 'luoyang', name: '洛陽', description: '帝都,繁華之下暗流洶湧。', neighbors: ['wan', 'xuchang', 'changan', 'chenliu', 'jinyang'], shopLevelBonus: 2, regions: [R('mang_ruins', '邙山廢墟', '歷代陵墓所在,亡命徒與前朝名將的亡魂出沒。', 21)], x: 475, y: 300, size: 'capital', faction: 'court' },
+  { id: 'jiangling', name: '江陵', description: '長江中游的水陸要衝,舟楫往來不絕。', neighbors: ['xiangyang', 'chengdu', 'changsha'], shopLevelBonus: 1, regions: [R('jiangling_banks', '江陵江畔', '蘆葦蕩裡水賊出沒,漁村夜裡不敢點燈。', 6, 'jingzhou_path')], x: 385, y: 650, size: 'large', faction: 'jing' },
+  { id: 'jiangxia', name: '江夏', description: '漢水入江之處,商船雲集,也有不少私鹽販子。', neighbors: ['xiangyang', 'changsha', 'shouchun', 'jianye'], shopLevelBonus: 1, regions: [R('jiangxia_marsh', '江夏澤國', '水澤縱橫,盜匪藏身蘆葦深處。', 7, 'jingzhou_path')], x: 560, y: 625, size: 'medium', faction: 'jing' },
+  { id: 'changsha', name: '長沙', description: '湘江之畔的南方重鎮,山越出沒。', neighbors: ['jiangling', 'jiangxia'], shopLevelBonus: 1, regions: [R('changsha_hills', '長沙山地', '山越與猛獸盤踞的丘陵地帶。', 8, 'jingzhou_path')], x: 455, y: 700, size: 'medium', faction: 'jing' },
+  { id: 'runan', name: '汝南', description: '豫州南部,物產豐饒,豪族私兵眾多。', neighbors: ['xuchang', 'shouchun', 'xinye'], shopLevelBonus: 1, regions: [R('runan_fields', '汝南田野', '收成之後,流寇與逃兵在田間打劫。', 10, 'wan_wilds')], x: 650, y: 465, size: 'medium', faction: 'yu' },
+  { id: 'shouchun', name: '壽春', description: '淮南重鎮,水路四通八達。', neighbors: ['runan', 'xiapi', 'jianye', 'jiangxia'], shopLevelBonus: 2, regions: [R('huainan_road', '淮南道', '淮水兩岸的亂兵與水匪。', 14, 'yingchuan_road')], x: 715, y: 500, size: 'large', faction: 'jiang' },
+  { id: 'jianye', name: '建業', description: '江東都會,臨江帶海,舟師精銳。', neighbors: ['shouchun', 'jiangxia'], shopLevelBonus: 2, regions: [R('jiangdong_coast', '江東海濱', '海盜與私梟出沒的沿岸。', 15, 'yingchuan_road')], x: 830, y: 560, size: 'capital', faction: 'jiang' },
+  { id: 'xiapi', name: '下邳', description: '徐州要地,四面環水,易守難攻。', neighbors: ['puyang', 'shouchun'], shopLevelBonus: 2, regions: [R('xuzhou_plain', '徐州平野', '平野上亂兵與騎兵橫行。', 18, 'yanzhou_plain')], x: 790, y: 380, size: 'medium', faction: 'jiang' },
+  { id: 'puyang', name: '濮陽', description: '黃河南岸的重鎮,北望冀州。', neighbors: ['chenliu', 'ye', 'xiapi'], shopLevelBonus: 2, regions: [R('puyang_banks', '濮陽河岸', '河岸的亂兵與逃亡的流民。', 18, 'yanzhou_plain')], x: 700, y: 270, size: 'medium', faction: 'ji' },
+  { id: 'ye', name: '鄴', description: '冀州治所,城高池深,糧草充足。', neighbors: ['puyang', 'jinyang', 'beiping'], shopLevelBonus: 3, regions: [R('ji_plain', '冀州平原', '一望無際的平原,騎兵來去如風。', 19, 'yanzhou_plain')], x: 655, y: 190, size: 'capital', faction: 'ji' },
+  { id: 'beiping', name: '北平', description: '北疆邊城,胡騎窺伺,民風強悍。', neighbors: ['ye'], shopLevelBonus: 3, regions: [R('beiping_steppe', '北平草原', '胡騎與馬賊出沒的草原。', 22, 'mang_ruins')], x: 800, y: 100, size: 'medium', faction: 'ji' },
+  { id: 'jinyang', name: '晉陽', description: '并州重鎮,山川險固,兵強馬壯。', neighbors: ['ye', 'luoyang'], shopLevelBonus: 3, regions: [R('bing_mountains', '并州山地', '山中胡匪與亡命徒藏身之處。', 22, 'mang_ruins')], x: 520, y: 150, size: 'large', faction: 'ji' },
+  { id: 'changan', name: '長安', description: '西京舊都,關中沃野,殘存著前朝的氣象。', neighbors: ['luoyang', 'tianshui', 'hanzhong'], shopLevelBonus: 3, regions: [R('guanzhong_ruins', '關中廢墟', '舊宮殿與荒墳之間,亡命徒與亡魂出沒。', 23, 'mang_ruins')], x: 320, y: 320, size: 'capital', faction: 'court' },
+  { id: 'tianshui', name: '天水', description: '涼州東境,羌胡雜處,民風剽悍。', neighbors: ['changan', 'hanzhong'], shopLevelBonus: 3, regions: [R('tianshui_gorge', '天水山谷', '羌胡游騎往來的險峻山谷。', 22, 'mang_ruins')], x: 195, y: 270, size: 'medium', faction: 'court' },
+  { id: 'hanzhong', name: '漢中', description: '蜀道咽喉,米倉之地,易守難攻。', neighbors: ['changan', 'tianshui', 'chengdu', 'wan'], shopLevelBonus: 2, regions: [R('hanzhong_valley', '漢中谷地', '棧道旁的山賊與五斗米道餘黨。', 13, 'yingchuan_road')], x: 285, y: 430, size: 'large', faction: 'yi' },
+  { id: 'chengdu', name: '成都', description: '益州治所,天府之國,物阜民豐。', neighbors: ['hanzhong', 'jiangling'], shopLevelBonus: 2, regions: [R('shu_roads', '蜀道', '蜀道上的盜匪與山中猛獸。', 14, 'yingchuan_road')], x: 130, y: 530, size: 'capital', faction: 'yi' },
 ];
 
 export const startCityId = 'xinye';

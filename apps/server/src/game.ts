@@ -9,6 +9,8 @@ import {
   guildBonus,
   guildLevel,
   msToNextOf,
+  rankIndex,
+  rankName,
   regenPoints,
   rollMaterialDrop,
   emptyMaterials,
@@ -49,7 +51,7 @@ import {
   type Slot,
   SLOTS,
 } from '@sgz/core';
-import { affixes, cities, enemies, itemTemplates, seasonalEvents, startCityId, startYear, starterWeaponTemplateId } from '@sgz/data';
+import { affixes, cities, enemies, factionById, itemTemplates, seasonalEvents, startCityId, startYear, starterWeaponTemplateId } from '@sgz/data';
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 import { transaction, type Db } from './db';
@@ -101,6 +103,19 @@ export class Game {
   worldEpoch(): number {
     const r = this.db.prepare("SELECT value FROM meta WHERE key = 'world_epoch'").get() as Row;
     return Number(r.value);
+  }
+
+  /** 仕官的勢力與官階(沒有仕官就是 null)。 */
+  factionBrief(characterId: string): { id: string; name: string; rank: string; contribution: number } | null {
+    const m = this.db.prepare('SELECT faction_id, contribution FROM faction_members WHERE character_id = ?').get(characterId) as Row | undefined;
+    if (!m) return null;
+    return { id: m.faction_id, name: factionById.get(m.faction_id)?.name ?? m.faction_id, rank: rankName(rankIndex(m.contribution, this.cfg), this.cfg), contribution: m.contribution };
+  }
+
+  /** 最近的傳聞(新的在前)。 */
+  recentFeed(limit = 12) {
+    const rows = this.db.prepare('SELECT at, kind, text FROM world_feed ORDER BY id DESC LIMIT ?').all(Math.min(50, Math.max(1, Math.floor(limit) || 12))) as Row[];
+    return { serverTime: this.now(), feed: rows.map((r) => ({ at: r.at as number, kind: r.kind as string, text: r.text as string })) };
   }
 
   isNpc(characterId: string): boolean {
@@ -392,6 +407,12 @@ export class Game {
       dailyAvailable: r.daily_last_at === null || r.daily_last_at === undefined || now >= r.daily_last_at + dailyCooldownMs(this.cfg),
       events: activeEvents(seasonalEvents, gameDate(now, this.worldEpoch(), startYear).month).map((e) => ({ id: e.id, name: e.name, description: e.description, goldMult: e.goldMult, expMult: e.expMult, dropMult: e.dropMult })),
       guild: this.guildOf(characterId),
+      gov: (() => {
+        const G = this.cfg.strategy.gov;
+        const st = regenPoints({ points: r.gov_points, updatedAt: r.gov_points_updated_at }, now, G.max, G.regenMinutes, this.cfg.gameSpeed);
+        return { current: st.points, max: G.max, msToNext: msToNextOf(st, now, G.max, G.regenMinutes, this.cfg.gameSpeed) };
+      })(),
+      faction: this.factionBrief(characterId),
       city: { id: city.id, name: city.name },
       travel: cs.traveling ? { to: cs.to, toName: cities.find((c) => c.id === cs.to)?.name ?? '', arrivesAt: cs.arrivesAt } : null,
       rank: rankOf(r.fame).name,
@@ -520,7 +541,7 @@ export class Game {
         unlockLevel: reg.unlockLevel,
         locked: r.level < reg.unlockLevel,
         enemies: enemies
-          .filter((e) => e.regionId === reg.id)
+          .filter((e) => e.regionId === (reg.poolId ?? reg.id))
           .map((e) => {
             const lv = clamp(r.level, e.levelMin, e.levelMax);
             const enemy = buildEnemyCombatant(e, lv, this.cfg);
@@ -563,7 +584,7 @@ export class Game {
       const cityId = this.requireInCity(r);
       this.settleTravel(characterId);
       const city = cities.find((c) => c.id === cityId)!;
-      const region = city.regions.find((x) => x.id === enemyDef.regionId);
+      const region = city.regions.find((x) => (x.poolId ?? x.id) === enemyDef.regionId);
       if (!region) throw new GameError('WRONG_CITY', '這個敵人不在你所在的城池');
       if (r.level < region.unlockLevel || r.level < enemyDef.unlockLevel)
         throw new GameError('LOCKED', `需要等級 ${Math.max(region.unlockLevel, enemyDef.unlockLevel)}`);

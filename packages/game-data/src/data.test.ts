@@ -4,7 +4,7 @@ import { cities, consumables, dungeons, enemies, itemTemplates, quests, rivals }
 
 describe('內容資料完整性', () => {
   it('每種敵人都屬於某座城的某個出征區域', () => {
-    const regionIds = new Set(cities.flatMap((c) => c.regions.map((r) => r.id)));
+    const regionIds = new Set(cities.flatMap((c) => c.regions.map((r) => r.poolId ?? r.id)));
     for (const e of enemies) expect(regionIds.has(e.regionId), e.id).toBe(true);
   });
 
@@ -50,7 +50,7 @@ describe('內容資料完整性', () => {
   it('每個出征區域各有等級遞增的敵人,首領排最後', () => {
     for (const c of cities) {
       for (const r of c.regions) {
-        const list = enemies.filter((e) => e.regionId === r.id);
+        const list = enemies.filter((e) => e.regionId === (r.poolId ?? r.id));
         expect(list.length).toBeGreaterThanOrEqual(3);
         const bossIdx = list.findIndex((e) => e.boss);
         if (bossIdx >= 0) expect(bossIdx).toBe(list.length - 1);
@@ -60,5 +60,37 @@ describe('內容資料完整性', () => {
 
   it('道具的種類不重複', () => {
     expect(new Set(consumables.map((c) => c.kind)).size).toBe(consumables.length);
+  });
+});
+
+describe('大地圖', () => {
+  it('21 座城都有座標、不重疊、整張圖是連通的,每座城都有出征區域', () => {
+    expect(cities.length).toBe(21);
+    const seen = new Set<string>();
+    for (const c of cities) {
+      expect(c.x).toBeGreaterThanOrEqual(0);
+      expect(c.x).toBeLessThanOrEqual(1000);
+      expect(c.y).toBeGreaterThanOrEqual(0);
+      expect(c.y).toBeLessThanOrEqual(760);
+      expect(c.regions.length, c.id).toBeGreaterThan(0);
+      for (const o of cities) if (o !== c) expect(Math.hypot(o.x - c.x, o.y - c.y), `${c.id} ${o.id}`).toBeGreaterThan(40);
+    }
+    const byId = new Map(cities.map((c) => [c.id, c]));
+    const stack = [cities[0]!.id];
+    while (stack.length) {
+      const id = stack.pop()!;
+      if (seen.has(id)) continue;
+      seen.add(id);
+      for (const n of byId.get(id)!.neighbors) stack.push(n);
+    }
+    expect(seen.size).toBe(cities.length);
+  });
+
+  it('每個城的相鄰城都存在、不連自己', () => {
+    const ids = new Set(cities.map((c) => c.id));
+    for (const c of cities) for (const n of c.neighbors) {
+      expect(ids.has(n), `${c.id} → ${n}`).toBe(true);
+      expect(n).not.toBe(c.id);
+    }
   });
 });

@@ -20,6 +20,9 @@ import { AuctionService } from './auction';
 import { GuildService } from './guild';
 import { MailService } from './mail';
 import { NpcService } from './npc';
+import { IntrigueService } from './intrigue';
+import { StrategyService } from './strategy';
+import { WarService } from './war';
 import { MarketService } from './market';
 import { TradeGuard } from './trade';
 import { DailyService, JadeService, LeaderboardService } from './social';
@@ -62,7 +65,12 @@ export async function buildApp(opts: AppOptions): Promise<BuiltApp> {
   const forge = new ForgeService(game);
   const mail = new MailService(game);
   const guard = new TradeGuard(game);
-  const npc = opts.npc ? new NpcService(game, mail) : null;
+  const strategy = new StrategyService(game);
+  strategy.seed();
+  const war = new WarService(game, strategy, mercSvc);
+  const intrigue = new IntrigueService(game, strategy);
+  intrigue.seed();
+  const npc = opts.npc ? new NpcService(game, mail, strategy, war) : null;
   npc?.seed();
   const auction = new AuctionService(game, mail, guard);
   const market = new MarketService(game, mail, guard);
@@ -225,9 +233,39 @@ export async function buildApp(opts: AppOptions): Promise<BuiltApp> {
   app.post('/api/market', async (req) => market.create(charId(req), String(body(req).kind ?? ''), Number(body(req).qty), Number(body(req).price), idem(req)));
   app.post('/api/market/:id/buy', async (req) => market.buy(charId(req), (req.params as { id: string }).id, idem(req)));
   app.post('/api/market/:id/cancel', async (req) => market.cancel(charId(req), (req.params as { id: string }).id, idem(req)));
+  // ---- 天下:大地圖、勢力、內政、戰爭
+  app.get('/api/map', async (req) => {
+    const id = charId(req);
+    return game.run(id, undefined, () => {
+      war.settleDue();
+      return strategy.worldMap(id, war.pending().map((w) => ({ id: w.id, from: w.from_city, to: w.target_city, attacker: w.attacker, resolvesAt: w.resolves_at })));
+    });
+  });
+  app.get('/api/hall', async (req) => {
+    const id = charId(req);
+    return game.run(id, undefined, () => {
+      war.settleDue();
+      return strategy.hall(id);
+    });
+  });
+  app.post('/api/hall/join', async (req) => strategy.join(charId(req), idem(req)));
+  app.post('/api/hall/leave', async (req) => strategy.leave(charId(req), idem(req)));
+  app.post('/api/hall/salary', async (req) => strategy.salary(charId(req), idem(req)));
+  app.post('/api/hall/command', async (req) => strategy.command(charId(req), String(body(req).command ?? ''), body(req).amount === undefined ? undefined : Number(body(req).amount), idem(req)));
+  app.get('/api/wars', async (req) => war.view(charId(req)));
+  app.post('/api/wars/declare', async (req) => war.declare(charId(req), String(body(req).from ?? ''), String(body(req).target ?? ''), idem(req)));
+  app.post('/api/wars/:id/fight', async (req) => {
+    const b = body(req);
+    const ids = Array.isArray(b.mercIds) ? b.mercIds.map(String) : [];
+    return war.fight(charId(req), (req.params as { id: string }).id, ids, String(b.priority ?? 'weakest'), idem(req));
+  });
+  app.get('/api/intrigue', async (req) => intrigue.view(charId(req)));
+  app.post('/api/intrigue/intel', async (req) => intrigue.intel(charId(req), String(body(req).cityId ?? ''), idem(req)));
+  app.post('/api/intrigue/scheme', async (req) => intrigue.scheme(charId(req), String(body(req).kind ?? ''), String(body(req).cityId ?? ''), idem(req)));
+  app.post('/api/intrigue/poach', async (req) => intrigue.poach(charId(req), String(body(req).officerId ?? ''), idem(req)));
   app.get('/api/feed', async (req) => {
     charId(req);
-    return npc ? npc.recentFeed(Number((req.query as Record<string, string>).limit ?? 12)) : { serverTime: game.now(), feed: [] };
+    return game.recentFeed(Number((req.query as Record<string, string>).limit ?? 12));
   });
   app.get('/api/mail', async (req) => mail.list(charId(req)));
   app.post('/api/mail/claim', async (req) => mail.claim(charId(req), String(body(req).mailId ?? ''), idem(req)));

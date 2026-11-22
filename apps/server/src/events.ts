@@ -12,6 +12,12 @@ export type GameEvent =
   | { type: 'UniqueObtained'; characterId: string }
   | { type: 'MercHired'; characterId: string }
   | { type: 'AuctionSold'; characterId: string }
+  | { type: 'FactionJoined'; characterId: string }
+  | { type: 'GovCommand'; characterId: string }
+  | { type: 'WarFought'; characterId: string; won: boolean }
+  | { type: 'WarWon'; characterId: string }
+  | { type: 'IntrigueDone'; characterId: string }
+  | { type: 'OfficerRecruited'; characterId: string }
   | { type: 'GuildJoined'; characterId: string }
   | { type: 'FameChanged'; characterId: string; fame: number }
   | { type: 'ArenaRank'; characterId: string; rank: number }

@@ -156,6 +156,89 @@ export interface BalanceConfig {
     messageCooldownSeconds: number;
     minDonation: number;
   };
+  /** 天下:勢力、內政、戰爭、謀略 */
+  strategy: {
+    /** 政務點數:內政、謀略、參戰都用它 */
+    gov: { max: number; regenMinutes: number };
+    joinMinLevel: number;
+    /** 離開勢力後多少小時內不能再仕官(遊戲速度會縮短) */
+    rejoinHours: number;
+    ranks: Array<{ name: string; contribution: number }>;
+    /** 一次指令提高的基礎值(再乘上屬性、官階與餘裕) */
+    statGain: number;
+    draftBase: number;
+    draftGold: number;
+    recruitTraining: number;
+    contribution: Record<'agri' | 'commerce' | 'tech' | 'training' | 'defense' | 'draft', number>;
+    donateGoldPerContribution: number;
+    donateGoldPerLoyalty: number;
+    minDonate: number;
+    goldPerCommerce: number;
+    foodPerAgri: number;
+    foodPerTroop: number;
+    starveRate: number;
+    goldCap: number;
+    foodCap: number;
+    loyaltyBase: number;
+    loyaltyDrift: number;
+    decayPerHour: number;
+    minTraining: number;
+    minDefense: number;
+    salaryBase: number;
+    salaryHours: number;
+    sizeEcon: Record<'capital' | 'large' | 'medium' | 'small', number>;
+    troopCap: Record<'capital' | 'large' | 'medium' | 'small', number>;
+    start: Record<'capital' | 'large' | 'medium' | 'small', { gold: number; food: number; troops: number; agri: number; commerce: number; tech: number; training: number; defense: number; loyalty: number }>;
+    war: {
+      /** 進軍後多少真實小時才開戰(遊戲速度會縮短) */
+      durationHours: number;
+      commitFrac: number;
+      commitMin: number;
+      defenderEdge: number;
+      wallPerPoint: number;
+      noise: number;
+      lossBase: number;
+      minWinnerLoss: number;
+      catchUpPerCity: number;
+      catchUpMax: number;
+      bonusPerWin: number;
+      bonusCap: number;
+      maxFightsPerPlayer: number;
+      fightPoints: number;
+      /** 能發起進軍的最低官階索引 */
+      declareRank: number;
+      /** 同一勢力同時最多幾場進行中的戰爭 */
+      perFactionActive: number;
+      cooldownHours: number;
+      minTroopsToAttack: number;
+      /** 攻下城池後,城池數值剩下幾成;搶走多少成的金與糧 */
+      captureKeep: number;
+      lootFrac: number;
+      /** 戰勝的一方,參戰者額外貢獻 */
+      victoryContribution: number;
+      /** 參戰贏一場得到的貢獻 */
+      fightContribution: number;
+      /** 小隊對手的強度係數 */
+      squadPower: number;
+    };
+    intrigue: {
+      points: number;
+      goldBase: number;
+      baseChance: number;
+      perInt: number;
+      cooldownMinutes: number;
+      failHpPct: number;
+      intelPoints: number;
+      intelMinutes: number;
+      rumor: [number, number];
+      arson: [number, number];
+      discord: [number, number];
+      contribution: number;
+    };
+    poach: { goldPerLevel: number; baseChance: number; chaDiv: number; minChance: number; maxChance: number; points: number; failLossFrac: number; absentHours: number; gradeCost: Record<'C' | 'B' | 'A' | 'S', number> };
+    /** NPC 勢力每輪宣戰的機率、城池每輪自然成長 */
+    ai: { warChance: number; growthPerRound: number; maxActiveWars: number };
+  };
   /** NPC(江湖客):讓單人也有人氣的模擬玩家 */
   npc: {
     /** 每隔幾分鐘(真實時間,除以遊戲速度)NPC 動一輪 */

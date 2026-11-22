@@ -23,10 +23,12 @@ import {
   type MaterialKind,
   type Rng,
 } from '@sgz/core';
-import { affixes, feedLines, itemTemplates, npcChatter, npcGuilds, npcs, startCityId } from '@sgz/data';
+import { affixes, cities, factions, feedLines, itemTemplates, npcChatter, npcGuilds, npcs, startCityId } from '@sgz/data';
 import { transaction } from './db';
 import type { Game } from './game';
 import type { MailService } from './mail';
+import type { StrategyService } from './strategy';
+import type { WarService } from './war';
 
 type Row = Record<string, any>;
 
@@ -44,6 +46,8 @@ export class NpcService {
   constructor(
     private readonly g: Game,
     private readonly mail: MailService,
+    private readonly strat?: StrategyService,
+    private readonly war?: WarService,
   ) {}
 
   /** 建立 NPC 與他們的公會。已存在就跳過,可以重複呼叫。 */
@@ -148,6 +152,7 @@ export class NpcService {
     const N = cfg.npc;
     const people = this.npcRows();
     if (people.length === 0) return;
+    this.cityRound(rng);
     this.listAuction(rng, people, now);
     this.bidOnPlayers(rng, people, now);
     this.marketRound(rng, people, now);
@@ -160,6 +165,25 @@ export class NpcService {
       const text = rng.pick(npcChatter[who.voice]).replace('{n}', String(rng.int(2, 5)));
       this.g.db.prepare('INSERT INTO guild_messages (id, guild_id, character_id, text, created_at) VALUES (?, ?, ?, ?, ?)').run(randomUUID(), gd.id, row.id, text, now);
       if (rng.chance(0.3)) this.feed('guild', feedLines.guildTalk(who.name, gd.name));
+    }
+  }
+
+  /** 勢力 NPC 的內政與出兵:城池自己慢慢建設,偶爾對相鄰的敵城出兵。 */
+  private cityRound(rng: Rng): void {
+    if (!this.strat || !this.war) return;
+    const S = this.g.cfg.strategy;
+    this.war.settleDue();
+    for (const c of cities) {
+      const row = this.strat.settle(c.id);
+      const stat = rng.pick(['agri', 'commerce', 'tech', 'training', 'defense'] as const);
+      const gain = S.ai.growthPerRound * rng.range(0.5, 1.5);
+      this.g.db.prepare(`UPDATE city_state SET ${stat} = MIN(100, ${stat} + ?) WHERE city_id = ?`).run(gain, c.id);
+      const room = S.troopCap[c.size] * 0.9 - row.troops;
+      const draft = Math.min(Math.floor(rng.range(80, 220)), Math.floor(row.gold / (S.draftGold * 3)), Math.max(0, Math.floor(room)));
+      if (draft > 0) this.g.db.prepare('UPDATE city_state SET troops = troops + ?, gold = gold - ? WHERE city_id = ? AND gold >= ?').run(draft, draft * S.draftGold, c.id, draft * S.draftGold);
+    }
+    for (const f of factions) {
+      if (rng.chance(S.ai.warChance)) this.war.aiConsider(f.id, rng);
     }
   }
 

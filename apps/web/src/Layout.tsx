@@ -8,7 +8,8 @@ import { BattleList, BattleReport } from './pages/Battles';
 import { Expedition } from './pages/Expedition';
 import { Overview } from './pages/Overview';
 import { Shop } from './pages/Shop';
-import { Stable } from './pages/Stable';
+import { WorldMap } from './pages/WorldMap';
+import { Hall, Intrigue, WarRoom } from './pages/Strategy';
 import { Tavern } from './pages/Tavern';
 import { Training } from './pages/Training';
 import { Auction } from './pages/Auction';
@@ -18,7 +19,10 @@ import { Achievements, Guild, JadeMerchant, Leaderboard, Mailbox } from './pages
 const MENU = [
   { id: 'overview', label: '總覽' },
   { id: 'expedition', label: '出征' },
-  { id: 'stable', label: '馬廄' },
+  { id: 'world', label: '天下地圖' },
+  { id: 'hall', label: '官府' },
+  { id: 'war', label: '軍務' },
+  { id: 'intrigue', label: '謀略' },
   { id: 'arena', label: '比武擂台' },
   { id: 'tavern', label: '酒館' },
   { id: 'mercenaries', label: '部將' },
@@ -70,7 +74,10 @@ export function Layout() {
         <main className="content">
           {page === 'overview' && <Overview />}
           {page === 'expedition' && <Expedition />}
-          {page === 'stable' && <Stable />}
+          {(page === 'world' || page === 'stable') && <WorldMap />}
+          {page === 'hall' && <Hall />}
+          {page === 'war' && <WarRoom />}
+          {page === 'intrigue' && <Intrigue />}
           {page === 'arena' && <Arena />}
           {page === 'tavern' && <Tavern />}
           {page === 'mercenaries' && <Mercenaries />}
@@ -132,6 +139,7 @@ function Header() {
         <Stat label="名聲" value={char.fame.toLocaleString()} />
         <Stat label="持有金" value={char.gold.toLocaleString()} />
         <Stat label="玉石" value={char.jade} />
+        {char.faction && <Stat label="仕官" value={`${char.faction.name} ${char.faction.rank}`} />}
         <div className="stat wide">
           <span className="stat-label">生命</span>
           <div className="bar hp" title={`${char.hp} / ${char.maxHp}`}>
@@ -143,6 +151,10 @@ function Header() {
           <span className="stat-label">出征點數</span>
           <span className="stat-value">{ap.current} / {ap.max}</span>
           {remain !== null && <span className="muted small">(下一點 {formatDuration(remain)})</span>}
+        </div>
+        <div className="stat wide">
+          <span className="stat-label">政務點數</span>
+          <span className="stat-value">{char.gov.current} / {char.gov.max}</span>
         </div>
         {char.level >= 10 && (
           <div className="stat wide">

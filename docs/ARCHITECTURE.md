@@ -300,7 +300,7 @@ function runCombat(input: CombatInput): CombatResult;
 - **`market.ts`**:`MarketService`。材料託管、購買使用條件更新(`WHERE status = 'active'`)並與付款在同一交易,任何一步失敗整筆回滾。
 - **`trade.ts`**:`TradeGuard`,拍賣與市集共用的成交次數限制。拍賣在成交時寫入 `trade_log`,出價時檢查。
 - **關隘**:`enter` 多一個 `tier` 參數,`fight` 用 `balance.dungeon.tiers[tier]` 乘上敵人強度與獎勵。
-- **端對端冒煙測試**:`npm run build && npm run smoke` 會啟動真正的伺服器程序,用 HTTP 走一遍註冊、出征、簽到、市集、商店、拍賣、郵箱、公會、排行榜,最後重啟伺服器確認資料還在(25 項檢查)。沒有用 Playwright,因為不想為此多一個瀏覽器依賴;畫面本身仍靠手動在瀏覽器檢查。
+- **端對端冒煙測試**:`npm run build && npm run smoke` 會啟動真正的伺服器程序,用 HTTP 走一遍註冊、出征、簽到、市集、商店、拍賣、郵箱、公會、排行榜,最後重啟伺服器確認資料還在(31 項檢查)。沒有用 Playwright,因為不想為此多一個瀏覽器依賴;畫面本身仍靠手動在瀏覽器檢查。
 - `phase5.test.ts`:15 個測試(市集、防洗錢、難度階級、migration)。
 
 ## 16. NPC 的結構
@@ -311,3 +311,16 @@ function runCombat(input: CombatInput): CombatResult;
 - **對既有系統的改動**:拍賣結算時不寄信給 NPC、NPC 得標改寫傳聞;`TradeGuard` 與市集的成交次數限制不套用在 NPC 賣家;排行榜、公會成員、拍賣與市集的回傳多一個 `npc` 欄位。
 - **開關**:`AppOptions.npc`(測試預設關閉,伺服器入口預設開啟,環境變數 `NPC=0` 關閉)。
 - **測試**:`phase6.test.ts`(25 個),涵蓋建立與重啟、不能登入、排行榜與公會、NPC 拍賣與市集的價格上限、退款、補算上限、傳聞。
+
+## 17. 天下的結構(階段 6)
+
+- **migration 7**:`characters` 多 `gov_points`、`gov_points_updated_at`、`faction_left_at`;新表 `city_state`(城池動態)、`faction_members`、`wars`、`war_fights`、`intel`、`intrigue_cd`、`officers`。靜態資料(城、勢力、武將)在 game-data,**動態狀態在資料庫**。
+- **`game-core/src/strategy.ts`**:純函式(指令增量、徵兵、城池自然變化、官階與薪俸、戰力與戰爭結算、追趕機制、謀略與挖角機率)。數字全在 `balance.strategy`。
+- **`server/src/strategy.ts`**(`StrategyService`):城池補算(`settle`)、大地圖(準確度依偵察與勢力而定)、官府、仕官、薪俸、內政指令。
+- **`server/src/war.ts`**(`WarService`):宣戰、延遲結算(`settleDue`)、參戰、NPC 勢力的決定(`aiConsider`)。
+- **`server/src/intrigue.ts`**(`IntrigueService`):情報、謀略、挖角。
+- **延遲結算**:戰爭在**任何**相關請求(地圖、官府、戰事、參戰、NPC tick)前先 `settleDue`。結算用條件更新(`WHERE status = 'pending'`)保證只結算一次。
+- **一致性**:政務點數用條件更新;挖角用 `WHERE city_id = ? AND available_at <= ?` 保證一位武將只被一個人挖走;薪俸從府庫條件扣款。
+- **NPC**:`NpcService.cityRound` 每輪讓城池自己建設、徵兵,並讓各勢力機率性出兵。沒有開 NPC 時勢力靜止。
+- **新野開局**屬荊襄府;玩家的出生地沒有改。
+- **測試**:`phase7.test.ts`(35 個)、`strategy.test.ts`(13 個)、`data.test.ts` 的地圖測試。

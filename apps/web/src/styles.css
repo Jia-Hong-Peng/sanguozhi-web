@@ -345,3 +345,24 @@ h3 { margin: 10px 0 4px; font-size: 1rem; }
 .merc-top { display: flex; gap: 10px; align-items: center; }
 .merc-face { border: 2px solid #3b2a1a; line-height: 0; flex: none; }
 .merc-top .merc-head { flex: 1; }
+
+/* ───── 天下地圖 ───── */
+.worldmap-wrap { margin: 8px 0; }
+.worldmap { width: 100%; height: auto; display: block; border: 3px solid #5a3d1a; border-radius: 4px; background: #e5d6a6; }
+.map-city { cursor: pointer; outline: none; }
+.map-city:hover circle, .map-city:hover rect, .map-city:focus circle, .map-city:focus rect { filter: brightness(1.2); }
+.map-label { font-size: 17px; font-weight: 800; fill: #2b1b0a; paint-order: stroke; stroke: #f6ecc8; stroke-width: 4px; }
+.map-tip { font-size: 14px; font-weight: 700; fill: #fff; paint-order: stroke; stroke: #2b1b0a; stroke-width: 4px; }
+.map-river { font-size: 15px; fill: #4f7f92; font-style: italic; }
+.map-here { fill: none; stroke: #d62828; stroke-width: 3.5; stroke-dasharray: 5 4; animation: map-pulse 1.6s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+@keyframes map-pulse { 0%, 100% { opacity: 0.45; transform: scale(0.95); } 50% { opacity: 1; transform: scale(1.1); } }
+.map-war { stroke: #b02a1d; stroke-width: 4; stroke-dasharray: 9 6; animation: map-march 1s linear infinite; }
+@keyframes map-march { to { stroke-dashoffset: -30; } }
+.map-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 6px; font-size: 0.85rem; }
+.legend-item { display: inline-flex; align-items: center; gap: 5px; }
+.legend-item i, .legend-dot { display: inline-block; width: 12px; height: 12px; border-radius: 50%; border: 2px solid #2b1b0a; margin-right: 4px; vertical-align: -1px; }
+.statgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 4px 14px; margin: 8px 0; font-size: 0.95rem; }
+.statbar { display: inline-block; width: 70px; height: 8px; background: #cdb67e; border: 1px solid #8b6b3a; vertical-align: middle; }
+.statbar i { display: block; height: 100%; background: #4c8a3c; }
+.war-card { border: 2px solid #a8905a; background: #f3e7c3; padding: 8px 10px; margin: 6px 0; }
+@media (prefers-reduced-motion: reduce) { .map-here, .map-war { animation: none; } }

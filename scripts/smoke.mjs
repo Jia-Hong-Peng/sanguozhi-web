@@ -122,6 +122,17 @@ try {
   const ach = (await call(a.token, 'GET', '/api/achievements')).json;
   check('成就列表', ach.total > 20);
 
+  // 天下:大地圖、仕官、內政、戰爭清單、謀略
+  const map = await call(a.token, 'GET', '/api/map');
+  check('大地圖有 21 座城與 6 個勢力', map.status === 200 && map.json.cities.length === 21 && map.json.factions.length === 6);
+  const join = await call(a.token, 'POST', '/api/hall/join');
+  check('仕官', join.status === 200 && join.json.hall.member?.factionId === 'jing');
+  const cmd = await call(a.token, 'POST', '/api/hall/command', { command: 'agri' });
+  check('內政指令:農業', cmd.status === 200 && cmd.json.result.contribution > 0);
+  check('剛仕官領不到薪俸', (await call(a.token, 'POST', '/api/hall/salary')).status === 400);
+  check('戰事清單可以讀取', (await call(a.token, 'GET', '/api/wars')).status === 200);
+  check('謀略頁可以讀取(含可挖角的武將)', (await call(a.token, 'GET', '/api/intrigue')).json.officers.length >= 1);
+
   // NPC:世界有人氣,傳聞可以讀,NPC 不能登入
   const feed = await call(a.token, 'GET', '/api/feed');
   check('江湖傳聞可以讀取', feed.status === 200 && Array.isArray(feed.json.feed));

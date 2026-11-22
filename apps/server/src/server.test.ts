@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { balance } from '@sgz/data';
-import type { BalanceConfig } from '@sgz/core';
+import { maxHp, type BalanceConfig } from '@sgz/core';
 import { buildApp, type BuiltApp } from './app';
 
 const DROP_ALWAYS: BalanceConfig = { ...balance, loot: { ...balance.loot, dropChance: 100 } };
@@ -231,7 +231,8 @@ describe('出征與戰報', () => {
     const ctx = await setup();
     await signUp(ctx);
     // 7 級的角色沒有任何訓練與裝備,在剛好夠出征的生命下挑戰山賊,幾乎一定會輸
-    ctx.built.db.prepare('UPDATE characters SET level = 7, hp = 18').run();
+    const minHp = Math.ceil(maxHp(7, balance.attributes.start, balance) * balance.hp.minFightPct);
+    ctx.built.db.prepare('UPDATE characters SET level = 7, hp = ?').run(minHp);
     const r = await ctx.call('POST', '/api/expedition/fight', { enemyId: 'bandit' });
     expect(r.status).toBe(200);
     expect(r.json.battle.won).toBe(false);

@@ -44,12 +44,18 @@ export interface BalanceConfig {
   };
   unarmed: { min: number; max: number };
   enemy: {
+    /** 敵人屬性 = attrBase + attrPerLevel × 等級 + attrQuad × 等級² */
     attrBase: number;
     attrPerLevel: number;
+    attrQuad: number;
     weaponBase: number;
     weaponPerLevel: number;
+    weaponQuad: number;
     armorBase: number;
     armorPerLevel: number;
+    armorQuad: number;
+    /** 全體敵人的生命倍率 */
+    hpMult: number;
   };
   rewards: {
     /** 同等級敵人升一級需要打幾場:fightsBase + fightsSlope × 等級 */
@@ -68,6 +74,8 @@ export interface BalanceConfig {
     modCount: Record<Rarity, [number, number]>;
     /** 部位係數:武器傷害、防具護甲的相對大小 */
     slotCoef: Record<Slot, number>;
+    /** 掉落時各部位被抽到的相對權重(乘上範本自己的權重) */
+    slotWeight: Record<Slot, number>;
     attrPerLevel: number;
     critPerLevel: number;
     critBase: number;

@@ -7,7 +7,7 @@ import type { Affix, ItemTemplate } from '@sgz/core';
 export const itemTemplates: ItemTemplate[] = [
   // 武器
   { id: 'wpn_mugun', name: '木棍', slot: 'weapon', minLevel: 1, maxLevel: 6, weight: 10, power: 3 },
-  { id: 'wpn_huanshou', name: '環首刀', slot: 'weapon', minLevel: 1, maxLevel: 10, weight: 10, power: 5 },
+  { id: 'wpn_huanshou', name: '環首刀', slot: 'weapon', minLevel: 1, maxLevel: 10, weight: 10, power: 8 },
   { id: 'wpn_liuye', name: '柳葉刀', slot: 'weapon', minLevel: 5, maxLevel: 16, weight: 10, power: 8 },
   { id: 'wpn_shuangqiang', name: '雙槍', slot: 'weapon', minLevel: 8, maxLevel: 20, weight: 8, power: 10 },
   { id: 'wpn_suolian', name: '鎖鏈球', slot: 'weapon', minLevel: 10, maxLevel: 25, weight: 8, power: 13 },

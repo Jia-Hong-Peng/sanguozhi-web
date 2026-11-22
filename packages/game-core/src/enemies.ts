@@ -33,23 +33,23 @@ export interface EnemyDef {
 
 export function buildEnemyCombatant(def: EnemyDef, level: number, cfg: BalanceConfig): Combatant {
   const E = cfg.enemy;
-  const attrBase = E.attrBase + E.attrPerLevel * level;
+  const attrBase = E.attrBase + E.attrPerLevel * level + E.attrQuad * level * level;
   const attrs = {} as AttrRecord;
   for (const a of ['str', 'dex', 'agi', 'con', 'cha', 'int'] as const) {
     attrs[a] = Math.max(1, Math.round(attrBase * (def.mods.attrs?.[a] ?? 1)));
   }
-  const avg = (E.weaponBase + E.weaponPerLevel * level) * def.mods.dmg;
+  const avg = (E.weaponBase + E.weaponPerLevel * level + E.weaponQuad * level * level) * def.mods.dmg;
   const spread = cfg.loot.weaponSpread;
   const minDamage = Math.max(1, Math.round(avg * (1 - spread)));
   const maxDamage = Math.max(minDamage, Math.round(avg * (1 + spread)));
   return {
     name: def.name,
     level,
-    maxHp: Math.max(1, Math.floor(maxHp(level, attrs.con, cfg) * def.mods.hp)),
+    maxHp: Math.max(1, Math.floor(maxHp(level, attrs.con, cfg) * def.mods.hp * E.hpMult)),
     attrs,
     minDamage,
     maxDamage,
-    armor: Math.round((E.armorBase + E.armorPerLevel * level) * def.mods.armor),
+    armor: Math.round((E.armorBase + E.armorPerLevel * level + E.armorQuad * level * level) * def.mods.armor),
     block: 0,
     crit: 0,
   };
@@ -98,7 +98,7 @@ export function rollLoot(
   const itemLevel = Math.max(1, enemyLevel + rng.int(-1, 1));
   const pool = templates.filter((t) => itemAvailableAt(t, itemLevel));
   if (pool.length === 0) return null;
-  const template = rng.weighted(pool, (t) => t.weight);
+  const template = rng.weighted(pool, (t) => t.weight * cfg.loot.slotWeight[t.slot]);
   const rarity = rollRarity(rng, cfg, def.lootBonus);
   return generateItem(rng, cfg, affixes, { id: newId(), template, itemLevel, rarity });
 }

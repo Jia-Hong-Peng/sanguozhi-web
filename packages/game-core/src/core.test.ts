@@ -120,8 +120,11 @@ describe('等級與經驗', () => {
     expect(() => addExp(1, 0, -1, cfg)).toThrow();
   });
 
-  it('最大生命符合校準點', () => {
-    expect(maxHp(9, 60, cfg)).toBe(304);
+  it('最大生命 = 基礎 + 每級 × 等級 + 每點體質 × 體質', () => {
+    const { base, perLevel, perCon } = cfg.hp;
+    expect(maxHp(9, 60, cfg)).toBe(Math.floor(base + perLevel * 9 + perCon * 60));
+    expect(maxHp(10, 60, cfg)).toBeGreaterThan(maxHp(9, 60, cfg));
+    expect(maxHp(9, 61, cfg)).toBeGreaterThan(maxHp(9, 60, cfg));
   });
 });
 

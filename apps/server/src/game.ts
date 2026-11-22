@@ -164,7 +164,7 @@ export class Game {
     if (/[<>&"'\\\s]/.test(name)) throw new GameError('BAD_NAME', '名稱含有不允許的字元');
     if (input.gender !== 'male' && input.gender !== 'female') throw new GameError('BAD_GENDER', '請選擇性別');
     const avatar = Number(input.avatar);
-    if (!Number.isInteger(avatar) || avatar < 0 || avatar > 5) throw new GameError('BAD_AVATAR', '請選擇肖像');
+    if (!Number.isInteger(avatar) || avatar < 0 || avatar > 11) throw new GameError('BAD_AVATAR', '請選擇肖像');
 
     const id = randomUUID();
     transaction(this.db, () => {

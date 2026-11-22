@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { api, ApiError, auth, type CharacterView } from './api';
 import { Avatar } from './components/Art';
+import { AVATAR_COUNT, LOOKS } from './components/Portrait';
 import { GameProvider, useAction } from './game';
 import { Layout } from './Layout';
 
@@ -130,8 +131,8 @@ function CreateScreen({ onDone }: { onDone: () => void }) {
           <label className="radio"><input type="radio" checked={gender === 'female'} onChange={() => setGender('female')} /> 女</label>
         </div>
         <div className="avatar-pick">
-          {[0, 1, 2, 3, 4, 5].map((i) => (
-            <button type="button" key={i} className={i === avatar ? 'avatar-opt on' : 'avatar-opt'} onClick={() => setAvatar(i)} aria-label={`肖像 ${i + 1}`}>
+          {Array.from({ length: AVATAR_COUNT }, (_, i) => i).map((i) => (
+            <button type="button" key={i} className={i === avatar ? 'avatar-opt on' : 'avatar-opt'} onClick={() => setAvatar(i)} aria-label={`肖像 ${i + 1}:${LOOKS[i]!.name}`} title={LOOKS[i]!.name}>
               <Avatar index={i} gender={gender} size={72} />
             </button>
           ))}

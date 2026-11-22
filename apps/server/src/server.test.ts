@@ -69,6 +69,14 @@ describe('帳號與建角', () => {
     expect((await ctx.call('POST', '/api/auth/login', { username: 'tester', password: 'wrong!!' })).status).toBe(401);
   });
 
+  it('肖像編號只接受 0–11', async () => {
+    const ctx = await setup();
+    await ctx.call('POST', '/api/auth/register', { username: 'avatar1', password: 'secret123' }).then((r) => (ctx.token = r.json.token));
+    expect((await ctx.call('POST', '/api/character', { name: '甲乙', gender: 'male', avatar: 12 })).json.error.code).toBe('BAD_AVATAR');
+    expect((await ctx.call('POST', '/api/character', { name: '甲乙', gender: 'male', avatar: -1 })).json.error.code).toBe('BAD_AVATAR');
+    expect((await ctx.call('POST', '/api/character', { name: '甲乙', gender: 'female', avatar: 11 })).status).toBe(200);
+  });
+
   it('同一帳號不能建立兩個武將,名稱不能重複', async () => {
     const ctx = await setup();
     await signUp(ctx);

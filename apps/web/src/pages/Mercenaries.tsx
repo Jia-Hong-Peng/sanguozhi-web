@@ -2,7 +2,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { PRIORITIES, PRIORITY_NAMES, ROLE_HINTS, SLOTS, SLOT_NAMES, ATTRS, ATTR_NAMES, type Slot, type TargetPriority } from '@sgz/core';
 import { api, type CharacterView, type InventoryView } from '../api';
 import type { MercView, MercsView } from '../api3';
-import { Scene } from '../components/Art';
+import { Avatar, Scene } from '../components/Art';
+import { mercLook } from '../components/Portrait';
 import { ItemCard } from '../components/ItemCard';
 import { formatDuration, useAction, useGame, useTick } from '../game';
 
@@ -97,9 +98,12 @@ function MercCard({ m, inv, busy, gold, playerLevel, act }: { m: MercView; inv: 
   const s = m.stats;
   return (
     <div className="merc">
-      <div className="merc-head">
+ <div className="merc-top">
+        <div className="merc-face"><Avatar index={mercLook(m.role, m.id)} gender="male" size={72} /></div>
+        <div className="merc-head">
         <b>{m.name}</b> <span className="tag">{m.roleName}</span> <span className="muted">Lv.{m.level}</span>
         <div className="bar exp" title={`經驗 ${m.exp} / ${m.expToNext}`}><div style={{ width: `${Math.min(100, (m.exp / m.expToNext) * 100)}%` }} /></div>
+        </div>
       </div>
       <div className="small muted">{ROLE_HINTS[m.role]}</div>
       <div className="small">

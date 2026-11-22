@@ -3,52 +3,7 @@ import type { Slot } from '@sgz/core';
 
 /** 原創 SVG 美術。全部是簡化的剪影風格,沒有使用任何外部素材。 */
 
-const PALETTES = [
-  { bg: '#5a3b2a', cloth: '#8b2a1e', helm: '#b8923a' },
-  { bg: '#2f4a5a', cloth: '#2c5f7c', helm: '#a8b0b8' },
-  { bg: '#3f4f2f', cloth: '#4f7a3a', helm: '#b8923a' },
-  { bg: '#4f3a5a', cloth: '#6a3d8a', helm: '#c8c0a8' },
-  { bg: '#5a4a2a', cloth: '#a8782a', helm: '#8a8a8a' },
-  { bg: '#3a3a3a', cloth: '#5a5a5a', helm: '#c8a040' },
-];
-
-export function Avatar({ index, gender, size = 200 }: { index: number; gender: string; size?: number }) {
-  const p = PALETTES[((index % 6) + 6) % 6]!;
-  const female = gender === 'female';
-  return (
-    <svg viewBox="0 0 200 200" width={size} height={size} role="img" aria-label="武將肖像">
-      <defs>
-        <radialGradient id={`ag${index}`} cx="50%" cy="35%" r="75%">
-          <stop offset="0%" stopColor="#d9c08a" />
-          <stop offset="100%" stopColor={p.bg} />
-        </radialGradient>
-      </defs>
-      <rect width="200" height="200" fill={`url(#ag${index})`} />
-      {/* 旗幟 */}
-      <rect x="150" y="10" width="4" height="120" fill="#3b2a1a" />
-      <path d="M154 14 L190 24 L154 44 Z" fill={p.cloth} />
-      {/* 肩甲與身體 */}
-      <path d="M20 200 Q30 140 100 135 Q170 140 180 200 Z" fill={p.cloth} />
-      <path d="M45 200 Q55 150 100 148 Q145 150 155 200 Z" fill="#3b2a1a" opacity="0.35" />
-      <circle cx="42" cy="152" r="16" fill={p.helm} />
-      <circle cx="158" cy="152" r="16" fill={p.helm} />
-      {/* 頸與臉 */}
-      <rect x="88" y="108" width="24" height="30" fill="#c99a6a" />
-      <ellipse cx="100" cy="88" rx="28" ry="32" fill="#d8a874" />
-      {/* 頭盔 */}
-      <path d="M68 84 Q68 44 100 42 Q132 44 132 84 L124 74 Q100 64 76 74 Z" fill={p.helm} />
-      <rect x="96" y="22" width="8" height="26" fill={p.cloth} />
-      {female ? (
-        <path d="M70 80 Q62 120 78 140 L82 110 Z M130 80 Q138 120 122 140 L118 110 Z" fill="#2a1a12" />
-      ) : (
-        <path d="M82 112 Q100 134 118 112 Q100 122 82 112 Z" fill="#2a1a12" />
-      )}
-      {/* 眼 */}
-      <rect x="84" y="86" width="10" height="3" fill="#2a1a12" />
-      <rect x="106" y="86" width="10" height="3" fill="#2a1a12" />
-    </svg>
-  );
-}
+export { Avatar } from './Portrait';
 
 export function EnemyIcon({ art, size = 64 }: { art: string; size?: number }) {
   const common = { width: size, height: size, viewBox: '0 0 64 64', role: 'img' as const };

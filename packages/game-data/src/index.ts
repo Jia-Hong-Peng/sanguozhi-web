@@ -8,3 +8,4 @@ export * from './dungeons';
 export * from './recipes';
 export * from './mercenaries';
 export * from './social';
+export * from './npcs';

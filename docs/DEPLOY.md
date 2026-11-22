@@ -14,6 +14,7 @@
 | `DB_PATH` | `data/game.sqlite`(映像裡是 `/data/game.sqlite`) | 資料庫檔案 |
 | `GAME_SPEED` | 1 | 遊戲速度(1 / 2 / 5)。試玩建議 5,不用等太久 |
 | `TRUST_PROXY` | 關 | 放在反向代理(Fly、Render、Nginx…)後面時設 `1`,限流才會用真實來源 IP;**直接對外時不要開** |
+| `NPC` | 開 | 設 `0` 關閉 NPC(江湖客)。已經建立的 NPC 仍留在資料庫,只是不再行動 |
 | `AUTH_RATE_LIMIT` | 開 | 設 `0` 關閉登入與註冊限流 |
 | `LOGIN_PER_MINUTE` | 20 | 每個 IP 每分鐘登入次數上限 |
 | `REGISTER_PER_HOUR` | 10 | 每個 IP 每小時註冊次數上限 |

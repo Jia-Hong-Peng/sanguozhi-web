@@ -237,6 +237,8 @@ input[type='text'], input:not([type]), input[type='password'] {
 .enemy.locked { opacity: 0.55; }
 .enemy-body { flex: 1; }
 .enemy-name { font-weight: 900; }
+td .tag { margin-left: 4px; }
+.feed { padding-left: 18px; margin: 4px 0; }
 .tag { font-size: 0.75rem; background: #cdb67e; padding: 0 6px; border-radius: 8px; font-weight: 400; }
 
 /* ---------- 表格 ---------- */

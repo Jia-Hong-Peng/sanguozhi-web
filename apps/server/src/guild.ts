@@ -76,7 +76,7 @@ export class GuildService {
     const leader = this.g.db.prepare('SELECT name FROM characters WHERE id = ?').get(g.leader_id) as { name: string };
     const members = this.g.db
       .prepare(
-        `SELECT m.character_id AS id, m.role, m.donated, m.joined_at, c.name, c.level, c.fame, c.avatar, c.gender
+        `SELECT m.character_id AS id, m.role, m.donated, m.joined_at, c.name, c.level, c.fame, c.avatar, c.gender, c.is_npc
          FROM guild_members m JOIN characters c ON c.id = m.character_id WHERE m.guild_id = ?
          ORDER BY CASE m.role WHEN 'leader' THEN 0 WHEN 'officer' THEN 1 ELSE 2 END, m.donated DESC, m.joined_at`,
       )
@@ -106,6 +106,7 @@ export class GuildService {
           donated: x.donated as number,
           joinedAt: x.joined_at as number,
           isMe: x.id === characterId,
+          npc: x.is_npc === 1,
         })),
         messages: messages.map((x) => ({ id: x.id as string, name: x.name as string, text: x.text as string, createdAt: x.created_at as number })),
       },

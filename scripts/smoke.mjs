@@ -86,7 +86,7 @@ try {
   // 市集
   const ml = await call(a.token, 'POST', '/api/market', { kind: 'iron', qty: 20, price: 800 });
   check('市集上架', ml.status === 200);
-  const lid = (await call(b.token, 'GET', '/api/market')).json.listings[0].id;
+  const lid = (await call(b.token, 'GET', '/api/market')).json.listings.find((l) => l.sellerName === '甲士一號').id;
   const buy = await call(b.token, 'POST', `/api/market/${lid}/buy`);
   check('市集購買', buy.status === 200 && buy.json.character.materials.iron === 20);
 
@@ -98,7 +98,7 @@ try {
   const inv = (await call(a.token, 'GET', '/api/inventory')).json;
   const au = await call(a.token, 'POST', '/api/auctions', { itemId: inv.bag[0].item.id, startPrice: 500, buyoutPrice: 2000, hours: 12 });
   check('拍賣上架', au.status === 200);
-  const aid = (await call(b.token, 'GET', '/api/auctions')).json.auctions[0].id;
+  const aid = (await call(b.token, 'GET', '/api/auctions')).json.auctions.find((x) => x.sellerName === '甲士一號').id;
   const bid = await call(b.token, 'POST', `/api/auctions/${aid}/bid`, { amount: 2000 });
   check('拍賣直購', bid.status === 200 && bid.json.bought === true);
   const mailA = (await call(a.token, 'GET', '/api/mail')).json.mails;
@@ -118,9 +118,14 @@ try {
 
   // 排行榜與成就
   const lb = (await call(a.token, 'GET', '/api/leaderboard/level')).json;
-  check('排行榜有兩名玩家', lb.entries.length === 2);
+  check('排行榜有兩名玩家(另有 NPC)', lb.entries.filter((e) => !e.npc).length === 2 && lb.entries.some((e) => e.npc));
   const ach = (await call(a.token, 'GET', '/api/achievements')).json;
   check('成就列表', ach.total > 20);
+
+  // NPC:世界有人氣,傳聞可以讀,NPC 不能登入
+  const feed = await call(a.token, 'GET', '/api/feed');
+  check('江湖傳聞可以讀取', feed.status === 200 && Array.isArray(feed.json.feed));
+  check('NPC 不能登入', (await call(null, 'POST', '/api/auth/login', { username: 'npc_1', password: 'secret123' })).status === 401);
 
   // 重啟後資料還在(持久化)
   stop();

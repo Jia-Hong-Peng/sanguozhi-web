@@ -300,5 +300,14 @@ function runCombat(input: CombatInput): CombatResult;
 - **`market.ts`**:`MarketService`。材料託管、購買使用條件更新(`WHERE status = 'active'`)並與付款在同一交易,任何一步失敗整筆回滾。
 - **`trade.ts`**:`TradeGuard`,拍賣與市集共用的成交次數限制。拍賣在成交時寫入 `trade_log`,出價時檢查。
 - **關隘**:`enter` 多一個 `tier` 參數,`fight` 用 `balance.dungeon.tiers[tier]` 乘上敵人強度與獎勵。
-- **端對端冒煙測試**:`npm run build && npm run smoke` 會啟動真正的伺服器程序,用 HTTP 走一遍註冊、出征、簽到、市集、商店、拍賣、郵箱、公會、排行榜,最後重啟伺服器確認資料還在(23 項檢查)。沒有用 Playwright,因為不想為此多一個瀏覽器依賴;畫面本身仍靠手動在瀏覽器檢查。
+- **端對端冒煙測試**:`npm run build && npm run smoke` 會啟動真正的伺服器程序,用 HTTP 走一遍註冊、出征、簽到、市集、商店、拍賣、郵箱、公會、排行榜,最後重啟伺服器確認資料還在(25 項檢查)。沒有用 Playwright,因為不想為此多一個瀏覽器依賴;畫面本身仍靠手動在瀏覽器檢查。
 - `phase5.test.ts`:15 個測試(市集、防洗錢、難度階級、migration)。
+
+## 16. NPC 的結構
+
+- **migration 6**:`characters.is_npc`、`world_feed`。NPC 也有 `accounts` 列,但 `salt` 與 `pass_hash` 是空字串,`login` 看到空雜湊直接拒絕。
+- **`game-core/src/npc.ts`**:純函式(等級成長、出價上限、上架價格、輪數)。**`game-data/src/npcs.ts`**:名冊、NPC 公會、留言與傳聞用語。`balance.npc` 是所有數字。
+- **`server/src/npc.ts`**:`NpcService`。`seed()` 啟動時建立(可重複呼叫);`maybeTick()` 由 `charId()` 在每個已登入請求呼叫,用 `meta.npc_tick_at` 判斷要不要動,補算輪數有上限,整輪在一個交易裡,出錯只記錄、不影響真人的請求。
+- **對既有系統的改動**:拍賣結算時不寄信給 NPC、NPC 得標改寫傳聞;`TradeGuard` 與市集的成交次數限制不套用在 NPC 賣家;排行榜、公會成員、拍賣與市集的回傳多一個 `npc` 欄位。
+- **開關**:`AppOptions.npc`(測試預設關閉,伺服器入口預設開啟,環境變數 `NPC=0` 關閉)。
+- **測試**:`phase6.test.ts`(25 個),涵蓋建立與重啟、不能登入、排行榜與公會、NPC 拍賣與市集的價格上限、退款、補算上限、傳聞。

@@ -12,6 +12,7 @@ interface Listing {
   price: number;
   unitPrice: number;
   sellerName: string;
+  sellerNpc: boolean;
   mine: boolean;
 }
 interface Browse {
@@ -131,7 +132,7 @@ export function Market() {
                 <td>{l.qty}</td>
                 <td>{l.price.toLocaleString()}</td>
                 <td>{l.unitPrice}</td>
-                <td>{l.sellerName}</td>
+                <td>{l.sellerName}{l.sellerNpc && <span className="tag">NPC</span>}</td>
                 <td>{l.mine ? <span className="muted small">我的</span> : <button className="btn primary" disabled={busy || l.price > char.gold} onClick={() => void run(() => api<{ character: CharacterView }>('POST', `/api/market/${l.id}/buy`)).then((r) => after(r, `已購買 ${l.kindName} ×${l.qty}。`))}>購買</button>}</td>
               </tr>
             ))}

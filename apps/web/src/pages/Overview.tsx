@@ -3,7 +3,7 @@ import { ATTRS, ATTR_HINTS, ATTR_NAMES, SLOTS, SLOT_NAMES, type Item, type Slot 
 import { api, type CharacterView, type InventoryView, type ItemsView } from '../api';
 import { Avatar, Scene, SlotIcon } from '../components/Art';
 import { ItemCard } from '../components/ItemCard';
-import { DailyBanner } from './Social';
+import { DailyBanner, FeedPanel } from './Social';
 import { formatDuration, useAction, useGame, useTick } from '../game';
 
 export function Overview() {
@@ -55,6 +55,7 @@ export function Overview() {
     <div>
       <Scene kind="gate" title={`${char.city.name}城門`} />
       <DailyBanner />
+      <FeedPanel />
       <div className="profile">
         <section className="panel info">
           <div className="banner">{char.name}</div>

@@ -156,6 +156,35 @@ export interface BalanceConfig {
     messageCooldownSeconds: number;
     minDonation: number;
   };
+  /** NPC(江湖客):讓單人也有人氣的模擬玩家 */
+  npc: {
+    /** 每隔幾分鐘(真實時間,除以遊戲速度)NPC 動一輪 */
+    tickMinutes: number;
+    /** 伺服器停機或沒人上線後,一次最多補幾輪 */
+    maxCatchUp: number;
+    /** 等級飽和成長的時間常數(遊戲小時) */
+    growthHours: number;
+    /** 同時最多幾件 NPC 的拍賣、幾筆 NPC 的市集上架 */
+    maxAuctions: number;
+    maxMarket: number;
+    /** 每輪每個名額的行動機率 */
+    listChance: number;
+    bidChance: number;
+    marketChance: number;
+    chatChance: number;
+    /** 玩家的拍賣上架至少過了幾分鐘,NPC 才會看一眼(避免瞬間被買走) */
+    minAgeMinutes: number;
+    /** NPC 願意出的最高價 = 店面價 × buyFraction */
+    buyFraction: number;
+    /** NPC 上架的起標價 = 店面價 × 這個區間;直購價 = 起標價 × buyoutMult */
+    listMarkup: [number, number];
+    buyoutMult: number;
+    /** 材料公道單價,NPC 只收單價不高於 公道價 × buyMaterialMax 的玩家上架 */
+    materialPrice: Record<'iron' | 'leather' | 'jade' | 'essence', number>;
+    buyMaterialMax: number;
+    /** 傳聞最多保留幾筆 */
+    feedMax: number;
+  };
   daily: {
     /** 簽到金幣 = goldFights × 一場同等級出征的金幣 */
     goldFights: number;

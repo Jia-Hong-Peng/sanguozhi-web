@@ -38,7 +38,7 @@ export class LeaderboardService {
     const tie = board === 'level' ? 'c.exp DESC, c.created_at ASC' : 'c.created_at ASC';
     const sql = `
       WITH ranked AS (
-        SELECT c.id, c.name, c.level, c.avatar, c.gender, c.fame, ${v} AS value,
+        SELECT c.id, c.name, c.level, c.avatar, c.gender, c.fame, c.is_npc, ${v} AS value,
                ROW_NUMBER() OVER (ORDER BY ${v} DESC, ${tie}) AS rn,
                (SELECT g.name FROM guild_members m JOIN guilds g ON g.id = m.guild_id WHERE m.character_id = c.id) AS guild_name
         FROM characters c
@@ -56,6 +56,7 @@ export class LeaderboardService {
       guild: (r.guild_name ?? null) as string | null,
       value: r.value as number,
       isMe: r.id === characterId,
+      npc: r.is_npc === 1,
     });
     const all = rows.map(fmt);
     return {

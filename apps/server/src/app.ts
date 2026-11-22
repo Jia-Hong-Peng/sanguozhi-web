@@ -19,6 +19,7 @@ import { AchievementService } from './achievements';
 import { AuctionService } from './auction';
 import { GuildService } from './guild';
 import { MailService } from './mail';
+import { NpcService } from './npc';
 import { MarketService } from './market';
 import { TradeGuard } from './trade';
 import { DailyService, JadeService, LeaderboardService } from './social';
@@ -32,6 +33,8 @@ export interface AppOptions {
   webDist?: string;
   logger?: boolean;
   /** 對外開放時開啟:登入與註冊依來源 IP 限流。測試預設關閉。 */
+  /** 開啟 NPC(江湖客)。伺服器入口預設開啟;測試預設關閉。 */
+  npc?: boolean;
   authRateLimit?: { loginPerMinute: number; registerPerHour: number };
   /** 放在反向代理後面時設為 true,才會用 X-Forwarded-For 取得真實來源 IP */
   trustProxy?: boolean;
@@ -59,6 +62,8 @@ export async function buildApp(opts: AppOptions): Promise<BuiltApp> {
   const forge = new ForgeService(game);
   const mail = new MailService(game);
   const guard = new TradeGuard(game);
+  const npc = opts.npc ? new NpcService(game, mail) : null;
+  npc?.seed();
   const auction = new AuctionService(game, mail, guard);
   const market = new MarketService(game, mail, guard);
   const guild = new GuildService(game);
@@ -109,7 +114,11 @@ export async function buildApp(opts: AppOptions): Promise<BuiltApp> {
     const h = req.headers.authorization;
     return h?.startsWith('Bearer ') ? h.slice(7) : undefined;
   };
-  const charId = (req: FastifyRequest): string => game.requireCharacterId(game.authenticate(token(req)));
+  const charId = (req: FastifyRequest): string => {
+    const id = game.requireCharacterId(game.authenticate(token(req)));
+    npc?.maybeTick();
+    return id;
+  };
   const idem = (req: FastifyRequest): string | undefined => {
     const k = req.headers['idempotency-key'];
     return typeof k === 'string' && k.length > 0 && k.length <= 100 ? k : undefined;
@@ -216,6 +225,10 @@ export async function buildApp(opts: AppOptions): Promise<BuiltApp> {
   app.post('/api/market', async (req) => market.create(charId(req), String(body(req).kind ?? ''), Number(body(req).qty), Number(body(req).price), idem(req)));
   app.post('/api/market/:id/buy', async (req) => market.buy(charId(req), (req.params as { id: string }).id, idem(req)));
   app.post('/api/market/:id/cancel', async (req) => market.cancel(charId(req), (req.params as { id: string }).id, idem(req)));
+  app.get('/api/feed', async (req) => {
+    charId(req);
+    return npc ? npc.recentFeed(Number((req.query as Record<string, string>).limit ?? 12)) : { serverTime: game.now(), feed: [] };
+  });
   app.get('/api/mail', async (req) => mail.list(charId(req)));
   app.post('/api/mail/claim', async (req) => mail.claim(charId(req), String(body(req).mailId ?? ''), idem(req)));
   app.post('/api/mail/claim-all', async (req) => mail.claimAll(charId(req), idem(req)));

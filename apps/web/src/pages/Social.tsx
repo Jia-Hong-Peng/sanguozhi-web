@@ -4,6 +4,7 @@ import type {
   AchievementsView,
   BoardView,
   DailyView,
+  FeedView,
   GuildSummary,
   JadeView,
   MailView,
@@ -195,7 +196,7 @@ export function Guild() {
             {guild.memberList.map((m) => (
               <tr key={m.id}>
                 <td><Avatar index={m.avatar} gender={m.gender as 'male' | 'female'} size={32} /></td>
-                <td><b>{m.name}</b>{m.isMe && ' (我)'}</td>
+                <td><b>{m.name}</b>{m.isMe && ' (我)'}{m.npc && <span className="tag">NPC</span>}</td>
                 <td>{m.level}</td>
                 <td>{m.rank}</td>
                 <td>{m.roleName}</td>
@@ -258,7 +259,7 @@ export function Leaderboard() {
                 <tr key={e.id} className={e.isMe ? 'me' : ''} style={e.isMe ? { background: '#e0c890' } : undefined}>
                   <td>{e.rank}</td>
                   <td>{board !== 'guild' && <Avatar index={e.avatar} gender={e.gender as 'male' | 'female'} size={28} />}</td>
-                  <td><b>{e.name}</b></td>
+                  <td><b>{e.name}</b>{e.npc && <span className="tag">NPC</span>}</td>
                   <td>{board === 'guild' ? e.title : `Lv.${e.level} ${e.title}`}</td>
                   <td>{e.guild ?? ''}</td>
                   <td>{e.value.toLocaleString()} {data.unit}</td>
@@ -394,6 +395,28 @@ export function DailyBanner() {
       </div>
       {msg && <div className="good small">{msg}</div>}
       {error && <div className="error">{error}</div>}
+    </section>
+  );
+}
+
+/* ───────── 江湖傳聞(總覽) ───────── */
+export function FeedPanel() {
+  const { data, load } = useLoad<FeedView>('/api/feed?limit=8');
+  useTick(30_000);
+  useEffect(() => {
+    const t = setInterval(() => void load(), 30_000);
+    return () => clearInterval(t);
+  }, [load]);
+  if (!data || data.feed.length === 0) return null;
+  return (
+    <section className="panel">
+      <h3 style={{ marginTop: 0 }}>江湖傳聞</h3>
+      <ul className="small feed">
+        {data.feed.map((f, i) => (
+          <li key={`${f.at}-${i}`}>{f.text} <span className="muted">{when(f.at)}</span></li>
+        ))}
+      </ul>
+      <div className="muted small">這些是 NPC(江湖客)的動靜。他們會在拍賣行與市集買賣、在公會聊天,但都不是真人玩家。</div>
     </section>
   );
 }

@@ -122,7 +122,7 @@ function Browse({ run, busy, setNote, refreshChar, gold }: Common & { gold: numb
             <div key={a.id} className="stock-row">
               <ItemCard item={a.item} worn={char.equipped[a.item.slot]} level={char.level} />
               <div className="stock-buy" style={{ minWidth: 230 }}>
-                <div className="small muted">賣家:{a.sellerName}</div>
+                <div className="small muted">賣家:{a.sellerName}{a.sellerNpc && <span className="tag">NPC</span>}</div>
                 <div>{a.currentBid > 0 ? '目前出價' : '起標價'}:<b>{price.toLocaleString()}</b> 金幣{a.highBidder && <span className="good"> (你是最高出價者)</span>}</div>
                 <div className="small muted">{a.bidCount} 次出價 · 剩 {list && <Timer endsAt={a.endsAt} serverTime={list.serverTime} loadedAt={loadedAt} />}</div>
                 {a.mine ? (

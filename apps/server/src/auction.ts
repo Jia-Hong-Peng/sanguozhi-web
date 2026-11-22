@@ -9,6 +9,7 @@ import {
   SLOTS,
   type Item,
 } from '@sgz/core';
+import { feedLines } from '@sgz/data';
 import { GameError } from './errors';
 import type { Game } from './game';
 import type { MailService } from './mail';
@@ -54,12 +55,14 @@ export class AuctionService {
     if (Number(res.changes) !== 1) return;
     if (a.high_bidder) {
       const { sellerGets } = auctionSaleSplit(a.current_bid, this.g.cfg);
-      this.mail.send(a.seller_id, { kind: 'gold', gold: sellerGets, note: `拍賣成交:${item.name},成交價 ${a.current_bid},扣除手續費後所得 ${sellerGets} 金幣` });
-      this.mail.send(a.high_bidder, { kind: 'item', item, note: `競標成功:${item.name}(出價 ${a.current_bid} 金幣)` });
-      this.guard.record(a.seller_id, a.high_bidder, a.current_bid);
+      // NPC 不收信:NPC 賣家的所得與 NPC 得標的物品直接消失(NPC 的錢包是無底的)
+      if (!this.g.isNpc(a.seller_id)) this.mail.send(a.seller_id, { kind: 'gold', gold: sellerGets, note: `拍賣成交:${item.name},成交價 ${a.current_bid},扣除手續費後所得 ${sellerGets} 金幣` });
+      if (!this.g.isNpc(a.high_bidder)) this.mail.send(a.high_bidder, { kind: 'item', item, note: `競標成功:${item.name}(出價 ${a.current_bid} 金幣)` });
+      else this.g.addFeed('auction', feedLines.win((this.g.db.prepare('SELECT name FROM characters WHERE id = ?').get(a.high_bidder) as { name: string }).name, item.name, a.current_bid));
+      if (!this.g.isNpc(a.seller_id) && !this.g.isNpc(a.high_bidder)) this.guard.record(a.seller_id, a.high_bidder, a.current_bid);
       this.g.events.emit({ type: 'AuctionSold', characterId: a.seller_id });
     } else {
-      this.mail.send(a.seller_id, { kind: 'item', item, note: `流標:${item.name} 沒有人出價,物品已退回` });
+      if (!this.g.isNpc(a.seller_id)) this.mail.send(a.seller_id, { kind: 'item', item, note: `流標:${item.name} 沒有人出價,物品已退回` });
     }
   }
 
@@ -70,6 +73,7 @@ export class AuctionService {
       item,
       sellerId: r.seller_id as string,
       sellerName: (r.seller_name ?? '') as string,
+      sellerNpc: this.g.isNpc(r.seller_id),
       startPrice: r.start_price as number,
       buyoutPrice: (r.buyout_price ?? null) as number | null,
       currentBid: r.current_bid as number,
@@ -182,7 +186,7 @@ export class AuctionService {
       if (a.status !== 'active') throw new GameError('ENDED', '這場拍賣已經結束了');
       const now = this.g.now();
       if (a.seller_id === characterId) throw new GameError('OWN_AUCTION', '不能競標自己的拍賣');
-      if (a.high_bidder !== characterId) this.guard.check(a.seller_id, characterId, auctionId);
+      if (a.high_bidder !== characterId && !this.g.isNpc(a.seller_id)) this.guard.check(a.seller_id, characterId, auctionId);
       let price = want;
       const buyout: number | null = a.buyout_price;
       const isBuyout = buyout !== null && price >= buyout;

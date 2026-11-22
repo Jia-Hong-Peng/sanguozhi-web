@@ -28,6 +28,7 @@ export class MarketService {
       price: r.price as number,
       unitPrice: Math.round((r.price / r.qty) * 100) / 100,
       sellerName: (r.seller_name ?? '') as string,
+      sellerNpc: this.g.isNpc(r.seller_id),
       mine: r.seller_id === me,
       createdAt: r.created_at as number,
     };
@@ -92,7 +93,8 @@ export class MarketService {
       const r = this.g.db.prepare('SELECT * FROM market_listings WHERE id = ?').get(id) as Row | undefined;
       if (!r) throw new GameError('NOT_FOUND', '找不到這筆上架', 404);
       if (r.seller_id === characterId) throw new GameError('OWN_LISTING', '不能買自己的上架');
-      this.guard.check(r.seller_id, characterId);
+      const npcSeller = this.g.isNpc(r.seller_id);
+      if (!npcSeller) this.guard.check(r.seller_id, characterId);
       // 條件更新:同一筆只會被一個人買到;後面任何一步失敗,整筆交易回滾
       const sold = this.g.db.prepare("UPDATE market_listings SET status = 'sold', buyer_id = ?, settled_at = ? WHERE id = ? AND status = 'active'").run(characterId, this.g.now(), id);
       if (Number(sold.changes) !== 1) throw new GameError('GONE', '這筆已經被買走或下架了', 409);
@@ -100,8 +102,8 @@ export class MarketService {
       if (Number(pay.changes) !== 1) throw new GameError('NOT_ENOUGH_GOLD', `金幣不足,需要 ${r.price} 金幣`);
       this.g.addMaterials(characterId, { [r.kind]: r.qty });
       const { sellerGets } = auctionSaleSplit(r.price, { ...this.g.cfg, auction: { ...this.g.cfg.auction, saleFeePct: this.g.cfg.market.saleFeePct } });
-      this.mail.send(r.seller_id, { kind: 'gold', gold: sellerGets, note: `市集成交:${MATERIAL_NAMES[r.kind as MaterialKind]} ×${r.qty},售價 ${r.price},扣除手續費後所得 ${sellerGets} 金幣` });
-      this.guard.record(r.seller_id, characterId, r.price);
+      if (!npcSeller) this.mail.send(r.seller_id, { kind: 'gold', gold: sellerGets, note: `市集成交:${MATERIAL_NAMES[r.kind as MaterialKind]} ×${r.qty},售價 ${r.price},扣除手續費後所得 ${sellerGets} 金幣` });
+      if (!npcSeller) this.guard.record(r.seller_id, characterId, r.price);
       return { ok: true };
     });
     return { character: this.g.getOverview(characterId), ...this.browse(characterId) };

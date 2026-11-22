@@ -103,6 +103,17 @@ export class Game {
     return Number(r.value);
   }
 
+  isNpc(characterId: string): boolean {
+    const r = this.db.prepare('SELECT is_npc FROM characters WHERE id = ?').get(characterId) as Row | undefined;
+    return r?.is_npc === 1;
+  }
+
+  /** 寫一則江湖傳聞,並只保留最近的幾筆。 */
+  addFeed(kind: string, text: string): void {
+    this.db.prepare('INSERT INTO world_feed (at, kind, text) VALUES (?, ?, ?)').run(this.now(), kind, text);
+    this.db.prepare('DELETE FROM world_feed WHERE id <= (SELECT MAX(id) FROM world_feed) - ?').run(this.cfg.npc.feedMax);
+  }
+
   // ---------------------------------------------------------------- 帳號
 
   register(username: string, password: string): { token: string } {
@@ -125,7 +136,7 @@ export class Game {
   login(username: string, password: string): { token: string } {
     const acc = this.db.prepare('SELECT * FROM accounts WHERE username = ?').get(String(username)) as Row | undefined;
     const fail = () => new GameError('BAD_LOGIN', '帳號或密碼錯誤', 401);
-    if (!acc) throw fail();
+    if (!acc || !acc.pass_hash) throw fail(); // NPC 的帳號沒有密碼,不能登入
     const hash = scryptSync(String(password), acc.salt, 64);
     const expected = Buffer.from(acc.pass_hash, 'hex');
     if (hash.length !== expected.length || !timingSafeEqual(hash, expected)) throw fail();

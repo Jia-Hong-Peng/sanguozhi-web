@@ -321,6 +321,20 @@ const MIGRATIONS: Array<{ version: number; sql: string }> = [
       CREATE INDEX trade_log_pair ON trade_log(seller_id, buyer_id, at);
     `,
   },
+  {
+    version: 6,
+    sql: `
+      ALTER TABLE characters ADD COLUMN is_npc INTEGER NOT NULL DEFAULT 0;
+
+      -- 江湖傳聞:NPC 與世界發生的事,首頁顯示最近幾筆
+      CREATE TABLE world_feed (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        at INTEGER NOT NULL,
+        kind TEXT NOT NULL,
+        text TEXT NOT NULL
+      );
+    `,
+  },
 ];
 
 export type Db = DatabaseSync;

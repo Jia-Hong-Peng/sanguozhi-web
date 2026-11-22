@@ -7,6 +7,7 @@ export interface AuctionView {
   item: Item;
   sellerId: string;
   sellerName: string;
+  sellerNpc: boolean;
   startPrice: number;
   buyoutPrice: number | null;
   currentBid: number;
@@ -76,6 +77,7 @@ export interface GuildMember {
   donated: number;
   joinedAt: number;
   isMe: boolean;
+  npc: boolean;
 }
 
 export interface MyGuild {
@@ -122,6 +124,12 @@ export interface BoardEntry {
   guild: string | null;
   value: number;
   isMe: boolean;
+  npc?: boolean;
+}
+
+export interface FeedView {
+  serverTime: number;
+  feed: Array<{ at: number; kind: string; text: string }>;
 }
 
 export interface BoardView {

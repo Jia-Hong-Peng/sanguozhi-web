@@ -31,6 +31,10 @@ export interface AppOptions {
   /** 前端建置輸出;存在才會提供靜態檔案 */
   webDist?: string;
   logger?: boolean;
+  /** 對外開放時開啟:登入與註冊依來源 IP 限流。測試預設關閉。 */
+  authRateLimit?: { loginPerMinute: number; registerPerHour: number };
+  /** 放在反向代理後面時設為 true,才會用 X-Forwarded-For 取得真實來源 IP */
+  trustProxy?: boolean;
 }
 
 export interface BuiltApp {
@@ -62,7 +66,32 @@ export async function buildApp(opts: AppOptions): Promise<BuiltApp> {
   const board = new LeaderboardService(game);
   const daily = new DailyService(game);
   const jade = new JadeService(game, consumablesSvc);
-  const app = Fastify({ logger: opts.logger ?? false });
+  const app = Fastify({ logger: opts.logger ?? false, trustProxy: opts.trustProxy ?? false });
+
+  // 登入、註冊限流(固定視窗,記在記憶體裡;重啟會清空)
+  if (opts.authRateLimit) {
+    const lim = opts.authRateLimit;
+    const hits = new Map<string, { n: number; resetAt: number }>();
+    app.addHook('onRequest', async (req, reply) => {
+      const path = req.url.split('?')[0];
+      if (req.method !== 'POST' || (path !== '/api/auth/login' && path !== '/api/auth/register')) return;
+      const reg = path === '/api/auth/register';
+      const key = `${reg ? 'r' : 'l'}:${req.ip}`;
+      const windowMs = reg ? 3_600_000 : 60_000;
+      const max = reg ? lim.registerPerHour : lim.loginPerMinute;
+      const now = Date.now();
+      let h = hits.get(key);
+      if (!h || h.resetAt <= now) {
+        h = { n: 0, resetAt: now + windowMs };
+        hits.set(key, h);
+        if (hits.size > 10_000) for (const [k, v] of hits) if (v.resetAt <= now) hits.delete(k);
+      }
+      h.n++;
+      if (h.n > max) {
+        return reply.status(429).header('retry-after', String(Math.ceil((h.resetAt - now) / 1000))).send({ error: { code: 'RATE_LIMITED', message: '嘗試次數太多,請稍後再試' } });
+      }
+    });
+  }
 
   app.setErrorHandler((err, _req, reply) => {
     if (err instanceof GameError) {

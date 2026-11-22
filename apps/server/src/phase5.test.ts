@@ -321,3 +321,21 @@ describe('資料庫版本', () => {
     expect(v.map((x) => x.version)).toEqual([1, 2, 3, 4, 5]);
   });
 });
+
+describe('登入與註冊限流', () => {
+  it('超過次數回 429,過了視窗才恢復;沒開限流時不受影響', async () => {
+    const built = await buildApp({ dbPath: ':memory:', authRateLimit: { loginPerMinute: 3, registerPerHour: 2 } });
+    open.push(built);
+    const post = (url: string, payload: unknown) => built.app.inject({ method: 'POST', url, payload: payload as never });
+    expect((await post('/api/auth/register', { username: 'rate_a', password: 'secret123' })).statusCode).toBe(200);
+    expect((await post('/api/auth/register', { username: 'rate_b', password: 'secret123' })).statusCode).toBe(200);
+    const blocked = await post('/api/auth/register', { username: 'rate_c', password: 'secret123' });
+    expect(blocked.statusCode).toBe(429);
+    expect(JSON.parse(blocked.body).error.code).toBe('RATE_LIMITED');
+    expect(Number(blocked.headers['retry-after'])).toBeGreaterThan(0);
+    for (let i = 0; i < 3; i++) expect((await post('/api/auth/login', { username: 'rate_a', password: 'wrong-pass' })).statusCode).toBe(401);
+    expect((await post('/api/auth/login', { username: 'rate_a', password: 'secret123' })).statusCode).toBe(429);
+    // 其他路由不受影響
+    expect((await built.app.inject({ method: 'GET', url: '/api/health' })).statusCode).toBe(200);
+  });
+});

@@ -19,6 +19,8 @@ const { app } = await buildApp({
   config: { ...balance, gameSpeed: speed },
   webDist: resolve(root, 'apps/web/dist'),
   logger: true,
+  trustProxy: process.env.TRUST_PROXY === '1',
+  authRateLimit: process.env.AUTH_RATE_LIMIT === '0' ? undefined : { loginPerMinute: Number(process.env.LOGIN_PER_MINUTE ?? 20), registerPerHour: Number(process.env.REGISTER_PER_HOUR ?? 10) },
 });
 
 await app.listen({ port, host });

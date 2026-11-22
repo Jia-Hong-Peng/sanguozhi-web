@@ -96,6 +96,7 @@ npm run dev
 | [docs/BALANCING.md](docs/BALANCING.md) | 初始平衡數值、公式、模擬驗收標準 |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | 技術選型、模組劃分、資料模型、測試策略 |
 | [docs/DATA_REFERENCE.md](docs/DATA_REFERENCE.md) | 數值參考筆記:只留統計觀察,不收錄原始資料 |
+| [docs/DEPLOY.md](docs/DEPLOY.md) | 部署與試玩:環境變數、Docker、備份、上線前檢查 |
 | [docs/ART_DIRECTION.md](docs/ART_DIRECTION.md) | 美術方向:風格、場景清單、製作方式與授權原則 |
 
 ## 設計原則

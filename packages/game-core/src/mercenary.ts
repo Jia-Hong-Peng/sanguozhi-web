@@ -14,7 +14,7 @@ export const GRADES = ['C', 'B', 'A', 'S'] as const;
 export type Grade = (typeof GRADES)[number];
 export const GRADE_NAMES: Record<Grade, string> = { C: '庸才', B: '良才', A: '英才', S: '奇才' };
 const GRADE_WEIGHT: Record<Grade, number> = { C: 50, B: 28, A: 16, S: 6 };
-const GRADE_POWER: Record<Grade, number> = { C: 0.92, B: 1, A: 1.08, S: 1.18 };
+const GRADE_POWER: Record<Grade, number> = { C: 0.97, B: 1.04, A: 1.1, S: 1.2 };
 const GRADE_COST: Record<Grade, number> = { C: 0.8, B: 1, A: 1.4, S: 2.2 };
 
 export function rollGrade(rng: Rng): Grade {

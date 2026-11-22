@@ -13,6 +13,7 @@ const lib = await import('./lib');
 import {
   buildEnemyUnit,
   buildMercenaryUnit,
+  rollGrade,
   buildPlayerCombatant,
   createRng,
   generateItem,
@@ -51,7 +52,7 @@ function runDungeon(dIdx: number, playerLevel: number, snap: Snapshot, mode: Mod
   const d = dungeons[dIdx]!;
   const rng = createRng(seed);
   const runLevel = clamp(playerLevel, d.minLevel, d.minLevel + cfg.dungeon.levelSpan);
-  const mercs: Mercenary[] = mode === 'solo' ? [] : ROLES.map((role) => ({ id: role, name: role, role, level: Math.max(1, playerLevel - 1), exp: 0, priority: role === 'dps' ? 'weakest' : 'random' }));
+  const mercs: Mercenary[] = mode === 'solo' ? [] : ROLES.map((role) => ({ id: role, name: role, role, level: Math.max(1, playerLevel - 1), exp: 0, priority: role === 'dps' ? 'weakest' : 'random', ...(process.env.GRADES ? { grade: rollGrade(createRng(seed * 31 + role.length)) } : {}) }));
   const eq = (m: Mercenary): Equipped => (mode === 'geared' ? gear(m.level, 'uncommon', seed + m.role.length) : {});
   const player = buildPlayerCombatant({ name: 'p', level: playerLevel, trained: snap.trained, equipped: snap.equipped }, cfg);
   let playerHp = player.maxHp;

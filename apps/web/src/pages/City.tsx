@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { api, type CharacterView } from '../api';
 import type { ActivityReward, CityView, ClaimedReward } from '../api7';
 import { Scene } from '../components/Art';
+import { Care } from '../components/Care';
 import { formatDuration, useAction, useGame, useTick } from '../game';
 
 const rewardText = (r: ActivityReward): string => {
@@ -127,6 +128,8 @@ export function City() {
           <a className="btn" href="#/intrigue">謀略</a>
         </div>
       </section>
+
+      <Care />
 
       <section className="panel">
         <h2>我的安排</h2>

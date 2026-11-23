@@ -26,6 +26,7 @@ import { CityLifeService } from './citylife';
 import { CitySocialService } from './citysocial';
 import { HistoryService } from './history';
 import { StoryQuestService } from './storyquests';
+import { CareService } from './care';
 import { IntrigueService } from './intrigue';
 import { StrategyService } from './strategy';
 import { WarService } from './war';
@@ -80,6 +81,7 @@ export async function buildApp(opts: AppOptions): Promise<BuiltApp> {
   intrigue.seed();
   const history = new HistoryService(game);
   const story = new StoryQuestService(game);
+  const care = new CareService(game);
   const citySocial = new CitySocialService(game, history);
   const cityLife = new CityLifeService(game, strategy, citySocial, travel, history, story);
   const npc = opts.npc ? new NpcService(game, mail, strategy, war) : null;
@@ -285,6 +287,9 @@ export async function buildApp(opts: AppOptions): Promise<BuiltApp> {
   app.post('/api/guild/war/challenge', async (req) => guildWar.challenge(charId(req), String(body(req).guildId ?? ''), idem(req)));
   app.get('/api/guild/wars/:id', async (req) => guildWar.report(charId(req), (req.params as { id: string }).id));
   app.get('/api/city', async (req) => cityLife.view(charId(req)));
+  app.get('/api/city/care', async (req) => care.view(charId(req)));
+  app.post('/api/city/care/clinic', async (req) => care.clinic(charId(req), Number(body(req).pct), idem(req)));
+  app.post('/api/city/care/inn', async (req) => care.inn(charId(req), idem(req)));
   app.post('/api/city/activity', async (req) => cityLife.start(charId(req), String(body(req).kind ?? ''), Number(body(req).hours), idem(req)));
   app.post('/api/city/activity/claim', async (req) => cityLife.claim(charId(req), idem(req)));
   app.post('/api/city/activity/cancel', async (req) => cityLife.cancel(charId(req), idem(req)));

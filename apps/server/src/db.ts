@@ -565,6 +565,13 @@ const MIGRATIONS: Array<{ version: number; sql: string }> = [
       ALTER TABLE story_quests ADD COLUMN choice TEXT;
     `,
   },
+  {
+    version: 15,
+    sql: `
+      -- 客棧:上次住宿時間(冷卻用)
+      ALTER TABLE characters ADD COLUMN inn_at INTEGER;
+    `,
+  },
 ];
 
 export type Db = DatabaseSync;

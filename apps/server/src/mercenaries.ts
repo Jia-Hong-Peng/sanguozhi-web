@@ -107,7 +107,7 @@ export class MercenaryService {
         serverTime: this.g.now(),
         unlocked,
         minLevel: cfg.mercenary.minLevel,
-        maxRoster: cfg.mercenary.maxRoster + (r.roster_bonus as number),
+        maxRoster: cfg.mercenary.maxRoster + (r.roster_bonus as number) + this.g.rankPerks(characterId).rosterBonus,
         maxParty: cfg.mercenary.maxParty,
         roster,
         candidates: pool.candidates.map((c) => ({ ...c, roleName: ROLE_NAMES[c.role], gradeName: GRADE_NAMES[c.grade ?? 'B'], grade: c.grade ?? 'B', cost: hireCost(c.level, cfg, c.grade) })),
@@ -126,7 +126,7 @@ export class MercenaryService {
       const cand = pool.candidates.find((c) => c.id === candidateId);
       if (!cand) throw new GameError('NOT_FOUND', '這位人選已經被招走或離開了', 404);
       const count = (this.g.db.prepare('SELECT COUNT(*) AS n FROM mercenaries WHERE character_id = ?').get(characterId) as { n: number }).n;
-      const cap = cfg.mercenary.maxRoster + (r.roster_bonus as number);
+      const cap = cfg.mercenary.maxRoster + (r.roster_bonus as number) + this.g.rankPerks(characterId).rosterBonus;
       if (count >= cap) throw new GameError('ROSTER_FULL', `最多只能帶 ${cap} 名部將`);
       const cost = hireCost(cand.level, cfg, cand.grade);
       const pay = this.g.db.prepare('UPDATE characters SET gold = gold - ? WHERE id = ? AND gold >= ?').run(cost, characterId, cost);

@@ -1,7 +1,7 @@
 /** 遊戲事件。任務、成就、統計都訂閱這些事件,不被 UI 或戰鬥程式直接呼叫。 */
 export type GameEvent =
   | { type: 'MonsterDefeated'; characterId: string; enemyId: string; boss: boolean }
-  | { type: 'BattleWon'; characterId: string; source: 'expedition' | 'arena' | 'dungeon' }
+  | { type: 'BattleWon'; characterId: string; source: 'expedition' | 'arena' | 'dungeon' | 'war' }
   | { type: 'ExpeditionCompleted'; characterId: string }
   | { type: 'ItemObtained'; characterId: string; count: number }
   | { type: 'LevelReached'; characterId: string; level: number }

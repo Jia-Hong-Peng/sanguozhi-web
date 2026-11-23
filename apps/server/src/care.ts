@@ -15,7 +15,7 @@ export class CareService {
   ) {}
 
   /** 關隘進行中時,隊伍裡各部將的生命與各檔位的治療量(生命只存在關隘進行中)。 */
-  private party(characterId: string, fight: number) {
+  private party(characterId: string, fight: number, discount: number) {
     const run = this.g.db.prepare('SELECT party FROM dungeon_runs WHERE character_id = ?').get(characterId) as Row | undefined;
     if (!run) return null;
     const saved = JSON.parse(run.party as string) as Array<{ mercId: string; hp: number }>;
@@ -35,7 +35,7 @@ export class CareService {
         heal += h;
         cost += (h / u.maxHp) * fight * C.partyGoldFights;
       }
-      return { pct, heal, cost: heal > 0 ? Math.max(1, Math.round(cost)) : 0 };
+      return { pct, heal, cost: heal > 0 ? this.g.discounted(Math.max(1, Math.round(cost)), discount) : 0 };
     });
     return { members, steps };
   }
@@ -49,17 +49,18 @@ export class CareService {
     const C = this.g.cfg.care;
     const fight = goldPerFight(r.level as number, this.g.cfg);
     const cityId = r.city_id as string;
+    const discount = this.g.rankPerks(r.id as string, r.city_id as string).discount;
     const atHome = (r.home_city ? r.home_city === cityId : cityId === startCityId) as boolean;
     const missing = Math.max(0, live.max - live.hp.hp);
     const clinic = C.clinicSteps.map((pct) => {
       const heal = Math.max(0, Math.min(live.max, Math.round(live.max * pct)) - Math.round(live.hp.hp));
-      const cost = heal <= 0 ? 0 : Math.max(1, Math.round((heal / live.max) * fight * C.clinicGoldFights));
+      const cost = heal <= 0 ? 0 : this.g.discounted(Math.max(1, Math.round((heal / live.max) * fight * C.clinicGoldFights)), discount);
       return { pct, heal, cost };
     });
     const innHeal = Math.min(missing, Math.round(live.max * C.innHealPct));
-    const innCost = atHome ? 0 : Math.max(1, Math.round(fight * C.innGoldFights));
+    const innCost = atHome ? 0 : this.g.discounted(Math.max(1, Math.round(fight * C.innGoldFights)), discount);
     const innReadyAt = r.inn_at ? (r.inn_at as number) + this.innCooldownMs() : 0;
-    return { live, clinic, innHeal, innCost, atHome, innReadyAt, cityId };
+    return { live, clinic, innHeal, innCost, atHome, innReadyAt, cityId, discount };
   }
 
   view(characterId: string) {
@@ -75,7 +76,8 @@ export class CareService {
         maxHp: s.live.max,
         gold: r.gold as number,
         clinic: s.clinic,
-        party: this.party(characterId, goldPerFight(r.level as number, this.g.cfg)),
+        discount: s.discount,
+        party: this.party(characterId, goldPerFight(r.level as number, this.g.cfg), this.g.rankPerks(characterId, r.city_id as string).discount),
         inn: {
           cost: s.innCost,
           free: s.atHome,
@@ -114,7 +116,7 @@ export class CareService {
       this.g.settleTravel(characterId);
       const r = this.g.loadChar(characterId);
       this.g.requireInCity(r);
-      const p = this.party(characterId, goldPerFight(r.level as number, this.g.cfg));
+      const p = this.party(characterId, goldPerFight(r.level as number, this.g.cfg), this.g.rankPerks(characterId, r.city_id as string).discount);
       if (!p) throw new GameError('NO_RUN', '部將只有在關隘中才會受傷');
       const step = p.steps.find((c) => c.pct === pct);
       if (!step) throw new GameError('BAD_REQUEST', '沒有這個療程', 400);

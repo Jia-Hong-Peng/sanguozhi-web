@@ -190,6 +190,7 @@ export class StrategyService {
             salaryReadyAt,
             salaryAvailable: now >= salaryReadyAt,
             canDeclare: idx >= cfg.strategy.war.declareRank,
+            perks: this.g.rankPerks(characterId, cs.cityId),
           }
         : null,
       canJoin: !mem && !cs.traveling && r.level >= cfg.strategy.joinMinLevel && now >= rejoinAt,

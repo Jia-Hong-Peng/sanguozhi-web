@@ -68,6 +68,7 @@ export interface HallView {
     salaryReadyAt: number;
     salaryAvailable: boolean;
     canDeclare: boolean;
+    perks: { rank: number; rosterBonus: number; discount: number; discountAtRank: number; ownCity: boolean };
   } | null;
   canJoin: boolean;
   joinBlock: string | null;

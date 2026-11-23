@@ -122,6 +122,28 @@ export class Game {
   }
 
   /** 仕官的勢力與官階(沒有仕官就是 null)。 */
+  /** 官階特權:部將名額、在自己勢力的城池的折扣。沒仕官的人沒有特權(但也不受任何限制)。 */
+  rankPerks(characterId: string, cityId?: string) {
+    const m = this.db.prepare('SELECT faction_id, contribution FROM faction_members WHERE character_id = ?').get(characterId) as Row | undefined;
+    if (!m) return { rank: 0, rosterBonus: 0, discount: 0, discountAtRank: 0, ownCity: false };
+    const idx = rankIndex(m.contribution, this.cfg);
+    const city = cityId ? (this.db.prepare('SELECT faction_id FROM city_state WHERE city_id = ?').get(cityId) as Row | undefined) : undefined;
+    const ownCity = !!city && city.faction_id === m.faction_id;
+    const M = this.cfg.merit;
+    return {
+      rank: idx,
+      rosterBonus: Math.floor(idx / 2) * M.rosterPerTwoRanks,
+      discount: ownCity ? Math.min(M.discountCap, idx * M.discountPerRank) : 0,
+      discountAtRank: Math.min(M.discountCap, idx * M.discountPerRank),
+      ownCity,
+    };
+  }
+
+  /** 套用官階折扣(至少 1 金幣,免費的維持免費)。 */
+  discounted(price: number, discount: number): number {
+    return price <= 0 ? 0 : Math.max(1, Math.round(price * (1 - discount)));
+  }
+
   factionBrief(characterId: string): { id: string; name: string; rank: string; contribution: number } | null {
     const m = this.db.prepare('SELECT faction_id, contribution FROM faction_members WHERE character_id = ?').get(characterId) as Row | undefined;
     if (!m) return null;
@@ -420,6 +442,7 @@ export class Game {
       // 與 points.action 相同(舊版的政務點數已併入行動力),保留給天下相關頁面使用
       gov: { current: live.ap.points, max: this.cfg.points.action.max, msToNext: msToNextPoint(live.ap, now, this.cfg) },
       faction: this.factionBrief(characterId),
+      perks: this.rankPerks(characterId, cs.cityId),
       city: { id: city.id, name: city.name },
       travel: cs.traveling ? { to: cs.to, toName: cities.find((c) => c.id === cs.to)?.name ?? '', arrivesAt: cs.arrivesAt } : null,
       rank: rankOf(r.fame).name,

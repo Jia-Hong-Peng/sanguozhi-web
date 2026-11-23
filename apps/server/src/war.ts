@@ -327,7 +327,7 @@ export class WarService {
         const col = side === 'attacker' ? 'atk_bonus' : 'def_bonus';
         const cur = (this.g.db.prepare(`SELECT ${col} AS v FROM wars WHERE id = ?`).get(warId) as { v: number }).v;
         this.g.db.prepare(`UPDATE wars SET ${col} = ? WHERE id = ?`).run(warBonusAfterFight(cur, cfg), warId);
-        this.g.events.emit({ type: 'BattleWon', characterId, source: 'dungeon' });
+        this.g.events.emit({ type: 'BattleWon', characterId, source: 'war' });
       }
       this.g.db
         .prepare('INSERT INTO war_fights (war_id, character_id, side, fights, wins) VALUES (?, ?, ?, 1, ?) ON CONFLICT(war_id, character_id) DO UPDATE SET fights = fights + 1, wins = wins + excluded.wins')

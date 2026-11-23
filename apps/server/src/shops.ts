@@ -83,7 +83,7 @@ export class ShopService {
             kind: c.kind,
             name: c.name,
             description: c.description,
-            price: consumablePrice(c, r.level, this.g.cfg),
+            price: this.g.discounted(consumablePrice(c, r.level, this.g.cfg), this.g.rankPerks(characterId, cityId).discount),
             owned: have[c.kind] ?? 0,
           })),
         };
@@ -95,7 +95,7 @@ export class ShopService {
         city: { id: city.id, name: city.name },
         serverTime: now,
         refreshAt: st.refreshAt as number | null,
-        items: st.items.map((item) => ({ item, price: itemPrice(item, this.g.cfg), levelOk: r.level >= item.levelReq })),
+        items: st.items.map((item) => ({ item, price: this.g.discounted(itemPrice(item, this.g.cfg), this.g.rankPerks(characterId, cityId).discount), levelOk: r.level >= item.levelReq })),
         consumables: [] as Array<{ kind: string; name: string; description: string; price: number; owned: number }>,
       };
     });
@@ -110,7 +110,7 @@ export class ShopService {
       const st = this.ensureStock(characterId, cityId, merchant, r.level);
       const item = st.items.find((i) => i.id === itemId);
       if (!item) throw new GameError('SOLD_OUT', '這件商品已經賣掉或下架了', 404);
-      const price = itemPrice(item, this.g.cfg);
+      const price = this.g.discounted(itemPrice(item, this.g.cfg), this.g.rankPerks(characterId, cityId).discount);
       const cell = firstFreeCell(this.g.bagCells(this.g.loadItems(characterId)), this.g.cfg);
       if (!cell) throw new GameError('BAG_FULL', '背包已滿');
       const pay = this.g.db.prepare('UPDATE characters SET gold = gold - ? WHERE id = ? AND gold >= ?').run(price, characterId, price);
@@ -132,11 +132,11 @@ export class ShopService {
     if (!Number.isFinite(n) || n < 1 || n > this.g.cfg.consumables.stackMax) throw new GameError('BAD_COUNT', '數量不正確');
     this.g.run(characterId, key, () => {
       const r = this.g.loadChar(characterId);
-      this.g.requireInCity(r);
+      const buyCity = this.g.requireInCity(r);
       this.g.settleTravel(characterId);
       const owned = this.consumablesSvc.counts(characterId)[kind] ?? 0;
       if (owned + n > this.g.cfg.consumables.stackMax) throw new GameError('STACK_FULL', `最多只能帶 ${this.g.cfg.consumables.stackMax} 個`);
-      const total = consumablePrice(def, r.level, this.g.cfg) * n;
+      const total = this.g.discounted(consumablePrice(def, r.level, this.g.cfg), this.g.rankPerks(characterId, buyCity).discount) * n;
       const pay = this.g.db.prepare('UPDATE characters SET gold = gold - ? WHERE id = ? AND gold >= ?').run(total, characterId, total);
       if (Number(pay.changes) !== 1) throw new GameError('NOT_ENOUGH_GOLD', `金幣不足,需要 ${total} 金幣`);
       this.consumablesSvc.add(characterId, kind, n);

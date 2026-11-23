@@ -27,6 +27,7 @@ import { CitySocialService } from './citysocial';
 import { HistoryService } from './history';
 import { StoryQuestService } from './storyquests';
 import { CareService } from './care';
+import { MeritService } from './merit';
 import { IntrigueService } from './intrigue';
 import { StrategyService } from './strategy';
 import { WarService } from './war';
@@ -82,6 +83,7 @@ export async function buildApp(opts: AppOptions): Promise<BuiltApp> {
   const history = new HistoryService(game);
   const story = new StoryQuestService(game);
   const care = new CareService(game, mercSvc);
+  new MeritService(game);
   const citySocial = new CitySocialService(game, history);
   const cityLife = new CityLifeService(game, strategy, citySocial, travel, history, story);
   const npc = opts.npc ? new NpcService(game, mail, strategy, war) : null;

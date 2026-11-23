@@ -8,6 +8,7 @@ interface CareView {
   hp: number;
   maxHp: number;
   gold: number;
+  discount: number;
   clinic: Array<{ pct: number; heal: number; cost: number }>;
   party: { members: Array<{ mercId: string; name: string; hp: number; maxHp: number }>; steps: Array<{ pct: number; heal: number; cost: number }> } | null;
   inn: { cost: number; free: boolean; heal: number; ap: number; msLeft: number };
@@ -52,7 +53,7 @@ export function Care() {
   return (
     <section className="panel">
       <h2 style={{ marginTop: 0 }}>醫館與客棧</h2>
-      <div className="small muted">生命 {data.hp} / {data.maxHp} · 金幣 {data.gold.toLocaleString()}。生命本來就會隨時間慢慢回復,急的時候可以花錢。</div>
+      <div className="small muted">生命 {data.hp} / {data.maxHp} · 金幣 {data.gold.toLocaleString()}。生命本來就會隨時間慢慢回復,急的時候可以花錢。{data.discount > 0 && `(官階折扣 ${Math.round(data.discount * 100)}%)`}</div>
       {error && <div className="error">{error}</div>}
       {msg && <div className="notice-travel small">{msg}</div>}
       <h3>醫館(立刻見效)</h3>

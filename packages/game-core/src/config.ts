@@ -424,6 +424,19 @@ export interface BalanceConfig {
     /** 行程日誌最多回傳幾筆 */
     logShow: number;
   };
+  /** 戰功與官階特權:戰鬥勝利替所屬勢力累積戰功(= 官階的貢獻值),官階帶來實際好處 */
+  merit: {
+    expeditionWin: number;
+    arenaWin: number;
+    dungeonStageWin: number;
+    dungeonClear: number;
+    bossKill: number;
+    /** 每 2 個官階多幾個部將名額 */
+    rosterPerTwoRanks: number;
+    /** 在自己勢力的城池,商店、醫館、客棧每個官階折扣幾成,上限 */
+    discountPerRank: number;
+    discountCap: number;
+  };
   /** 醫館與客棧:花金幣補血 */
   care: {
     /** 醫館:治療到「最大生命的幾成」可選的檔位 */

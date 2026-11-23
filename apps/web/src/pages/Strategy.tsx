@@ -84,6 +84,9 @@ export function Hall() {
               <b>{m.factionName}</b>(君主 {m.lord}) · 官階 <b>{m.rank}</b> · 貢獻 {m.contribution.toLocaleString()}
               {m.next && <span className="muted small">(升{m.next.name}需要 {m.next.contribution.toLocaleString()})</span>}
             </div>
+            <div className="small muted">
+              戰功:出征、擂台、關隘的勝利也會替{m.factionName}累積貢獻。官階特權:部將名額 +{m.perks.rosterBonus};在{m.factionName}的城池,商店、醫館與客棧折扣 {Math.round(m.perks.discountAtRank * 100)}%{m.perks.ownCity ? '(這座城正適用)' : ''}。
+            </div>
             <div className="row">
               <span>薪俸 <b>{m.salary.toLocaleString()}</b> 金幣 / 天,由勢力府庫支付</span>
               <button className="btn primary" disabled={busy || !m.salaryAvailable} onClick={() => void act('/api/hall/salary', undefined, (r) => `領到薪俸 ${r.paid.toLocaleString()} 金幣。`)}>

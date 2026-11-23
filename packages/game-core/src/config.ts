@@ -402,6 +402,20 @@ export interface BalanceConfig {
     npcStayHours: number;
     /** 同城名冊最多列出幾位真人 */
     rosterMax: number;
+    chatMax: number;
+    chatCooldownSeconds: number;
+    chatKeep: number;
+    chatShow: number;
+    /** 結伴:伴侶在同一座城時,行程獎勵加成 */
+    companionBonus: number;
+    inviteMinutes: number;
+    /** 切磋:同一對手冷卻(分鐘)、每日上限、經驗比例與敗者係數、NPC 對手的縮放範圍 */
+    sparCooldownMinutes: number;
+    sparDailyMax: number;
+    sparExpPct: number;
+    sparLossFactor: number;
+    sparNpcMin: number;
+    sparNpcMax: number;
   };
   inventory: { pages: number; cols: number; rows: number };
   start: { gold: number; jade: number };

@@ -483,6 +483,46 @@ const MIGRATIONS: Array<{ version: number; sql: string }> = [
       CREATE INDEX characters_city ON characters(city_id);
     `,
   },
+  {
+    version: 11,
+    sql: `
+      -- 同城互動:城內聊天、結伴、切磋
+      CREATE TABLE city_messages (
+        id TEXT PRIMARY KEY,
+        city_id TEXT NOT NULL,
+        character_id TEXT NOT NULL REFERENCES characters(id),
+        text TEXT NOT NULL,
+        created_at INTEGER NOT NULL
+      );
+      CREATE INDEX city_messages_city ON city_messages(city_id, created_at);
+
+      -- 結伴:雙向各一列,所以每個人最多一位伴侶
+      CREATE TABLE companions (
+        character_id TEXT PRIMARY KEY REFERENCES characters(id),
+        partner_id TEXT NOT NULL UNIQUE REFERENCES characters(id),
+        since INTEGER NOT NULL
+      );
+      CREATE TABLE companion_invites (
+        from_id TEXT NOT NULL REFERENCES characters(id),
+        to_id TEXT NOT NULL REFERENCES characters(id),
+        created_at INTEGER NOT NULL,
+        PRIMARY KEY (from_id, to_id)
+      );
+
+      -- 切磋紀錄(用來冷卻、每日上限與雙方的歷史)
+      CREATE TABLE spars (
+        id TEXT PRIMARY KEY,
+        a_id TEXT NOT NULL REFERENCES characters(id),
+        b_id TEXT,
+        b_name TEXT NOT NULL,
+        a_won INTEGER NOT NULL,
+        battle_id TEXT,
+        created_at INTEGER NOT NULL
+      );
+      CREATE INDEX spars_a ON spars(a_id, created_at);
+      CREATE INDEX spars_b ON spars(b_id, created_at);
+    `,
+  },
 ];
 
 export type Db = DatabaseSync;

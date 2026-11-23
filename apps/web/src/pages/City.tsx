@@ -23,6 +23,7 @@ const claimText = (r: ClaimedReward): string => {
   if (r.contribution) out.push(`功勳 +${r.contribution}`);
   if (r.defense) out.push(`城防 +${r.defense}`);
   if (r.intel) out.push(`取得情報:${r.intel}`);
+  if (r.companion) out.push(`結伴加成 +${r.companion}%`);
   return out.join(' · ') || '沒有特別的收穫';
 };
 
@@ -36,6 +37,7 @@ export function City() {
   const [hours, setHours] = useState(2);
   const [got, setGot] = useState<ClaimedReward | null>(null);
   const [filter, setFilter] = useState<'all' | 'player' | 'npc'>('all');
+  const [chat, setChat] = useState('');
   const { run, busy, error } = useAction();
   useTick();
 
@@ -50,7 +52,7 @@ export function City() {
   }, []);
   useEffect(() => {
     void load();
-    const t = setInterval(() => void load(), 20_000);
+    const t = setInterval(() => void load(), 10_000);
     return () => clearInterval(t);
   }, [load]);
 
@@ -72,6 +74,29 @@ export function City() {
     setChar(r.character);
     setGot(r.reward ?? null);
   };
+  /** 聊天、結伴這類「回傳最新城內畫面」的動作 */
+  const post = async (path: string, body: unknown) => {
+    const v = await run(() => api<CityView>('POST', path, body));
+    if (v) {
+      setData(v);
+      setAt(Date.now());
+    }
+    return !!v;
+  };
+  const say = async () => {
+    const text = chat.trim();
+    if (!text) return;
+    if (await post('/api/city/chat', { text })) setChat('');
+  };
+  const spar = async (target: string) => {
+    const r = await run(() => api<{ battleId: string; city: CityView; character: CharacterView }>('POST', '/api/city/spar', { target }));
+    if (r) {
+      setChar(r.character);
+      window.location.hash = `#/battle/${r.battleId}`;
+    }
+  };
+  const partner = data.companion?.partner ?? null;
+  const sparLeft = data.spar?.left ?? 0;
   const claim = async () => apply(await run(() => api<{ city: CityView; character: CharacterView; reward: ClaimedReward }>('POST', '/api/city/activity/claim', {})));
   const cancel = async () => {
     if (!window.confirm('取消這件事?已經花的時間不會有任何獎勵。')) return;
@@ -163,11 +188,18 @@ export function City() {
           ))}
         </div>
         <table className="table">
-          <thead><tr><th>武將</th><th>等級</th><th>職業</th><th>勢力</th><th>公會</th><th>現在</th></tr></thead>
+          <thead><tr><th>武將</th><th>等級</th><th>職業</th><th>勢力</th><th>公會</th><th>現在</th><th>互動</th></tr></thead>
           <tbody>
-            {shown.map((x) => (
+            {shown.map((x) => {
+              const wait = data.spar?.cooldowns[x.id] ?? 0;
+              const isPartner = partner?.id === x.id;
+              const invited = data.companion?.sent.includes(x.id) ?? false;
+              return (
               <tr key={x.id} className={x.me ? 'me-row' : ''}>
-                <td><b>{x.name}</b>{x.me && <span className="tag">我</span>}{x.npc && <span className="tag">江湖客</span>}</td>
+                <td>
+                  <b>{x.name}</b>{x.me && <span className="tag">我</span>}{x.npc && <span className="tag">江湖客</span>}{isPartner && <span className="tag boss">伴侶</span>}
+                  {x.says && <div className="small muted say">「{x.says}」</div>}
+                </td>
                 <td>{x.level}</td>
                 <td>{x.className ?? '—'}</td>
                 <td>{x.faction ? `${x.faction} ${x.rank}` : '—'}</td>
@@ -176,11 +208,73 @@ export function City() {
                   {x.doing}
                   {x.busyUntil && <span className="muted"> · 還要 {formatDuration(x.busyUntil - now)}</span>}
                 </td>
+                <td>
+                  {!x.me && (
+                    <div className="row" style={{ marginTop: 0, gap: 6 }}>
+                      <button className="btn" disabled={busy || sparLeft < 1 || wait > 0} title={sparLeft < 1 ? '今天的切磋次數用完了' : wait > 0 ? `還要 ${formatDuration(wait)}` : '友好比試,不會受傷'} onClick={() => void spar(x.npc ? `npc:${x.name}` : x.id)}>
+                        {wait > 0 ? `切磋(${formatDuration(wait)})` : '切磋'}
+                      </button>
+                      {!x.npc && !isPartner && (
+                        <button className="btn" disabled={busy || !!partner || invited} title={partner ? '你已經有伴侶了' : invited ? '已送出邀請' : `結伴後同城時行程獎勵 +${data.companion?.bonusPct ?? 0}%`} onClick={() => void post('/api/city/companion/invite', { targetId: x.id })}>
+                          {invited ? '已邀請' : '結伴'}
+                        </button>
+                      )}
+                    </div>
+                  )}
+                </td>
               </tr>
-            ))}
-            {shown.length === 0 && <tr><td colSpan={6} className="muted">這裡現在沒有人。</td></tr>}
+              );
+            })}
+            {shown.length === 0 && <tr><td colSpan={7} className="muted">這裡現在沒有人。</td></tr>}
           </tbody>
         </table>
+      </section>
+
+      <section className="panel">
+        <h2>結伴與切磋</h2>
+        {partner ? (
+          <div className="row" style={{ marginTop: 0 }}>
+            <span>伴侶:<b>{partner.name}</b>(Lv.{partner.level})</span>
+            <span className={partner.together ? 'good small' : 'muted small'}>{partner.together ? `在同一座城,行程獎勵 +${data.companion?.bonusPct}%` : '不在這座城,沒有加成'}</span>
+            <button className="btn" disabled={busy} onClick={() => window.confirm('解除結伴?') && void post('/api/city/companion/dissolve', {})}>解除</button>
+          </div>
+        ) : (
+          <div className="muted small">還沒有伴侶。在名冊上對同城的玩家按「結伴」,對方同意後,兩人在同一座城時,行程獎勵 +{data.companion?.bonusPct ?? 0}%。</div>
+        )}
+        {(data.companion?.incoming ?? []).map((i) => (
+          <div key={i.fromId} className="row">
+            <span><b>{i.name}</b>(Lv.{i.level})邀請你結伴</span>
+            <button className="btn primary" disabled={busy || !!partner} onClick={() => void post('/api/city/companion/respond', { fromId: i.fromId, accept: true })}>接受</button>
+            <button className="btn" disabled={busy} onClick={() => void post('/api/city/companion/respond', { fromId: i.fromId, accept: false })}>婉拒</button>
+          </div>
+        ))}
+        <h3>切磋紀錄</h3>
+        <div className="muted small">今天還能切磋 {sparLeft} 次。切磋不會受傷,只有發起的人得到一點經驗;同一位對手要隔一陣子才能再比。</div>
+        <ul className="small">
+          {(data.spar?.history ?? []).map((h) => (
+            <li key={h.id}>
+              {h.initiated ? '你找' : ''}<b>{h.opponent}</b>{h.initiated ? '切磋' : '找你切磋'}:{h.won ? <b className="good">勝</b> : <b className="bad">敗</b>}
+              {h.battleId && <> · <a href={`#/battle/${h.battleId}`}>戰報</a></>}
+            </li>
+          ))}
+          {(data.spar?.history ?? []).length === 0 && <li className="muted">還沒有。</li>}
+        </ul>
+      </section>
+
+      <section className="panel">
+        <h2>城內聊天</h2>
+        <div className="chat-box">
+          {data.chat.map((m) => (
+            <div key={m.id} className={m.me ? 'chat-line me' : 'chat-line'}>
+              <b>{m.name}</b>:{m.text}
+            </div>
+          ))}
+          {data.chat.length === 0 && <div className="muted small">這座城很安靜。說句話吧。</div>}
+        </div>
+        <form className="row" onSubmit={(e) => { e.preventDefault(); void say(); }}>
+          <input className="chat-input" value={chat} maxLength={80} disabled={data.traveling} placeholder={data.traveling ? '旅途中' : '對同城的人說點什麼(80 字內)'} onChange={(e) => setChat(e.target.value)} />
+          <button className="btn primary" disabled={busy || !chat.trim() || data.traveling}>送出</button>
+        </form>
       </section>
 
       {data.officers.length > 0 && (

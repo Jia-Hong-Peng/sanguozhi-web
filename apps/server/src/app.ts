@@ -23,6 +23,7 @@ import { NpcService } from './npc';
 import { ClassService } from './classes';
 import { GuildWarService } from './guildwar';
 import { CityLifeService } from './citylife';
+import { CitySocialService } from './citysocial';
 import { IntrigueService } from './intrigue';
 import { StrategyService } from './strategy';
 import { WarService } from './war';
@@ -75,7 +76,8 @@ export async function buildApp(opts: AppOptions): Promise<BuiltApp> {
   const war = new WarService(game, strategy, mercSvc, classSvc);
   const intrigue = new IntrigueService(game, strategy);
   intrigue.seed();
-  const cityLife = new CityLifeService(game, strategy);
+  const citySocial = new CitySocialService(game);
+  const cityLife = new CityLifeService(game, strategy, citySocial);
   const npc = opts.npc ? new NpcService(game, mail, strategy, war) : null;
   npc?.seed();
   const auction = new AuctionService(game, mail, guard);
@@ -280,6 +282,26 @@ export async function buildApp(opts: AppOptions): Promise<BuiltApp> {
   app.post('/api/city/activity', async (req) => cityLife.start(charId(req), String(body(req).kind ?? ''), Number(body(req).hours), idem(req)));
   app.post('/api/city/activity/claim', async (req) => cityLife.claim(charId(req), idem(req)));
   app.post('/api/city/activity/cancel', async (req) => cityLife.cancel(charId(req), idem(req)));
+  app.post('/api/city/chat', async (req) => {
+    citySocial.say(charId(req), String(body(req).text ?? ''), idem(req));
+    return cityLife.view(charId(req));
+  });
+  app.post('/api/city/companion/invite', async (req) => {
+    citySocial.invite(charId(req), String(body(req).targetId ?? ''), idem(req));
+    return cityLife.view(charId(req));
+  });
+  app.post('/api/city/companion/respond', async (req) => {
+    citySocial.respond(charId(req), String(body(req).fromId ?? ''), body(req).accept === true, idem(req));
+    return cityLife.view(charId(req));
+  });
+  app.post('/api/city/companion/dissolve', async (req) => {
+    citySocial.dissolve(charId(req), idem(req));
+    return cityLife.view(charId(req));
+  });
+  app.post('/api/city/spar', async (req) => {
+    const r = citySocial.spar(charId(req), String(body(req).target ?? ''), (c) => cityLife.npcHere(c), idem(req));
+    return { ...r, city: cityLife.view(charId(req)), character: game.getOverview(charId(req)) };
+  });
   app.get('/api/intrigue', async (req) => intrigue.view(charId(req)));
   app.post('/api/intrigue/intel', async (req) => intrigue.intel(charId(req), String(body(req).cityId ?? ''), idem(req)));
   app.post('/api/intrigue/scheme', async (req) => intrigue.scheme(charId(req), String(body(req).kind ?? ''), String(body(req).cityId ?? ''), idem(req)));

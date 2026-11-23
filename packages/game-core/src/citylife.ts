@@ -1,5 +1,6 @@
 import type { BalanceConfig } from './config';
 import { createRng } from './rng';
+import type { Combatant } from './types';
 import { expToNext } from './progression';
 
 /** 武將在城裡可以安排的行程。 */
@@ -65,7 +66,7 @@ export function activityMs(hours: number, cfg: BalanceConfig): number {
   return Math.round((hours * 3_600_000) / Math.max(0.0001, cfg.gameSpeed));
 }
 
-function hashName(name: string): number {
+export function hashName(name: string): number {
   let h = 2166136261;
   for (let i = 0; i < name.length; i++) h = Math.imul(h ^ name.charCodeAt(i), 16777619);
   return h >>> 0;
@@ -81,5 +82,24 @@ export function npcSpot(name: string, worldHours: number, cityIds: string[], cfg
   return {
     cityId: cityIds[rng.int(0, cityIds.length - 1)]!,
     activity: (['drill', 'rest', 'trade', 'gossip'] as const)[rng.int(0, 3)]!,
+  };
+}
+
+/** NPC 此刻說的話:由名字與時間決定,所以同一段時間裡每個人看到的一樣。 */
+export function npcSays(name: string, worldHours: number, lines: string[], cfg: BalanceConfig): string {
+  if (lines.length === 0) return '';
+  const slot = Math.floor(worldHours / Math.max(1, cfg.city.npcStayHours / 2));
+  const i = (hashName(name) + slot * 7) % lines.length;
+  return lines[i]!.replace('{n}', String(3 + ((hashName(name) + slot) % 3)));
+}
+
+/** 切磋的 NPC 對手:以玩家自己的數值為底,依「NPC 等級 ÷ 玩家等級」縮放(限制在區間內),所以勢均力敵、高等級的更強。 */
+export function sparOpponent(base: Combatant, npcName: string, npcLevel: number, playerLevel: number, cfg: BalanceConfig): { combatant: Combatant; ratio: number } {
+  const raw = npcLevel / Math.max(1, playerLevel);
+  const ratio = Math.min(cfg.city.sparNpcMax, Math.max(cfg.city.sparNpcMin, raw));
+  const sc = (v: number) => Math.max(1, Math.round(v * ratio));
+  return {
+    ratio,
+    combatant: { ...base, name: npcName, level: npcLevel, maxHp: sc(base.maxHp), hp: sc(base.maxHp), minDamage: sc(base.minDamage), maxDamage: sc(base.maxDamage), armor: Math.round(base.armor * ratio) },
   };
 }

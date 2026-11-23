@@ -5,14 +5,16 @@ import {
   ACTIVITY_NAMES,
   activityMs,
   activityReward,
+  npcSays,
   npcSpot,
   rankIndex,
   rankName,
   type Activity,
 } from '@sgz/core';
-import { cities, classById, factionById, npcs, playableCityIds } from '@sgz/data';
+import { cities, classById, factionById, npcChatter, npcs, playableCityIds } from '@sgz/data';
 import { GameError } from './errors';
 import type { Game } from './game';
+import type { CitySocialService } from './citysocial';
 import type { StrategyService } from './strategy';
 
 type Row = Record<string, any>;
@@ -28,6 +30,7 @@ export class CityLifeService {
   constructor(
     private readonly g: Game,
     private readonly strat: StrategyService,
+    private readonly social?: CitySocialService,
   ) {}
 
   private playable = [...playableCityIds];
@@ -49,7 +52,7 @@ export class CityLifeService {
   }
 
   /** 同城的武將名冊:真人、江湖客(NPC)、城裡的在野武將。 */
-  private roster(cityId: string, now: number, selfId: string) {
+  roster(cityId: string, now: number, selfId: string) {
     const cfg = this.g.cfg;
     const rows = this.g.db
       .prepare(
@@ -80,6 +83,7 @@ export class CityLifeService {
         doing: doing ? (now >= (p.act_ends_at as number) ? '剛忙完一件事' : ACTIVITY_DOING[doing]) : '閒逛',
         activity: doing && now < (p.act_ends_at as number) ? doing : null,
         busyUntil: doing && now < (p.act_ends_at as number) ? (p.act_ends_at as number) : null,
+        says: null as string | null,
       };
     });
     const hours = ((now - this.g.worldEpoch()) / 3_600_000) * cfg.gameSpeed;
@@ -104,8 +108,30 @@ export class CityLifeService {
         doing: ACTIVITY_DOING[spot.activity],
         activity: spot.activity as Activity | null,
         busyUntil: null as number | null,
+        says: npcSays(n.name as string, hours, npcChatter[d?.voice ?? 'calm'], cfg) as string | null,
       }));
     return [...players, ...wanderers].sort((a, b) => b.level - a.level);
+  }
+
+  /** 此刻在這座城的江湖客名字(切磋用)。 */
+  npcHere(cityId: string): Set<string> {
+    const hours = ((this.g.now() - this.g.worldEpoch()) / 3_600_000) * this.g.cfg.gameSpeed;
+    const out = new Set<string>();
+    for (const n of this.g.db.prepare('SELECT name FROM characters WHERE is_npc = 1').all() as Row[]) {
+      if (npcSpot(n.name as string, hours, this.playable, this.g.cfg).cityId === cityId) out.add(n.name as string);
+    }
+    return out;
+  }
+
+  /** 同城每位對手還要多久才能再切磋(毫秒,0 = 可以)。 */
+  private sparCooldowns(characterId: string, cityId: string, now: number): Record<string, number> {
+    if (!this.social) return {};
+    const out: Record<string, number> = {};
+    for (const x of this.roster(cityId, now, characterId)) {
+      if (x.me) continue;
+      out[x.id] = x.npc ? this.social.sparReadyIn(characterId, null, x.name) : this.social.sparReadyIn(characterId, x.id, x.name);
+    }
+    return out;
   }
 
   /** 「城中」總覽:這座城、同城武將、在野名士、我的行程。 */
@@ -145,6 +171,9 @@ export class CityLifeService {
           defense: Math.round(row.defense),
         },
         roster: this.roster(cityId, now, characterId),
+        chat: this.social && !cs.traveling ? this.social.messages(cityId, characterId) : [],
+        companion: this.social ? this.social.companionView(characterId, cityId) : null,
+        spar: this.social ? { left: this.social.sparsLeft(characterId), history: this.social.history(characterId), cooldowns: this.sparCooldowns(characterId, cityId, now) } : null,
         heading,
         officers: this.strat.officersAt(cityId, now),
         me: {
@@ -217,8 +246,12 @@ export class CityLifeService {
       const kind = r.act_kind as Activity;
       const equipped = this.g.equippedOf(this.g.loadItems(characterId));
       const live = this.g.liveState(r, equipped, now);
-      const rw = activityReward(kind, r.act_hours as number, r.level, live.attrs.cha.effective, live.max, cfg);
+      const base = activityReward(kind, r.act_hours as number, r.level, live.attrs.cha.effective, live.max, cfg);
+      const bonus = this.social ? this.social.companionBonus(characterId, cityId) : 0;
+      const up = (v: number) => (bonus > 0 && v > 0 ? Math.max(v + 1, Math.round(v * (1 + bonus))) : v);
+      const rw = bonus > 0 ? { ...base, exp: up(base.exp), gold: up(base.gold), heal: up(base.heal), contribution: Math.round(base.contribution * (1 + bonus) * 10) / 10 } : base;
       const out: Record<string, number | string | boolean> = { kind, name: ACTIVITY_NAMES[kind] };
+      if (bonus > 0) out.companion = Math.round(bonus * 100);
       if (rw.heal > 0) {
         const fresh = this.g.liveState(this.g.loadChar(characterId), equipped, now);
         const hp = Math.min(fresh.max, fresh.hp.hp + rw.heal);

@@ -411,3 +411,7 @@ h3 { margin: 10px 0 4px; font-size: 1rem; }
 .act-card.on { border-color: var(--red); background: #f8e8b8; box-shadow: inset 0 0 0 1px var(--red); }
 .act-card.off { opacity: .6; }
 .me-row { background: #f6e9b8; }
+.say { font-style: italic; }
+.chat-box { background: #fbf4dc; border: 1px solid #a8905a; padding: 8px 12px; max-height: 240px; overflow: auto; line-height: 1.7; }
+.chat-line.me { color: #7a1e12; }
+.chat-input { flex: 1; min-width: 200px; padding: 6px 8px; border: 2px solid #a8905a; background: #fffaf0; font: inherit; }

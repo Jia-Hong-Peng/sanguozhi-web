@@ -23,6 +23,8 @@ export interface CityRosterEntry {
   doing: string;
   activity: string | null;
   busyUntil: number | null;
+  /** 江湖客此刻說的話 */
+  says: string | null;
 }
 
 export interface CityView {
@@ -40,6 +42,9 @@ export interface CityView {
     defense: number;
   };
   roster: CityRosterEntry[];
+  chat: CityChatMessage[];
+  companion: CompanionView | null;
+  spar: SparView | null;
   heading: number;
   officers: Array<{ id: string; name: string; roleName: string; level: number; grade: string; note: string }>;
   me: {
@@ -62,4 +67,27 @@ export interface ClaimedReward {
   contribution?: number;
   defense?: number;
   intel?: string;
+  companion?: number;
+}
+
+export interface CityChatMessage {
+  id: string;
+  name: string;
+  text: string;
+  at: number;
+  me: boolean;
+}
+
+export interface CompanionView {
+  partner: { id: string; name: string; level: number; together: boolean } | null;
+  incoming: Array<{ fromId: string; name: string; level: number; at: number }>;
+  sent: string[];
+  bonusPct: number;
+}
+
+export interface SparView {
+  left: number;
+  history: Array<{ id: string; at: number; opponent: string; initiated: boolean; won: boolean; battleId: string | null }>;
+  /** 每位對手還要多久才能再切磋(毫秒,0 = 可以) */
+  cooldowns: Record<string, number>;
 }

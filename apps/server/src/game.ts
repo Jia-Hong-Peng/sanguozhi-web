@@ -229,7 +229,7 @@ export class Game {
         .run(
           id, accountId, name, input.gender, avatar,
           this.cfg.start.gold, this.cfg.start.jade,
-          hp, now, this.cfg.points.expedition.max, now, startCityId, now,
+          hp, now, this.cfg.points.action.max, now, startCityId, now,
         );
       // 新手武器:固定為沒有詞綴的凡品環首刀,直接裝備
       const tmpl = itemTemplates.find((t) => t.id === starterWeaponTemplateId)!;
@@ -305,14 +305,7 @@ export class Game {
     const max = maxHp(r.level, attrs.con.effective, this.cfg);
     const ap = regenExpeditionPoints({ points: r.exp_points, updatedAt: r.exp_points_updated_at }, now, this.cfg);
     const hp = regenHp({ hp: r.hp, updatedAt: r.hp_updated_at }, now, max, attrs.int.effective, this.cfg);
-    const dp = regenPoints(
-      { points: r.dungeon_points, updatedAt: r.dungeon_points_updated_at },
-      now,
-      this.cfg.points.dungeon.max,
-      this.cfg.points.dungeon.regenMinutes,
-      this.cfg.gameSpeed,
-    );
-    return { trained, attrs, max, ap, dp, hp, temp, effects: effects.filter((e) => e.expiresAt > now) };
+    return { trained, attrs, max, ap, hp, temp, effects: effects.filter((e) => e.expiresAt > now) };
   }
 
   /** 目前所在城池;旅行中則回傳目的地與到達時間。 */
@@ -413,15 +406,10 @@ export class Game {
       maxHp: live.max,
       hpPerHour: Math.round(hpPerHour(live.max, live.attrs.int.effective, this.cfg)),
       points: {
-        expedition: {
+        action: {
           current: live.ap.points,
-          max: this.cfg.points.expedition.max,
+          max: this.cfg.points.action.max,
           msToNext: msToNextPoint(live.ap, now, this.cfg),
-        },
-        dungeon: {
-          current: live.dp.points,
-          max: this.cfg.points.dungeon.max,
-          msToNext: msToNextOf(live.dp, now, this.cfg.points.dungeon.max, this.cfg.points.dungeon.regenMinutes, this.cfg.gameSpeed),
         },
       },
       materials: this.getMaterials(characterId),
@@ -429,11 +417,8 @@ export class Game {
       dailyAvailable: r.daily_last_at === null || r.daily_last_at === undefined || now >= r.daily_last_at + dailyCooldownMs(this.cfg),
       events: activeEvents(seasonalEvents, this.date(now).month).map((e) => ({ id: e.id, name: e.name, description: e.description, goldMult: e.goldMult, expMult: e.expMult, dropMult: e.dropMult })),
       guild: this.guildOf(characterId),
-      gov: (() => {
-        const G = this.cfg.strategy.gov;
-        const st = regenPoints({ points: r.gov_points, updatedAt: r.gov_points_updated_at }, now, G.max, G.regenMinutes, this.cfg.gameSpeed);
-        return { current: st.points, max: G.max, msToNext: msToNextOf(st, now, G.max, G.regenMinutes, this.cfg.gameSpeed) };
-      })(),
+      // 與 points.action 相同(舊版的政務點數已併入行動力),保留給天下相關頁面使用
+      gov: { current: live.ap.points, max: this.cfg.points.action.max, msToNext: msToNextPoint(live.ap, now, this.cfg) },
       faction: this.factionBrief(characterId),
       city: { id: city.id, name: city.name },
       travel: cs.traveling ? { to: cs.to, toName: cities.find((c) => c.id === cs.to)?.name ?? '', arrivesAt: cs.arrivesAt } : null,
@@ -504,8 +489,8 @@ export class Game {
     const equipped = this.equippedOf(this.loadItems(characterId));
     const live = this.liveState(r, equipped, this.now());
     this.db
-      .prepare('UPDATE characters SET hp = ?, hp_updated_at = ?, exp_points = ?, exp_points_updated_at = ?, dungeon_points = ?, dungeon_points_updated_at = ? WHERE id = ?')
-      .run(live.hp.hp, live.hp.updatedAt, live.ap.points, live.ap.updatedAt, live.dp.points, live.dp.updatedAt, characterId);
+      .prepare('UPDATE characters SET hp = ?, hp_updated_at = ?, exp_points = ?, exp_points_updated_at = ? WHERE id = ?')
+      .run(live.hp.hp, live.hp.updatedAt, live.ap.points, live.ap.updatedAt, characterId);
   }
 
   // ---------------------------------------------------------------- 材料
@@ -610,7 +595,7 @@ export class Game {
       if (!region) throw new GameError('WRONG_CITY', '這個敵人不在你所在的城池');
       if (r.level < region.unlockLevel || r.level < enemyDef.unlockLevel)
         throw new GameError('LOCKED', `需要等級 ${Math.max(region.unlockLevel, enemyDef.unlockLevel)}`);
-      if (live.ap.points < 1) throw new GameError('NO_POINTS', '出征點數不足');
+      if (live.ap.points < 1) throw new GameError('NO_POINTS', '行動力不足');
       const minHp = Math.ceil(live.max * this.cfg.hp.minFightPct);
       if (live.hp.hp < minHp)
         throw new GameError('HP_TOO_LOW', `生命過低(至少需要 ${minHp} 點),請等待生命回復`);

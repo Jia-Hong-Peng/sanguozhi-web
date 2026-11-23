@@ -79,7 +79,7 @@ export function Care() {
         </>
       )}
       <h3>客棧(住一晚)</h3>
-      <div className="small muted">回復 {data.inn.heal > 0 ? data.inn.heal : '少許'} 生命,並補回 {data.inn.ap} 點出征點數。{data.inn.free ? '這是你的家,住宿免費。' : `房錢 ${data.inn.cost} 金。`}</div>
+      <div className="small muted">回復 {data.inn.heal > 0 ? data.inn.heal : '少許'} 生命,並補回 {data.inn.ap} 點行動力。{data.inn.free ? '這是你的家,住宿免費。' : `房錢 ${data.inn.cost} 金。`}</div>
       <div className="row">
         <button className="btn primary" disabled={busy || left > 0 || (!data.inn.free && data.gold < data.inn.cost)} onClick={() => void go('/api/city/care/inn', {}, '你睡了一個好覺,精神恢復不少。')}>
           住一晚{left > 0 ? `(還要等 ${formatDuration(left)})` : ''}

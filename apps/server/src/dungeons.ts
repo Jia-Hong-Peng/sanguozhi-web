@@ -91,7 +91,7 @@ export class DungeonService {
     const run = this.loadRun(characterId);
     return {
       serverTime: now,
-      points: { current: live.dp.points, max: this.g.cfg.points.dungeon.max },
+      points: { current: live.ap.points, max: this.g.cfg.points.action.max, cost: this.g.cfg.points.dungeonStageCost },
       minHp: Math.ceil(live.max * this.g.cfg.hp.minFightPct),
       run: run ? this.runView(dungeonById.get(run.dungeon_id)!, run, characterId) : null,
       dungeons: dungeons.map((d) => {
@@ -178,8 +178,8 @@ export class DungeonService {
       const equipped = this.g.equippedOf(items);
       const live = this.g.liveState(r, equipped, now);
 
-      // 驗證:關隘點數、生命、背包(通關要給裝備)
-      if (live.dp.points < 1) throw new GameError('NO_POINTS', '關隘點數不足');
+      // 驗證:行動力、生命、背包(通關要給裝備)
+      if (live.ap.points < this.g.cfg.points.dungeonStageCost) throw new GameError('NO_POINTS', `行動力不足(每關需要 ${this.g.cfg.points.dungeonStageCost} 點)`);
       const minHp = Math.ceil(live.max * cfg.hp.minFightPct);
       if (live.hp.hp < minHp) throw new GameError('HP_TOO_LOW', `生命過低(至少需要 ${minHp} 點),請等待生命回復`);
       let cell = null as ReturnType<typeof firstFreeCell>;
@@ -210,12 +210,12 @@ export class DungeonService {
       const result = runPartyCombat({ seed, allies, enemies, config: cfg, skillTable: skillById });
       const won = result.winner === 'a';
 
-      // 消耗關隘點數(條件更新)並寫回玩家生命
-      const dp = regenPoints({ points: r.dungeon_points, updatedAt: r.dungeon_points_updated_at }, now, cfg.points.dungeon.max, cfg.points.dungeon.regenMinutes, cfg.gameSpeed);
+      // 消耗行動力(條件更新)並寫回玩家生命
+      const cost = cfg.points.dungeonStageCost;
       const upd = this.g.db
-        .prepare('UPDATE characters SET hp = ?, hp_updated_at = ?, exp_points = ?, exp_points_updated_at = ?, dungeon_points = ?, dungeon_points_updated_at = ? WHERE id = ? AND dungeon_points_updated_at = ?')
-        .run(Math.max(1, result.finalHp.a[0]!), now, live.ap.points, live.ap.updatedAt, dp.points - 1, dp.updatedAt, characterId, r.dungeon_points_updated_at);
-      if (Number(upd.changes) !== 1 || dp.points < 1) throw new GameError('CONFLICT', '資料已變動,請重試', 409);
+        .prepare('UPDATE characters SET hp = ?, hp_updated_at = ?, exp_points = ? WHERE id = ? AND exp_points_updated_at = ?')
+        .run(Math.max(1, result.finalHp.a[0]!), now, live.ap.points - cost, characterId, r.exp_points_updated_at);
+      if (Number(upd.changes) !== 1 || live.ap.points < cost) throw new GameError('CONFLICT', '資料已變動,請重試', 409);
 
       // 結果
       const rewards: Record<string, unknown> = { exp: 0, gold: 0, fame: 0, jade: 0, item: null, materials: null, levelsGained: 0, newLevel: r.level, completed: false, firstClear: null, unique: false };

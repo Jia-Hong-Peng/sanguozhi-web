@@ -244,7 +244,7 @@ describe('防洗錢:同一組買賣雙方的成交次數限制', () => {
 describe('關隘難度階級', () => {
   const setChar = (w: World, p: Player, cols: Record<string, number>) => w.set(p, cols);
   const hero = (w: World, p: Player, level: number) => {
-    setChar(w, p, { level, gold: 1_000_000, t_str: 200, t_dex: 200, t_agi: 200, t_con: 200, hp: 999999, hp_updated_at: w.clock.t, dungeon_points: 6, dungeon_points_updated_at: w.clock.t });
+    setChar(w, p, { level, gold: 1_000_000, t_str: 200, t_dex: 200, t_agi: 200, t_con: 200, hp: 999999, hp_updated_at: w.clock.t, exp_points: 30, exp_points_updated_at: w.clock.t });
     w.built.db
       .prepare("UPDATE items SET data = json_set(data, '$.minDamage', 4000, '$.maxDamage', 5000, '$.armor', 4000) WHERE character_id = ? AND location = 'equip' AND slot = 'weapon'")
       .run(p.id);
@@ -318,7 +318,7 @@ describe('資料庫版本', () => {
   it('migration 到第 5 版,舊資料保留', async () => {
     const w = await world();
     const v = w.built.db.prepare('SELECT version FROM schema_migrations ORDER BY version').all() as Array<{ version: number }>;
-    expect(v.map((x) => x.version)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]);
+    expect(v.map((x) => x.version)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]);
   });
 });
 

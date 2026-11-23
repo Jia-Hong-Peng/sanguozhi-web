@@ -42,7 +42,7 @@ export function GameProvider({ initial, onLogout, children }: { initial: Charact
   }, [onLogout]);
 
   // 點數回復到下一點時自動重新讀取
-  const ms = char.points.expedition.msToNext;
+  const ms = char.points.action.msToNext;
   useEffect(() => {
     if (ms === null) return;
     const t = setTimeout(() => void refresh().catch(() => {}), ms + 500);

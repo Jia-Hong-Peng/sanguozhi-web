@@ -60,7 +60,8 @@ export function Dungeons() {
   if (!data || !mercs) return <div className="panel muted">讀取中…</div>;
 
   const run_ = data.run;
-  const dp = char.points.dungeon;
+  const dp = char.points.action;
+  const cost = data.points.cost;
   const dpRemain = dp.msToNext === null ? null : dp.msToNext;
   const lowHp = char.hp < data.minHp;
   const active = run_ ? data.dungeons.find((d) => d.id === run_.dungeonId) : null;
@@ -69,9 +70,9 @@ export function Dungeons() {
     <div>
       <Scene kind="battle" title="關隘" />
       <section className="panel notice">
-        <span>關隘點數:<b>{data.points.current} / {data.points.max}</b>{dpRemain !== null && <span className="muted small">(下一點約 {formatDuration(dpRemain)})</span>}</span>
+        <span>行動力:<b>{data.points.current} / {data.points.max}</b>{dpRemain !== null && <span className="muted small">(下一點約 {formatDuration(dpRemain)})</span>}</span>
         <span>生命:<b className={lowHp ? 'bad' : ''}>{char.hp} / {char.maxHp}</b></span>
-        <span className="muted small">每打一關消耗 1 點。</span>
+        <span className="muted small">每打一關消耗 {cost} 點行動力(出征只要 1 點)。</span>
       </section>
       {error && <div className="error">{error}</div>}
 
@@ -111,11 +112,11 @@ export function Dungeons() {
             ))}
           </div>
           <div className="row">
-            <button className="btn primary" disabled={busy || dp.current < 1 || lowHp} onClick={() => void fight()}>
+            <button className="btn primary" disabled={busy || dp.current < cost || lowHp} onClick={() => void fight()}>
               {busy ? '戰鬥中…' : `挑戰第 ${run_.stage + 1} 關`}
             </button>
             <button className="btn" disabled={busy} onClick={() => void abandon()}>放棄這次挑戰</button>
-            {dp.current < 1 && <span className="bad small">關隘點數不足</span>}
+            {dp.current < cost && <span className="bad small">行動力不足(需要 {cost} 點)</span>}
             {lowHp && <span className="bad small">生命過低(至少 {data.minHp})</span>}
           </div>
           <div className="muted small">倒下的部將會在下一關以少許生命被救起;打輸就整個挑戰結束。</div>

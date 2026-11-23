@@ -147,7 +147,7 @@ for (const r of rows.filter((x) => [3, 7, 12, 18, 24].includes(x.L))) {
   const perHour = hpPerHour(p.maxHp, p.attrs.int, cfg) / p.maxHp;
   console.log(`${String(r.L).padStart(4)} | ${pct(r.hpLost)}     | ${pct(r.loLost)}      | ${pct(perHour)}       | ${(perHour / Math.max(0.01, r.hpLost)).toFixed(1).padStart(6)}         | ${(perHour / Math.max(0.01, r.loLost)).toFixed(1).padStart(6)}          | ${(1 / Math.max(0.01, r.hpLost)).toFixed(1)} / ${(1 / Math.max(0.01, r.loLost)).toFixed(1)} 場`);
 }
-console.log(`出征點數每小時回復 ${(60 / cfg.points.expedition.regenMinutes * cfg.gameSpeed).toFixed(0)} 點。`);
+console.log(`出征點數每小時回復 ${(60 / cfg.points.action.regenMinutes * cfg.gameSpeed).toFixed(0)} 點。`);
 
 // 真實敵人
 console.log('\n=== 真實敵人(玩家為「剛解鎖該敵人時」與「解鎖後 3 級」的貪心玩家,滿血)===');

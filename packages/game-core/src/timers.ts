@@ -27,13 +27,13 @@ export function regenPoints(
 }
 
 export function regenExpeditionPoints(state: PointState, now: number, cfg: BalanceConfig): PointState {
-  const { max, regenMinutes } = cfg.points.expedition;
+  const { max, regenMinutes } = cfg.points.action;
   return regenPoints(state, now, max, regenMinutes, cfg.gameSpeed);
 }
 
 /** 距離下一點還要多少毫秒;已滿則為 null。 */
 export function msToNextPoint(state: PointState, now: number, cfg: BalanceConfig): number | null {
-  const { max, regenMinutes } = cfg.points.expedition;
+  const { max, regenMinutes } = cfg.points.action;
   if (state.points >= max) return null;
   const interval = (regenMinutes * 60_000) / Math.max(0.0001, cfg.gameSpeed);
   return Math.max(0, state.updatedAt + interval - now);

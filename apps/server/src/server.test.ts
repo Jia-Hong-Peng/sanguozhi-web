@@ -61,7 +61,7 @@ describe('帳號與建角', () => {
     const ch = await signUp(ctx);
     expect(ch.level).toBe(1);
     expect(ch.gold).toBe(balance.start.gold);
-    expect(ch.points.expedition.current).toBe(balance.points.expedition.max);
+    expect(ch.points.action.current).toBe(balance.points.action.max);
     expect(ch.equipped.weapon.name).toBe('環首刀');
     expect(ch.date).toMatchObject({ year: 170, month: 1, day: 1, season: '夏' });
     const login = await ctx.call('POST', '/api/auth/login', { username: 'tester', password: 'secret123' });
@@ -146,7 +146,7 @@ describe('出征與戰報', () => {
     const r = await ctx.call('POST', '/api/expedition/fight', { enemyId: 'rat' });
     expect(r.status).toBe(200);
     const { battle, character } = r.json;
-    expect(character.points.expedition.current).toBe(before.points.expedition.current - 1);
+    expect(character.points.action.current).toBe(before.points.action.current - 1);
     expect(battle.rounds.length).toBeGreaterThan(0);
     expect(battle.player.name).toBe('趙雲');
     if (battle.won) {
@@ -174,7 +174,7 @@ describe('出征與戰報', () => {
     const b = await ctx.call('POST', '/api/expedition/fight', { enemyId: 'rat' }, h);
     expect(b.json.battle.id).toBe(a.json.battle.id);
     expect((await ctx.call('GET', '/api/battles')).json.battles).toHaveLength(1);
-    expect((await ctx.call('GET', '/api/character')).json.points.expedition.current).toBe(balance.points.expedition.max - 1);
+    expect((await ctx.call('GET', '/api/character')).json.points.action.current).toBe(balance.points.action.max - 1);
   });
 
   it('出征點數用完後不能再出征,點數不會變成負數', async () => {
@@ -194,9 +194,9 @@ describe('出征與戰報', () => {
     await signUp(ctx);
     ctx.built.db.prepare('UPDATE characters SET exp_points = 0, exp_points_updated_at = ?').run(ctx.clock.t);
     ctx.clock.t += 35 * 60_000;
-    expect((await ctx.call('GET', '/api/character')).json.points.expedition.current).toBe(3);
+    expect((await ctx.call('GET', '/api/character')).json.points.action.current).toBe(3);
     ctx.clock.t += 10_000 * 60_000;
-    expect((await ctx.call('GET', '/api/character')).json.points.expedition.current).toBe(balance.points.expedition.max);
+    expect((await ctx.call('GET', '/api/character')).json.points.action.current).toBe(balance.points.action.max);
   });
 
   it('等級不足不能挑戰高階敵人', async () => {
@@ -204,7 +204,7 @@ describe('出征與戰報', () => {
     await signUp(ctx);
     const r = await ctx.call('POST', '/api/expedition/fight', { enemyId: 'bandit' });
     expect(r.json.error.code).toBe('LOCKED');
-    expect((await ctx.call('GET', '/api/character')).json.points.expedition.current).toBe(balance.points.expedition.max);
+    expect((await ctx.call('GET', '/api/character')).json.points.action.current).toBe(balance.points.action.max);
   });
 
   it('未知敵人回傳 404', async () => {
@@ -231,7 +231,7 @@ describe('出征與戰報', () => {
     ctx.built.db.prepare('UPDATE characters SET hp = 1').run();
     const r = await ctx.call('POST', '/api/expedition/fight', { enemyId: 'rat' });
     expect(r.json.error.code).toBe('HP_TOO_LOW');
-    expect((await ctx.call('GET', '/api/character')).json.points.expedition.current).toBe(balance.points.expedition.max);
+    expect((await ctx.call('GET', '/api/character')).json.points.action.current).toBe(balance.points.action.max);
     expect((await ctx.call('GET', '/api/battles')).json.battles).toHaveLength(0);
   });
 
@@ -366,7 +366,7 @@ describe('背包與裝備', () => {
     expect((await ctx.call('POST', '/api/expedition/fight', { enemyId: 'rat' })).json.error.code).toBe('BAG_FULL');
     expect((await ctx.call('POST', '/api/inventory/unequip', { slot: 'weapon' })).json.error.code).toBe('BAG_FULL');
     // 點數沒有被扣
-    expect((await ctx.call('GET', '/api/character')).json.points.expedition.current).toBe(balance.points.expedition.max);
+    expect((await ctx.call('GET', '/api/character')).json.points.action.current).toBe(balance.points.action.max);
   });
 
   it('可以在背包內移動與交換物品', async () => {
@@ -403,7 +403,7 @@ describe('持久化', () => {
     expect(again.gold).toBe(snapshot.gold);
     expect(again.level).toBe(snapshot.level);
     expect(again.attributes.con.trained).toBe(1);
-    expect(again.points.expedition.current).toBe(snapshot.points.expedition.current);
+    expect(again.points.action.current).toBe(snapshot.points.action.current);
     expect((await second.call('GET', '/api/inventory')).json).toEqual(inv);
     const battle = await second.call('GET', `/api/battles/${fight.json.battle.id}`);
     expect(battle.json).toEqual(fight.json.battle);

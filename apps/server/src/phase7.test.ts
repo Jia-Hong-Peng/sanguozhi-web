@@ -167,11 +167,11 @@ describe('內政指令', () => {
     expect(w.row('xinye').agri).toBeGreaterThan(a0);
     expect(r.json.result.contribution).toBe(balance.strategy.contribution.agri);
     expect(r.json.hall.member.contribution).toBe(balance.strategy.contribution.agri);
-    expect(r.json.character.gov.current).toBe(balance.strategy.gov.max - 1);
-    for (let i = 0; i < balance.strategy.gov.max - 1; i++) expect((await w.p.call('POST', '/api/hall/command', { command: 'commerce' })).status).toBe(200);
-    expect((await w.p.call('POST', '/api/hall/command', { command: 'agri' })).json.error.code).toBe('NO_GOV_POINTS');
+    expect(r.json.character.gov.current).toBe(balance.points.action.max - 1);
+    for (let i = 0; i < balance.points.action.max - 1; i++) expect((await w.p.call('POST', '/api/hall/command', { command: 'commerce' })).status).toBe(200);
+    expect((await w.p.call('POST', '/api/hall/command', { command: 'agri' })).json.error.code).toBe('NO_POINTS');
     // 點數隨時間回復
-    w.clock.t += (balance.strategy.gov.regenMinutes * 60_000) * 2 + 1000;
+    w.clock.t += (balance.points.action.regenMinutes * 60_000) * 2 + 1000;
     expect((await w.p.call('POST', '/api/hall/command', { command: 'agri' })).status).toBe(200);
   });
 
@@ -185,7 +185,7 @@ describe('內政指令', () => {
     w.city('xinye', { agri: 100 });
     expect((await w.p.call('POST', '/api/hall/command', { command: 'agri' })).json.error.code).toBe('MAXED');
     // 被擋下的指令不會扣政務點數
-    expect((await w.p.call('GET', '/api/hall')).json.gov.current).toBe(balance.strategy.gov.max - 1);
+    expect((await w.p.call('GET', '/api/hall')).json.gov.current).toBe(balance.points.action.max - 1);
   });
 
   it('徵兵:增加城裡的兵、扣城裡的金、拉低平均訓練度;兵滿或沒錢就不能徵', async () => {
@@ -217,7 +217,7 @@ describe('內政指令', () => {
     expect(r.json.character.gold).toBe(g0 - 4000);
     expect(w.row('xinye').loyalty).toBeGreaterThan(30);
     expect(r.json.result.contribution).toBe(Math.floor(4000 / balance.strategy.donateGoldPerContribution));
-    expect(r.json.character.gov.current).toBe(balance.strategy.gov.max);
+    expect(r.json.character.gov.current).toBe(balance.points.action.max);
   });
 
   it('只能在自己勢力的城池下指令', async () => {
@@ -388,7 +388,7 @@ describe('戰爭', () => {
     expect(r.json.battle.title).toContain('攻城');
     expect(r.json.war.pending[0].atkBonus).toBeCloseTo(balance.strategy.war.bonusPerWin);
     expect(r.json.war.pending[0].myFights).toBe(1);
-    expect(r.json.character.gov.current).toBe(balance.strategy.gov.max - balance.strategy.war.fightPoints);
+    expect(r.json.character.gov.current).toBe(balance.points.action.max - balance.strategy.war.fightPoints);
     expect(r.json.character.faction.contribution).toBe(2000 + balance.strategy.war.fightContribution);
     for (let i = 0; i < balance.strategy.war.maxFightsPerPlayer - 1; i++) {
       w.set(w.p, { hp: 99999, hp_updated_at: w.clock.t });
@@ -455,7 +455,7 @@ describe('諜略', () => {
     const out: any[] = [];
     for (let i = 0; i < n; i++) {
       w.set(w.p, { gold: 1_000_000, hp: 99999, hp_updated_at: w.clock.t });
-      w.built.db.prepare('UPDATE characters SET gov_points = 12, gov_points_updated_at = 0 WHERE id = ?').run(w.p.id);
+      w.built.db.prepare('UPDATE characters SET exp_points = 30, exp_points_updated_at = 0 WHERE id = ?').run(w.p.id);
       w.clock.t += balance.strategy.intrigue.cooldownMinutes * 60_000 + 1000;
       const r = await w.p.call('POST', '/api/intrigue/scheme', { kind, cityId: target });
       expect(r.status).toBe(200);
@@ -529,7 +529,7 @@ describe('挖角', () => {
     let got = false;
     let fails = 0;
     for (let i = 0; i < 25 && !got; i++) {
-      w.built.db.prepare('UPDATE characters SET gov_points = 12, gov_points_updated_at = 0, gold = 1000000 WHERE id = ?').run(w.p.id);
+      w.built.db.prepare('UPDATE characters SET exp_points = 30, exp_points_updated_at = 0, gold = 1000000 WHERE id = ?').run(w.p.id);
       const g0 = 1_000_000;
       const r = await w.p.call('POST', '/api/intrigue/poach', { officerId: lushu.id });
       expect(r.status).toBe(200);
@@ -574,7 +574,7 @@ describe('挖角', () => {
     let winners = 0;
     for (let i = 0; i < 30; i++) {
       for (const p of [w.p, b]) {
-        w.built.db.prepare('UPDATE characters SET gov_points = 12, gov_points_updated_at = 0, gold = 1000000 WHERE id = ?').run(p.id);
+        w.built.db.prepare('UPDATE characters SET exp_points = 30, exp_points_updated_at = 0, gold = 1000000 WHERE id = ?').run(p.id);
         const r = await p.call('POST', '/api/intrigue/poach', { officerId: lushu.id });
         if (r.status === 200 && r.json.outcome.success) winners++;
       }
@@ -637,6 +637,6 @@ describe('資料庫版本', () => {
   it('migration 到第 9 版', async () => {
     const w = await world();
     const v = w.built.db.prepare('SELECT version FROM schema_migrations ORDER BY version').all() as Array<{ version: number }>;
-    expect(v.map((x) => x.version)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]);
+    expect(v.map((x) => x.version)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]);
   });
 });

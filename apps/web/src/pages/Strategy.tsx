@@ -35,7 +35,7 @@ function GovBar({ gov, at, serverTime }: { gov: { current: number; max: number; 
   const remain = gov.msToNext === null ? null : gov.msToNext - (Date.now() - at);
   return (
     <span>
-      政務點數 <b>{gov.current} / {gov.max}</b>
+      行動力 <b>{gov.current} / {gov.max}</b>
       {remain !== null && <span className="muted small">(下一點 {formatDuration(Math.max(0, remain))})</span>}
     </span>
   );
@@ -72,7 +72,7 @@ export function Hall() {
       <section className="panel">
         <div className="row" style={{ marginTop: 0 }}>
           <GovBar gov={data.gov} at={at} serverTime={data.serverTime} />
-          <span className="muted small">內政、謀略與參戰都花政務點數。</span>
+          <span className="muted small">內政、謀略與參戰都花行動力。</span>
         </div>
         {error && <div className="error">{error}</div>}
         {note && <div className="notice-travel">{note}</div>}

@@ -208,7 +208,7 @@ describe('關隘', () => {
   it('列出關隘、點數與五個關卡;未達等級鎖定', async () => {
     const ctx = await setup();
     const d = (await ctx.call('GET', '/api/dungeons')).json;
-    expect(d.points).toEqual({ current: balance.points.dungeon.max, max: balance.points.dungeon.max });
+    expect(d.points).toEqual({ current: balance.points.action.max, max: balance.points.action.max, cost: balance.points.dungeonStageCost });
     expect(d.dungeons.map((x: any) => x.id)).toEqual(['cao_tomb', 'turban_altar', 'mang_tomb']);
     expect(d.dungeons[0].locked).toBe(true);
     expect(d.dungeons[0].stages).toHaveLength(5);
@@ -245,9 +245,9 @@ describe('關隘', () => {
     expect(r.json.battle.rounds.length).toBeGreaterThan(0);
     expect(r.json.battle.won).toBe(true);
     expect(r.json.battle.rewards.gold).toBeGreaterThan(0);
-    expect(r.json.dungeons.points.current).toBe(balance.points.dungeon.max - 1);
+    expect(r.json.dungeons.points.current).toBe(balance.points.action.max - balance.points.dungeonStageCost);
     expect(r.json.dungeons.run.stage).toBe(1);
-    expect(r.json.character.points.dungeon.current).toBe(balance.points.dungeon.max - 1);
+    expect(r.json.character.points.action.current).toBe(balance.points.action.max - balance.points.dungeonStageCost);
     // 戰報可以回看,不會重發獎勵
     const again = await ctx.call('GET', `/api/battles/${r.json.battle.id}`);
     expect(again.json).toEqual(r.json.battle);
@@ -257,12 +257,12 @@ describe('關隘', () => {
     const ctx = await setup();
     hero(ctx);
     await enter(ctx);
-    setChar(ctx, { dungeon_points: 0, dungeon_points_updated_at: ctx.clock.t });
+    setChar(ctx, { exp_points: 0, exp_points_updated_at: ctx.clock.t });
     const r = await ctx.call('POST', '/api/dungeons/fight');
     expect(r.json.error.code).toBe('NO_POINTS');
-    ctx.clock.t += balance.points.dungeon.regenMinutes * 60_000 + 1;
+    ctx.clock.t += balance.points.action.regenMinutes * balance.points.dungeonStageCost * 60_000 + 1;
     heal(ctx);
-    expect((await ctx.call('GET', '/api/dungeons')).json.points.current).toBe(1);
+    expect((await ctx.call('GET', '/api/dungeons')).json.points.current).toBe(balance.points.dungeonStageCost);
     expect((await ctx.call('POST', '/api/dungeons/fight')).status).toBe(200);
   });
 
@@ -303,7 +303,7 @@ describe('關隘', () => {
     setChar(ctx, { hp: 1, hp_updated_at: ctx.clock.t });
     const r = await ctx.call('POST', '/api/dungeons/fight');
     expect(r.json.error.code).toBe('HP_TOO_LOW');
-    expect((await ctx.call('GET', '/api/dungeons')).json.points.current).toBe(balance.points.dungeon.max);
+    expect((await ctx.call('GET', '/api/dungeons')).json.points.current).toBe(balance.points.action.max);
   });
 
   it('戰敗:關隘結束、記一次失敗、玩家生命至少 1,沒有關卡獎勵', async () => {
@@ -313,7 +313,7 @@ describe('關隘', () => {
     // 一個沒有訓練的 10 級玩家單挑,幾乎一定會輸;若碰巧贏了就一路打到輸為止
     let last: any = null;
     for (let i = 0; i < 5; i++) {
-      setChar(ctx, { hp: maxHp(10, 10, balance), hp_updated_at: ctx.clock.t, dungeon_points: 6, dungeon_points_updated_at: ctx.clock.t });
+      setChar(ctx, { hp: maxHp(10, 10, balance), hp_updated_at: ctx.clock.t, exp_points: 30, exp_points_updated_at: ctx.clock.t });
       last = await ctx.call('POST', '/api/dungeons/fight');
       if (!last.json.battle.won) break;
     }
@@ -334,7 +334,7 @@ describe('關隘', () => {
     const gold0 = (await ctx.call('GET', '/api/character')).json.gold;
     const clear = async () => {
       heal(ctx);
-      setChar(ctx, { dungeon_points: 6, dungeon_points_updated_at: ctx.clock.t });
+      setChar(ctx, { exp_points: 30, exp_points_updated_at: ctx.clock.t });
       expect((await enter(ctx, 'cao_tomb', [tank.id, healer.id])).status).toBe(200);
       let last: any = null;
       for (let i = 0; i < 5; i++) {
@@ -406,7 +406,7 @@ describe('關隘', () => {
     const a = await ctx.call('POST', '/api/dungeons/fight', undefined, h);
     const b = await ctx.call('POST', '/api/dungeons/fight', undefined, h);
     expect(b.json.battle.id).toBe(a.json.battle.id);
-    expect((await ctx.call('GET', '/api/dungeons')).json.points.current).toBe(balance.points.dungeon.max - 1);
+    expect((await ctx.call('GET', '/api/dungeons')).json.points.current).toBe(balance.points.action.max - balance.points.dungeonStageCost);
     const roster = (await ctx.call('GET', '/api/mercenaries')).json.roster[0];
     expect(roster.exp).toBeGreaterThan(0);
     const run = (await ctx.call('GET', '/api/dungeons')).json.run;
@@ -646,6 +646,6 @@ describe('遷移', () => {
     const inv = (await ctx.call('GET', '/api/inventory')).json;
     expect(inv.equipped.weapon.name).toBe('環首刀');
     const versions = ctx.built.db.prepare('SELECT version FROM schema_migrations ORDER BY version').all() as Array<{ version: number }>;
-    expect(versions.map((v) => v.version)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]);
+    expect(versions.map((v) => v.version)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]);
   });
 });

@@ -139,7 +139,7 @@ export class CareService {
       const s = this.state(r, now);
       if (s.innReadyAt > now) throw new GameError('INN_COOLDOWN', '剛住過一晚,稍後再來');
       const C = this.g.cfg.care;
-      const apMax = this.g.cfg.points.expedition.max;
+      const apMax = this.g.cfg.points.action.max;
       const ap = regenExpeditionPoints({ points: s.live.ap.points, updatedAt: s.live.ap.updatedAt }, now, this.g.cfg);
       const apPoints = Math.min(apMax, ap.points + C.innApRestore);
       if (s.innHeal <= 0 && apPoints <= ap.points) throw new GameError('HP_FULL', '你精神飽滿,不需要住宿');

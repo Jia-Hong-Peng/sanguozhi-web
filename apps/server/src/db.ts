@@ -572,6 +572,14 @@ const MIGRATIONS: Array<{ version: number; sql: string }> = [
       ALTER TABLE characters ADD COLUMN inn_at INTEGER;
     `,
   },
+  {
+    version: 16,
+    sql: `
+      -- 行動力:出征、關隘、政務三種點數合併成一個資源池(沿用 exp_points 欄位,上限 30)。
+      -- 舊的 dungeon_points(每點相當於 3 點行動力)與 gov_points 只取較大者折算,舊欄位停用但保留。
+      UPDATE characters SET exp_points = MIN(30, MAX(exp_points, dungeon_points * 3, gov_points));
+    `,
+  },
 ];
 
 export type Db = DatabaseSync;

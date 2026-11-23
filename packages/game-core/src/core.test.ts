@@ -134,7 +134,7 @@ describe('計時器', () => {
     const s = regenExpeditionPoints({ points: 0, updatedAt: t0 }, t0 + 35 * 60_000, cfg);
     expect(s.points).toBe(3);
     const full = regenExpeditionPoints({ points: 19, updatedAt: t0 }, t0 + 999 * 60_000, cfg);
-    expect(full.points).toBe(cfg.points.expedition.max);
+    expect(full.points).toBe(cfg.points.action.max);
   });
 
   it('不足一點的時間會保留,不會被吃掉', () => {

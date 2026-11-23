@@ -59,8 +59,7 @@ export interface CharacterView {
   maxHp: number;
   hpPerHour: number;
   points: {
-    expedition: { current: number; max: number; msToNext: number | null };
-    dungeon: { current: number; max: number; msToNext: number | null };
+    action: { current: number; max: number; msToNext: number | null };
   };
   materials: Record<'iron' | 'leather' | 'jade' | 'essence', number>;
   gov: { current: number; max: number; msToNext: number | null };

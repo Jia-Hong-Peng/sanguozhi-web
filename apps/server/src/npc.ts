@@ -74,7 +74,7 @@ export class NpcService {
                exp_points, exp_points_updated_at, city_id, wins, created_at, is_npc)
              VALUES (?, ?, ?, ?, ?, ?, 0, ?, 0, ?, ?, ?, ?, ?, ?, ?, ?, 1)`,
           )
-          .run(id, accId, d.name, d.gender, d.avatar, d.startLevel, 1_000_000_000, npcFame(d.startLevel), maxHp(d.startLevel, cfg.attributes.start, cfg), now, cfg.points.expedition.max, now, startCityId, npcWins(d.startLevel, i * 3), now + i);
+          .run(id, accId, d.name, d.gender, d.avatar, d.startLevel, 1_000_000_000, npcFame(d.startLevel), maxHp(d.startLevel, cfg.attributes.start, cfg), now, cfg.points.action.max, now, startCityId, npcWins(d.startLevel, i * 3), now + i);
         ids.set(d.name, id);
       });
       for (const gd of npcGuilds) {

@@ -68,7 +68,7 @@ export interface DungeonInfo {
 
 export interface DungeonsView {
   serverTime: number;
-  points: { current: number; max: number };
+  points: { current: number; max: number; cost: number };
   minHp: number;
   run: RunView | null;
   dungeons: DungeonInfo[];

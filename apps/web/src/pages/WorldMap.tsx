@@ -344,7 +344,7 @@ function CityDetail({
             在此定居({homeCost.toLocaleString()} 金幣)
           </button>
         )}
-        {!city.exact && <button className="btn" disabled={busy || traveling} onClick={onScout}>偵察(1 政務點數)</button>}
+        {!city.exact && <button className="btn" disabled={busy || traveling} onClick={onScout}>偵察(1 行動力)</button>}
         {travel && <span className="muted small">出征區域:{travel.regions.map((x) => `${x.name} Lv.${x.unlockLevel}+`).join('、')}</span>}
       </div>
       <div className="muted small">目前持有 {gold.toLocaleString()} 金幣。</div>

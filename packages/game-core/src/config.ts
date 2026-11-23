@@ -22,7 +22,8 @@ export interface BalanceConfig {
     /** 生命低於最大生命的這個比例時,不能出征(避免白白浪費點數) */
     minFightPct: number;
   };
-  points: { expedition: { max: number; regenMinutes: number }; dungeon: { max: number; regenMinutes: number } };
+  /** 行動力:出征、關隘、內政、謀略、參戰共用的一個資源池。關隘每打一關花 dungeonStageCost 點。 */
+  points: { action: { max: number; regenMinutes: number }; dungeonStageCost: number };
   combat: {
     baseHit: number;
     hitSpread: number;
@@ -158,8 +159,6 @@ export interface BalanceConfig {
   };
   /** 天下:勢力、內政、戰爭、謀略 */
   strategy: {
-    /** 政務點數:內政、謀略、參戰都用它 */
-    gov: { max: number; regenMinutes: number };
     joinMinLevel: number;
     /** 離開勢力後多少小時內不能再仕官(遊戲速度會縮短) */
     rejoinHours: number;

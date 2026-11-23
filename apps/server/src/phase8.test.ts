@@ -232,7 +232,7 @@ describe('戰術', () => {
 
 describe('戰鬥整合', () => {
   const hero = (w: World) => {
-    w.set({ level: 14, t_str: 200, t_dex: 200, t_agi: 200, t_con: 200, hp: 99999, hp_updated_at: w.clock.t, dungeon_points: 6, dungeon_points_updated_at: w.clock.t });
+    w.set({ level: 14, t_str: 200, t_dex: 200, t_agi: 200, t_con: 200, hp: 99999, hp_updated_at: w.clock.t, exp_points: 30, exp_points_updated_at: w.clock.t });
     w.built.db.prepare("UPDATE items SET data = json_set(data, '$.minDamage', 400, '$.maxDamage', 500, '$.armor', 400) WHERE character_id = ? AND location = 'equip' AND slot = 'weapon'").run(w.p.id);
   };
 
@@ -285,7 +285,7 @@ describe('資料庫', () => {
     const w = await world();
     expect(classById.get('wu')).toBeTruthy();
     const v = w.built.db.prepare('SELECT version FROM schema_migrations ORDER BY version').all() as Array<{ version: number }>;
-    expect(v.at(-1)!.version).toBe(15);
+    expect(v.at(-1)!.version).toBe(16);
     expect((w.built.db.prepare('SELECT class_id FROM characters WHERE id = ?').get(w.p.id) as { class_id: string | null }).class_id).toBeNull();
   });
 });

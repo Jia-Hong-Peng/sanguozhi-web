@@ -478,9 +478,9 @@ describe('比武擂台', () => {
   it('冷卻中不能再挑戰,冷卻結束後可以;擂台不消耗出征點數', async () => {
     const ctx = await setup();
     strong(ctx, 12);
-    const ap0 = (await ctx.call('GET', '/api/character')).json.points.expedition.current;
+    const ap0 = (await ctx.call('GET', '/api/character')).json.points.action.current;
     await ctx.call('POST', '/api/arena/challenge', { rivalId: 'rival_20' });
-    expect((await ctx.call('GET', '/api/character')).json.points.expedition.current).toBe(ap0);
+    expect((await ctx.call('GET', '/api/character')).json.points.action.current).toBe(ap0);
     topUp(ctx);
     expect((await ctx.call('POST', '/api/arena/challenge', { rivalId: 'rival_19' })).json.error.code).toBe('COOLDOWN');
     ctx.clock.t += balance.arena.cooldownWinMinutes * 60_000 + 1;

@@ -12,11 +12,11 @@ import {
   nextRank,
   rankIndex,
   rankName,
-  regenPoints,
+  regenExpeditionPoints,
+  msToNextPoint,
   salaryFor,
   trainingAfterDraft,
   troopCap,
-  msToNextOf,
   type CityState,
   type Command,
   type AttrRecord,
@@ -82,26 +82,25 @@ export class StrategyService {
     return (this.g.db.prepare('SELECT * FROM faction_members WHERE character_id = ?').get(characterId) as any) ?? null;
   }
 
+  /** 行動力的即時狀態(內政、謀略、參戰與出征、關隘共用同一個資源池)。 */
   govState(r: Row, now: number) {
-    const G = this.g.cfg.strategy.gov;
-    return regenPoints({ points: r.gov_points, updatedAt: r.gov_points_updated_at }, now, G.max, G.regenMinutes, this.g.cfg.gameSpeed);
+    return regenExpeditionPoints({ points: r.exp_points, updatedAt: r.exp_points_updated_at }, now, this.g.cfg);
   }
 
   govView(r: Row, now: number) {
-    const G = this.g.cfg.strategy.gov;
     const st = this.govState(r, now);
-    return { current: st.points, max: G.max, msToNext: msToNextOf(st, now, G.max, G.regenMinutes, this.g.cfg.gameSpeed) };
+    return { current: st.points, max: this.g.cfg.points.action.max, msToNext: msToNextPoint(st, now, this.g.cfg) };
   }
 
-  /** 扣政務點數(條件更新)。必須在交易內呼叫。 */
+  /** 扣行動力(條件更新)。必須在交易內呼叫。 */
   spendGov(characterId: string, n: number): void {
     const r = this.g.loadChar(characterId);
     const now = this.g.now();
     const st = this.govState(r, now);
-    if (st.points < n) throw new GameError('NO_GOV_POINTS', `政務點數不足(需要 ${n})`);
+    if (st.points < n) throw new GameError('NO_POINTS', `行動力不足(需要 ${n})`);
     const upd = this.g.db
-      .prepare('UPDATE characters SET gov_points = ?, gov_points_updated_at = ? WHERE id = ? AND gov_points = ? AND gov_points_updated_at = ?')
-      .run(st.points - n, st.points >= this.g.cfg.strategy.gov.max ? now : st.updatedAt, characterId, r.gov_points, r.gov_points_updated_at);
+      .prepare('UPDATE characters SET exp_points = ?, exp_points_updated_at = ? WHERE id = ? AND exp_points = ? AND exp_points_updated_at = ?')
+      .run(st.points - n, st.points >= this.g.cfg.points.action.max ? now : st.updatedAt, characterId, r.exp_points, r.exp_points_updated_at);
     if (Number(upd.changes) !== 1) throw new GameError('CONFLICT', '資料已變動,請重試', 409);
   }
 

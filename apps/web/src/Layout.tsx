@@ -133,7 +133,7 @@ function TravelBanner() {
 function Header() {
   const { char, fetchedAt } = useGame();
   useTick();
-  const ap = char.points.expedition;
+  const ap = char.points.action;
   const remain = ap.msToNext === null ? null : ap.msToNext - (Date.now() - fetchedAt);
   const hpPct = Math.round((char.hp / char.maxHp) * 100);
   const d = char.date;
@@ -154,21 +154,11 @@ function Header() {
           </div>
           <span className="stat-value">{char.hp}/{char.maxHp}</span>
         </div>
-        <div className="stat wide">
-          <span className="stat-label">出征點數</span>
+        <div className="stat wide" title="出征 1 點、關隘每關 3 點、內政與謀略與參戰依指令">
+          <span className="stat-label">行動力</span>
           <span className="stat-value">{ap.current} / {ap.max}</span>
           {remain !== null && <span className="muted small">(下一點 {formatDuration(remain)})</span>}
         </div>
-        <div className="stat wide">
-          <span className="stat-label">政務點數</span>
-          <span className="stat-value">{char.gov.current} / {char.gov.max}</span>
-        </div>
-        {char.level >= 10 && (
-          <div className="stat wide">
-            <span className="stat-label">關隘點數</span>
-            <span className="stat-value">{char.points.dungeon.current} / {char.points.dungeon.max}</span>
-          </div>
-        )}
       </div>
       <div className="date">
         {d.year}年 {d.month}月 {d.day}日 {d.season} {char.travel ? `前往${char.travel.toName}` : char.city.name}

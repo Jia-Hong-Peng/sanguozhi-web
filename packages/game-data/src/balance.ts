@@ -14,7 +14,7 @@ export const balance: BalanceConfig = {
     trainCost: { base: 20, growth: 0.08, exponent: 1.6 },
   },
   hp: { base: 40, perLevel: 13, quad: 0.3, perCon: 3.5, regenPctPerHour: 0.3, regenPerInt: 0.002, minFightPct: 0.15 },
-  points: { expedition: { max: 20, regenMinutes: 10 }, dungeon: { max: 6, regenMinutes: 30 } },
+  points: { action: { max: 30, regenMinutes: 10 }, dungeonStageCost: 3 },
   combat: {
     baseHit: 0.8,
     hitSpread: 0.35,
@@ -135,7 +135,6 @@ export const balance: BalanceConfig = {
     minDonation: 100,
   },
   strategy: {
-    gov: { max: 12, regenMinutes: 15 },
     joinMinLevel: 5,
     rejoinHours: 24,
     ranks: [

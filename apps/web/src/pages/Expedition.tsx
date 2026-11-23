@@ -39,7 +39,7 @@ export function Expedition() {
     <div>
       <Scene kind="suburb" title={`出征 · ${data.city.name}`} />
       <div className="panel notice">
-        <span>出征點數:<b>{data.points}</b></span>
+        <span>行動力:<b>{data.points}</b></span>
         <span>生命:<b className={lowHp ? 'bad' : ''}>{char.hp} / {char.maxHp}</b></span>
         <span>背包空位:<b className={data.bagFree === 0 ? 'bad' : ''}>{data.bagFree}</b></span>
         {lowHp && <span className="bad">生命過低(至少需要 {data.minHp}),請等待回復。生命每小時回復 {char.hpPerHour} 點。</span>}

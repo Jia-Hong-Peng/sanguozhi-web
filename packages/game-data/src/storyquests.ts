@@ -27,6 +27,10 @@ export interface StoryQuestDef {
   amount: number;
   levelReq: number;
   windowMonths: number;
+  /** 任務鏈:要先完成前一個任務(可指定當時的選擇)才會出現/能接 */
+  requires?: { quest: string; choice?: string };
+  /** 依前一個任務的選擇改寫發布者的話 */
+  briefAlt?: Record<string, string>;
   rewards: {
     /** 經驗:相當於幾個等級的升級經驗(依領獎當下的等級計算) */
     expLevels: number;
@@ -55,6 +59,15 @@ export const storyQuests: StoryQuestDef[] = [
   { id: 'sq_jingzhou', eventId: 'h219b', giver: 'lvmeng', title: '荊州的善後', brief: '荊州易手,四境不靖,山賊流寇趁機作亂。替我掃蕩 25 名敵人,安定地方。', epilogue: '呂蒙望著安定下來的城池,低聲說:「得來不易,守住更難。」', type: 'kill', target: 'any', amount: 25, levelReq: 22, windowMonths: 6, rewards: { expLevels: 1.2, goldFights: 70, fame: 6 } },
   { id: 'sq_yiling', eventId: 'h222', giver: 'luxun', title: '堅守待機', brief: '蜀軍連營七百里,銳氣正盛。此時不可硬拚,先贏下 25 場小仗穩住軍心,等他們疲了再說。', epilogue: '陸遜點頭:「時機,是等來的。」', type: 'win', target: '', amount: 25, levelReq: 30, windowMonths: 4, rewards: { expLevels: 1.6, goldFights: 90, fame: 8, jade: 1 } },
   { id: 'sq_wuzhangyuan', eventId: 'h234', giver: 'jiangwei', title: '承志', brief: '丞相走了,可是北伐的路還在。組好隊伍,通關兩次關隘,讓大家看到蜀漢的人還沒有倒下。', epilogue: '姜維望向北方:「一代人的志向,我們接著走。」', type: 'dungeon', target: 'any', amount: 2, levelReq: 30, windowMonths: 8, rewards: { expLevels: 2.0, goldFights: 120, fame: 10, jade: 2, item: { rarity: 'epic' } } },
+  // —— 任務鏈:後續任務 ——
+  { id: 'sq_turban_remnant', eventId: 'h184b', giver: 'huangfusong', title: '追剿餘黨', brief: '張角一死,賊眾潰散,可是不少人聚在山裡不肯降。你前回打得兇,這回再替我掃一遍,別讓他們再起。', epilogue: '山裡安靜下來。皇甫嵩望著遠山:「你這把刀,他們記得很清楚。」', type: 'kill', target: 'any', amount: 16, levelReq: 10, windowMonths: 6, requires: { quest: 'sq_turban_clear', choice: 'assault' }, rewards: { expLevels: 0.9, goldFights: 45, fame: 4 } },
+  { id: 'sq_turban_settle', eventId: 'h184b', giver: 'huangfusong', title: '安置降眾', brief: '你上回勸降的那些人,如今正缺人護送他們回鄉。贏下幾場仗,把沿途的盜匪清乾淨,他們才走得安穩。', epilogue: '降眾們一路平安回到鄉里,有人遠遠向你鞠了一躬。', type: 'win', target: '', amount: 12, levelReq: 10, windowMonths: 6, requires: { quest: 'sq_turban_clear', choice: 'persuade' }, rewards: { expLevels: 0.9, goldFights: 45, fame: 6 } },
+  { id: 'sq_north_front', eventId: 'h202', giver: 'caocao', title: '北進冀州', brief: '袁紹病逝,他的兒子們還在互相爭位,正是北進的好時機。官渡的功勞我記著,這回再替我掃清 20 名擋路的敵人。', briefAlt: { guard: '你當初死守糧道,我很放心。這回北進冀州,還要請你替我掃清 20 名擋路的敵人。', raid: '你劫敵糧的膽識我很欣賞。這回北進冀州,替我掃清 20 名擋路的敵人,不必手軟。' }, epilogue: '曹操在地圖上冀州的位置按下一指:「天下,又近了一步。」', type: 'kill', target: 'any', amount: 20, levelReq: 18, windowMonths: 6, requires: { quest: 'sq_guandu' }, rewards: { expLevels: 1.2, goldFights: 65, fame: 6 } },
+  { id: 'sq_envoy_east', eventId: 'h208', giver: 'zhugeliang', title: '東行結盟', brief: '荊州易主,曹軍南下在即。單憑劉皇叔一軍,擋不住。請你替我走一趟建業,讓江東知道,我們願意同舟共濟。', briefAlt: { sincere: '你三顧我草廬時的誠意我記得。這回請你替我走一趟建業,同樣用那份誠意,說服江東與我們結盟。', probe: '你切磋時處處試探,我就知道你是個細心的人。這回請你替我走一趟建業,看清江東的虛實,再談結盟。' }, epilogue: '諸葛亮聽完你的回報,羽扇輕搖:「東風,有望了。」', type: 'reach', target: 'jianye', amount: 1, levelReq: 15, windowMonths: 5, requires: { quest: 'sq_three_visits' }, rewards: { expLevels: 0.9, goldFights: 45, fame: 5, jade: 1 } },
+  { id: 'sq_shore_guard', eventId: 'h210', giver: 'lvmeng', title: '守住江防', brief: '赤壁之後,江防不能鬆。你當初聽從部署守得穩,這回再贏下 15 場仗,讓水寨的弟兄們看看,什麼叫可靠。', epilogue: '呂蒙點頭:「穩,就是最大的本事。」', type: 'win', target: '', amount: 15, levelReq: 22, windowMonths: 6, requires: { quest: 'sq_red_cliff', choice: 'obey' }, rewards: { expLevels: 1.2, goldFights: 60, fame: 7 } },
+  { id: 'sq_spy_net', eventId: 'h210', giver: 'lvmeng', title: '清掃暗哨', brief: '你替黃蓋送過詐降書,對敵營的路徑很熟。這回替我掃蕩 15 名潛伏在江邊的敵人,別讓他們有機會回報。', epilogue: '呂蒙壓低聲音:「做這種事,不能留痕跡。你辦得很乾淨。」', type: 'kill', target: 'any', amount: 15, levelReq: 22, windowMonths: 6, requires: { quest: 'sq_red_cliff', choice: 'letter' }, rewards: { expLevels: 1.2, goldFights: 70, fame: 5, jade: 1 } },
+  { id: 'sq_baidi_hold', eventId: 'h223', giver: 'zhugeliang', title: '託孤之後', brief: '先帝在白帝城託孤,朝中人心惶惶。你當初堅守不出,穩得住場面。這回請你贏下 20 場仗,讓大家看到蜀漢還撐得住。', epilogue: '諸葛亮低聲說:「能穩住人心的人,比能打勝仗的人更難得。」', type: 'win', target: '', amount: 20, levelReq: 32, windowMonths: 6, requires: { quest: 'sq_yiling', choice: 'hold' }, rewards: { expLevels: 1.4, goldFights: 80, fame: 8 } },
+  { id: 'sq_baidi_fire', eventId: 'h223', giver: 'zhugeliang', title: '託孤之後(焚營餘燼)', brief: '夷陵的大火燒掉了蜀軍的銳氣,也燒出了許多流寇。你當初獻火攻之策,這回請你掃蕩 22 名流寇,安定邊境。', epilogue: '諸葛亮望著邊境:「火可以燒盡敵營,卻燒不盡人心的不安。」', type: 'kill', target: 'any', amount: 22, levelReq: 32, windowMonths: 6, requires: { quest: 'sq_yiling', choice: 'fire' }, rewards: { expLevels: 1.4, goldFights: 85, fame: 7, jade: 1 } },
 ];
 export const storyQuestById = new Map(storyQuests.map((q) => [q.id, q]));
 

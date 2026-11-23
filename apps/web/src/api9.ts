@@ -14,6 +14,7 @@ export interface StoryQuestView {
   brief: string | null;
   epilogue: string | null;
   aftermath: string | null;
+  after: string | null;
   choices: Array<{ id: string; label: string; desc: string }>;
   choice: string | null;
   rewards: { exp: number; gold: number; fame: number; jade: number; item: 'rare' | 'epic' | string | null };

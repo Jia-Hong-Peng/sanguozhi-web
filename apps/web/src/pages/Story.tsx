@@ -94,6 +94,7 @@ export function Story() {
                     <span className="tag">{STATE[q.state]}</span>
                     <span className="muted small">{q.event} · {q.giver.name}{q.giver.city ? `(現在在${q.giver.city})` : '(已退場)'}</span>
                   </div>
+                  {q.after && <div className="small muted">承接「{q.after}」</div>}
                   {q.brief && <div className="small say">「{q.brief}」</div>}
                   {q.epilogue && <div className="small muted">{q.epilogue}</div>}
                   {q.choice && <div className="small muted">你的選擇:{q.choices.find((c) => c.id === q.choice)?.label}</div>}

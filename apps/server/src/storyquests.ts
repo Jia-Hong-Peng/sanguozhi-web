@@ -53,6 +53,28 @@ export class StoryQuestService {
     }
   }
 
+  /** 任務鏈:前置任務的完成情況。met=可接;locked=前置還沒完成(顯示提示);hidden=走了別條分支或要先做才揭露。 */
+  private chain(q: StoryQuestDef, rows: Map<string, Row>): { state: 'met' | 'locked' | 'hidden'; choice: string | null; prereq: string | null } {
+    if (!q.requires) return { state: 'met', choice: null, prereq: null };
+    const pre = storyQuestById.get(q.requires.quest);
+    const row = rows.get(q.requires.quest);
+    const prereq = pre?.title ?? null;
+    if (row?.status === 'claimed') {
+      const c = (row.choice as string | null) ?? null;
+      if (q.requires.choice && c !== q.requires.choice) return { state: 'hidden', choice: c, prereq };
+      return { state: 'met', choice: c, prereq };
+    }
+    return { state: q.requires.choice ? 'hidden' : 'locked', choice: null, prereq };
+  }
+
+  private rowsOf(characterId: string): Map<string, Row> {
+    return new Map((this.g.db.prepare('SELECT * FROM story_quests WHERE character_id = ?').all(characterId) as Row[]).map((x) => [x.quest_id as string, x]));
+  }
+
+  private briefOf(q: StoryQuestDef, choice: string | null): string {
+    return (choice && q.briefAlt?.[choice]) || q.brief;
+  }
+
   private onEvent(e: GameEvent): void {
     const rows = this.g.db.prepare("SELECT quest_id, progress FROM story_quests WHERE character_id = ? AND status = 'active'").all(e.characterId) as Row[];
     const now = this.nowYm();
@@ -113,12 +135,13 @@ export class StoryQuestService {
       const r = this.g.loadChar(characterId);
       const now = this.nowYm();
       const here = r.travel_to ? null : (r.city_id as string);
-      const rows = new Map((this.g.db.prepare('SELECT * FROM story_quests WHERE character_id = ?').all(characterId) as Row[]).map((x) => [x.quest_id as string, x]));
+      const rows = this.rowsOf(characterId);
       const activeCount = [...rows.values()].filter((x) => x.status === 'active' || x.status === 'ready').length;
       const out = storyQuests
-        .filter((q) => this.startYm(q) <= now)
+        .filter((q) => this.startYm(q) <= now && (rows.has(q.id) || this.chain(q, rows).state !== 'hidden'))
         .map((q) => {
           const row = rows.get(q.id);
+          const ch = this.chain(q, rows);
           const giver = this.giverSpot(q);
           const f = figureById.get(q.giver);
           const open = now < this.endYm(q);
@@ -128,7 +151,8 @@ export class StoryQuestService {
           else if (!open) state = 'missed';
           else {
             state = 'available';
-            if (r.level < q.levelReq) block = `需要等級 ${q.levelReq}`;
+            if (ch.state === 'locked') block = `要先完成「${ch.prereq}」`;
+            else if (r.level < q.levelReq) block = `需要等級 ${q.levelReq}`;
             else if (!giver) block = `${f?.name ?? '發布者'}已經不在了`;
             else if (giver.cityId !== here) block = `要到${cityName(giver.cityId)}找${giver.name}`;
             else if (activeCount >= this.g.cfg.quests.storyMaxActive) block = `最多同時進行 ${this.g.cfg.quests.storyMaxActive} 個劇情任務`;
@@ -146,7 +170,8 @@ export class StoryQuestService {
             goal: this.goal(q),
             amount: q.amount,
             progress: row ? (row.progress as number) : 0,
-            brief: showText ? q.brief : null,
+            brief: showText ? this.briefOf(q, ch.choice) : null,
+            after: ch.prereq,
             epilogue: state === 'claimed' ? (storyChoices[q.id]?.find((c) => c.id === row?.choice)?.epilogue ?? q.epilogue) : null,
             aftermath: state === 'claimed' || state === 'failed' || state === 'missed' ? (storyAftermath[q.id] ?? null) : null,
             choices: (storyChoices[q.id] ?? []).map((c) => ({ id: c.id, label: c.label, desc: c.desc })),
@@ -163,10 +188,10 @@ export class StoryQuestService {
   offersAt(characterId: string, cityId: string) {
     const r = this.g.loadChar(characterId);
     const now = this.nowYm();
-    const taken = new Set((this.g.db.prepare('SELECT quest_id FROM story_quests WHERE character_id = ?').all(characterId) as Row[]).map((x) => x.quest_id as string));
+    const rows = this.rowsOf(characterId);
     return storyQuests
-      .filter((q) => this.startYm(q) <= now && now < this.endYm(q) && !taken.has(q.id) && this.giverSpot(q)?.cityId === cityId)
-      .map((q) => ({ id: q.id, title: q.title, giver: figureById.get(q.giver)!.name, brief: q.brief, goal: this.goal(q), levelReq: q.levelReq, ok: r.level >= q.levelReq }));
+      .filter((q) => this.startYm(q) <= now && now < this.endYm(q) && !rows.has(q.id) && this.chain(q, rows).state === 'met' && this.giverSpot(q)?.cityId === cityId)
+      .map((q) => ({ id: q.id, title: q.title, giver: figureById.get(q.giver)!.name, brief: this.briefOf(q, this.chain(q, rows).choice), goal: this.goal(q), levelReq: q.levelReq, ok: r.level >= q.levelReq }));
   }
 
   accept(characterId: string, questId: string, key?: string) {
@@ -178,6 +203,9 @@ export class StoryQuestService {
       const cityId = this.g.requireInCity(r);
       const now = this.nowYm();
       if (this.startYm(q) > now) throw new GameError('NOT_YET', '這件事還沒發生', 404);
+      const ch = this.chain(q, this.rowsOf(characterId));
+      if (ch.state === 'locked') throw new GameError('LOCKED', `要先完成「${ch.prereq}」`);
+      if (ch.state === 'hidden') throw new GameError('NOT_FOUND', '找不到這個任務', 404);
       if (now >= this.endYm(q)) throw new GameError('EXPIRED', '這個任務的期限已經過了');
       if (r.level < q.levelReq) throw new GameError('LEVEL_TOO_LOW', `需要等級 ${q.levelReq}`);
       const giver = this.giverSpot(q);

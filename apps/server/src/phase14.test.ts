@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { type BalanceConfig } from '@sgz/core';
-import { balance, cities, dungeons, enemies, figureActive, figureById, figures, historyEvents, storyQuests } from '@sgz/data';
+import { balance, cities, dungeons, enemies, figureActive, figureById, figures, historyEvents, storyChoices, storyQuests } from '@sgz/data';
 import { buildApp, type BuiltApp } from './app';
 
 interface Player {
@@ -291,5 +291,41 @@ describe('劇情任務', () => {
     const q = quest((await story(a)).json, 'sq_turban_clear');
     expect(q.state).toBe('missed');
     expect(q.aftermath).toContain('皇甫嵩');
+  });
+
+  it('任務鏈:後續任務要先完成前置任務,依當時的選擇出現不同分支', async () => {
+    const w = await world();
+    const a = await w.join('甲君');
+    goto(w, 184, 3);
+    goCity(w, a, 'xuchang');
+    await a.call('POST', '/api/story/sq_turban_clear/accept', {});
+    for (let i = 0; i < 12; i++) emit(w, a, { type: 'MonsterDefeated', enemyId: 'turban', boss: false });
+    goto(w, 184, 12);
+    // 前置還沒領獎:兩條分支都看不到
+    let list = (await story(a)).json.quests as any[];
+    expect(list.find((x) => x.id === 'sq_turban_remnant')).toBeUndefined();
+    expect(list.find((x) => x.id === 'sq_turban_settle')).toBeUndefined();
+    ge400((await a.call('POST', '/api/story/sq_turban_remnant/accept', {})).status);
+    expect((await a.call('POST', '/api/story/sq_turban_clear/claim', { choice: 'persuade' })).status).toBe(200);
+    list = (await story(a)).json.quests as any[];
+    expect(list.find((x) => x.id === 'sq_turban_remnant')).toBeUndefined(); // 走了招降,不會出現強攻線
+    const settle = list.find((x) => x.id === 'sq_turban_settle');
+    expect(settle.after).toBe('討伐黃巾');
+    ge400((await a.call('POST', '/api/story/sq_turban_remnant/accept', {})).status);
+    if (settle.block) return; // 發布者不在同一座城時只檢查可見性
+    expect((await a.call('POST', '/api/story/sq_turban_settle/accept', {})).status).toBe(200);
+  });
+
+  it('資料自洽:任務鏈的前置存在、分支選擇有效、發布者在後續大事時登場', () => {
+    for (const q of storyQuests) {
+      if (!q.requires) continue;
+      const pre = storyQuests.find((x) => x.id === q.requires!.quest)!;
+      expect(pre).toBeTruthy();
+      if (q.requires.choice) expect((storyChoices[pre.id] ?? []).some((c) => c.id === q.requires!.choice)).toBe(true);
+      for (const k of Object.keys(q.briefAlt ?? {})) expect((storyChoices[pre.id] ?? []).some((c) => c.id === k)).toBe(true);
+      const ev = historyEvents.find((e) => e.id === q.eventId)!;
+      const pe = historyEvents.find((e) => e.id === pre.eventId)!;
+      expect(ev.year * 12 + ev.month).toBeGreaterThanOrEqual(pe.year * 12 + pe.month);
+    }
   });
 });

@@ -95,7 +95,7 @@ export const balance: BalanceConfig = {
     buff: { minutes: 60, amountBase: 3, amountPerLevel: 0.6, priceMult: 1.2 },
     stackMax: 99,
   },
-  travel: { goldPerHop: 25, goldPerLevel: 3, minutesPerHop: 10 },
+  travel: { goldPerHop: 8, goldPerLevel: 1, minutesPerHop: 10 },
   arena: {
     unlockLevel: 5,
     cooldownWinMinutes: 5,

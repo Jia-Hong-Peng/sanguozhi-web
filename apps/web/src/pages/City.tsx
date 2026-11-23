@@ -231,6 +231,23 @@ export function City() {
         </table>
       </section>
 
+      {data.storyOffers.length > 0 && (
+        <section className="panel">
+          <h2>名將的請託</h2>
+          {data.storyOffers.map((o) => (
+            <div key={o.id} className="quest">
+              <div className="quest-head"><b>{o.title}</b><span className="muted small">{o.giver} · 需要等級 {o.levelReq}</span></div>
+              <div className="small say">「{o.brief}」</div>
+              <div className="small">目標:{o.goal}</div>
+              <div className="row" style={{ marginTop: 4 }}>
+                <button className="btn primary" disabled={busy || !o.ok} title={o.ok ? '' : `需要等級 ${o.levelReq}`} onClick={() => void run(() => api('POST', `/api/story/${o.id}/accept`, {})).then((r) => r && void load())}>接受</button>
+                <a className="btn" href="#/story">劇情任務</a>
+              </div>
+            </div>
+          ))}
+        </section>
+      )}
+
       <section className="panel">
         <h2>最近進出</h2>
         <ul className="small trail-list">

@@ -119,7 +119,7 @@ export interface BalanceConfig {
     fameBase: number;
     fameRankJump: number;
   };
-  quests: { maxActive: number };
+  quests: { maxActive: number; storyMaxActive: number };
   /** 玩家之間的材料市集 */
   market: { maxListings: number; saleFeePct: number; maxQty: number; maxPrice: number };
   /** 防洗錢:同一組買賣雙方在視窗時間內最多成交幾次(拍賣與市集共用) */

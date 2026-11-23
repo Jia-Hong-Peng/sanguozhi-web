@@ -24,7 +24,8 @@ export type GameEvent =
   | { type: 'GuildJoined'; characterId: string }
   | { type: 'FameChanged'; characterId: string; fame: number }
   | { type: 'ArenaRank'; characterId: string; rank: number }
-  | { type: 'DailyClaimed'; characterId: string; streak: number };
+  | { type: 'DailyClaimed'; characterId: string; streak: number }
+  | { type: 'SparDone'; characterId: string; targetId: string; won: boolean };
 
 export type Handler = (e: GameEvent) => void;
 

@@ -9,7 +9,12 @@ export type QuestType =
   | 'arena' // 擊敗擂台對手
   | 'boss' // 擊敗首領
   | 'dungeon' // 通關關隘(target = 關隘 id;'any' = 任何關隘)
-  | 'craft'; // 鍛造裝備
+  | 'craft' // 鍛造裝備
+  | 'war' // 參加戰場
+  | 'gov' // 下內政指令
+  | 'intrigue' // 施展謀略
+  | 'spar' // 切磋(target = 人物 id;'any' = 任何對手)
+  | 'reach'; // 抵達城池(target = 城池 id)
 
 export interface QuestReward {
   gold: number;

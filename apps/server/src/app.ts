@@ -25,6 +25,7 @@ import { GuildWarService } from './guildwar';
 import { CityLifeService } from './citylife';
 import { CitySocialService } from './citysocial';
 import { HistoryService } from './history';
+import { StoryQuestService } from './storyquests';
 import { IntrigueService } from './intrigue';
 import { StrategyService } from './strategy';
 import { WarService } from './war';
@@ -78,8 +79,9 @@ export async function buildApp(opts: AppOptions): Promise<BuiltApp> {
   const intrigue = new IntrigueService(game, strategy);
   intrigue.seed();
   const history = new HistoryService(game);
+  const story = new StoryQuestService(game);
   const citySocial = new CitySocialService(game, history);
-  const cityLife = new CityLifeService(game, strategy, citySocial, travel, history);
+  const cityLife = new CityLifeService(game, strategy, citySocial, travel, history, story);
   const npc = opts.npc ? new NpcService(game, mail, strategy, war) : null;
   npc?.seed();
   const auction = new AuctionService(game, mail, guard);
@@ -306,6 +308,9 @@ export async function buildApp(opts: AppOptions): Promise<BuiltApp> {
     const r = citySocial.spar(charId(req), String(body(req).target ?? ''), (c) => cityLife.npcHere(c), idem(req));
     return { ...r, city: cityLife.view(charId(req)), character: game.getOverview(charId(req)) };
   });
+  app.get('/api/story', async (req) => story.list(charId(req)));
+  app.post('/api/story/:id/accept', async (req) => story.accept(charId(req), (req.params as { id: string }).id, idem(req)));
+  app.post('/api/story/:id/claim', async (req) => story.claim(charId(req), (req.params as { id: string }).id, idem(req)));
   app.get('/api/history', async (req) => {
     charId(req);
     return history.view();

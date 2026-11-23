@@ -105,7 +105,7 @@ export const balance: BalanceConfig = {
     fameBase: 3,
     fameRankJump: 5,
   },
-  quests: { maxActive: 2 },
+  quests: { maxActive: 2, storyMaxActive: 3 },
   market: { maxListings: 10, saleFeePct: 0.05, maxQty: 999, maxPrice: 100_000_000 },
   trade: { pairLimit: 3, windowHours: 24 },
   auction: {

@@ -276,6 +276,7 @@ export class CitySocialService {
         .prepare('INSERT INTO battles (id, character_id, enemy_id, enemy_level, seed, won, report, rewards, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
         .run(bid, characterId, `spar:${bId ?? bName}`, opp.level, seed, won ? 1 : 0, JSON.stringify(report), JSON.stringify({ exp, gold: 0, fame: 0, item: null, levelsGained: g.levelsGained, newLevel: g.level }), now);
       this.g.db.prepare('INSERT INTO spars (id, a_id, b_id, b_name, a_won, battle_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)').run(id, characterId, bId, bName, won ? 1 : 0, bid, now);
+      this.g.events.emit({ type: 'SparDone', characterId, targetId: target, won });
       return bid;
     });
     return { battleId, battle: this.g.getBattle(characterId, battleId) };

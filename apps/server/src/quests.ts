@@ -14,7 +14,7 @@ interface QuestRow {
 }
 
 /** 這個事件對這種任務的進度影響。回傳 null 代表沒有影響。 */
-function delta(q: QuestDef, e: GameEvent): { add: number } | { set: number } | null {
+export function delta(q: Pick<QuestDef, 'type' | 'target'>, e: GameEvent): { add: number } | { set: number } | null {
   switch (q.type) {
     case 'kill':
       return e.type === 'MonsterDefeated' && (q.target === 'any' || q.target === e.enemyId) ? { add: 1 } : null;
@@ -34,6 +34,16 @@ function delta(q: QuestDef, e: GameEvent): { add: number } | { set: number } | n
       return e.type === 'DungeonCompleted' && (q.target === 'any' || q.target === e.dungeonId) ? { add: 1 } : null;
     case 'craft':
       return e.type === 'ItemCrafted' ? { add: 1 } : null;
+    case 'war':
+      return e.type === 'WarFought' ? { add: 1 } : null;
+    case 'gov':
+      return e.type === 'GovCommand' ? { add: 1 } : null;
+    case 'intrigue':
+      return e.type === 'IntrigueDone' ? { add: 1 } : null;
+    case 'spar':
+      return e.type === 'SparDone' && (q.target === 'any' || e.targetId === `fig:${q.target}` || e.targetId === `npc:${q.target}`) ? { add: 1 } : null;
+    case 'reach':
+      return null; // 由劇情任務在查看與領獎時依目前所在城檢查
   }
 }
 

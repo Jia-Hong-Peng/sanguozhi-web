@@ -8,6 +8,7 @@ import { BattleList, BattleReport } from './pages/Battles';
 import { Expedition } from './pages/Expedition';
 import { City } from './pages/City';
 import { History } from './pages/History';
+import { Story } from './pages/Story';
 import { Overview } from './pages/Overview';
 import { Shop } from './pages/Shop';
 import { WorldMap } from './pages/WorldMap';
@@ -22,7 +23,7 @@ import { Achievements, Guild, JadeMerchant, Leaderboard, Mailbox } from './pages
 
 const GROUPS: Array<{ title: string; items: Array<{ id: string; label: string }> }> = [
   { title: '日常', items: [{ id: 'overview', label: '總覽' }, { id: 'city', label: '城內' }, { id: 'expedition', label: '出征' }, { id: 'battles', label: '戰報' }, { id: 'mailbox', label: '郵箱' }] },
-  { title: '天下', items: [{ id: 'world', label: '天下地圖' }, { id: 'hall', label: '官府' }, { id: 'war', label: '軍務' }, { id: 'intrigue', label: '謀略' }, { id: 'history', label: '史書' }] },
+  { title: '天下', items: [{ id: 'world', label: '天下地圖' }, { id: 'hall', label: '官府' }, { id: 'war', label: '軍務' }, { id: 'intrigue', label: '謀略' }, { id: 'history', label: '史書' }, { id: 'story', label: '劇情任務' }] },
   { title: '戰鬥', items: [{ id: 'dungeons', label: '關隘' }, { id: 'arena', label: '比武擂台' }, { id: 'guildwar', label: '公會戰' }] },
   { title: '成長', items: [{ id: 'skills', label: '兵法' }, { id: 'training', label: '訓練道場' }, { id: 'tavern', label: '酒館' }, { id: 'mercenaries', label: '部將' }] },
   { title: '工坊與商店', items: [{ id: 'weaponsmith', label: '兵器鐵匠' }, { id: 'armorsmith', label: '盔甲鐵匠' }, { id: 'forge', label: '鍛造爐' }, { id: 'general', label: '南北雜貨' }, { id: 'alchemist', label: '藥鋪' }] },
@@ -76,6 +77,7 @@ export function Layout() {
           {page === 'overview' && <Overview />}
           {page === 'city' && <City />}
           {page === 'history' && <History />}
+          {page === 'story' && <Story />}
           {page === 'expedition' && <Expedition />}
           {(page === 'world' || page === 'stable') && <WorldMap />}
           {page === 'hall' && <Hall />}

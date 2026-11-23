@@ -50,6 +50,7 @@ export interface CityView {
   companion: CompanionView | null;
   spar: SparView | null;
   heading: number;
+  storyOffers: import('./api9').StoryOffer[];
   isHome: boolean;
   traffic: Array<import('./api').TravelLogEntry & { who: string }>;
   officers: Array<{ id: string; name: string; roleName: string; level: number; grade: string; note: string }>;

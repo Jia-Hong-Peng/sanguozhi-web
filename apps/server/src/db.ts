@@ -543,6 +543,21 @@ const MIGRATIONS: Array<{ version: number; sql: string }> = [
       CREATE INDEX travel_log_time ON travel_log(depart_at);
     `,
   },
+  {
+    version: 13,
+    sql: `
+      -- 劇情任務:每位玩家對每個劇情任務一列
+      CREATE TABLE story_quests (
+        character_id TEXT NOT NULL REFERENCES characters(id),
+        quest_id TEXT NOT NULL,
+        progress INTEGER NOT NULL DEFAULT 0,
+        status TEXT NOT NULL CHECK (status IN ('active', 'ready', 'claimed', 'failed')),
+        accepted_at INTEGER NOT NULL,
+        done_at INTEGER,
+        PRIMARY KEY (character_id, quest_id)
+      );
+    `,
+  },
 ];
 
 export type Db = DatabaseSync;

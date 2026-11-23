@@ -17,6 +17,7 @@ import type { Game } from './game';
 import type { CitySocialService } from './citysocial';
 import type { StrategyService } from './strategy';
 import type { HistoryService } from './history';
+import type { StoryQuestService } from './storyquests';
 import type { TravelService } from './travel';
 
 type Row = Record<string, any>;
@@ -35,6 +36,7 @@ export class CityLifeService {
     private readonly social?: CitySocialService,
     private readonly travel?: TravelService,
     private readonly history?: HistoryService,
+    private readonly story?: StoryQuestService,
   ) {}
 
   private playable = [...playableCityIds];
@@ -207,6 +209,7 @@ export class CityLifeService {
         companion: this.social ? this.social.companionView(characterId, cityId) : null,
         spar: this.social ? { left: this.social.sparsLeft(characterId), history: this.social.history(characterId), cooldowns: this.sparCooldowns(characterId, cityId, now) } : null,
         heading,
+        storyOffers: this.story && !cs.traveling ? this.story.offersAt(characterId, cityId) : [],
         isHome: (r.home_city ?? startCityId) === cityId,
         traffic: this.travel ? this.travel.cityTraffic(cityId) : [],
         officers: this.strat.officersAt(cityId, now),

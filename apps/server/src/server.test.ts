@@ -253,7 +253,7 @@ describe('出征與戰報', () => {
   it('升級會提高等級並保留多餘經驗', async () => {
     const ctx = await setup();
     await signUp(ctx);
-    ctx.built.db.prepare('UPDATE characters SET exp = 9').run(); // 1 級需要 10
+    ctx.built.db.prepare('UPDATE characters SET exp = 29').run(); // 1 級需要 30(expMin)
     let leveled = false;
     for (let i = 0; i < 6 && !leveled; i++) {
       const r = await ctx.call('POST', '/api/expedition/fight', { enemyId: 'rat' });

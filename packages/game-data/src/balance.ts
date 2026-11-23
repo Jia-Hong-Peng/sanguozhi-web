@@ -6,7 +6,7 @@ import type { BalanceConfig } from '@sgz/core';
  */
 export const balance: BalanceConfig = {
   gameSpeed: 1,
-  level: { max: 60, expCoef: 0.84, expExponent: 2.1, expMin: 10 },
+  level: { max: 60, expCoef: 0.84, expExponent: 2.1, expMin: 30 },
   attributes: {
     start: 10,
     trainCapBase: 25,
@@ -50,15 +50,15 @@ export const balance: BalanceConfig = {
     hpMult: 1.03,
   },
   rewards: {
-    fightsBase: 4,
-    fightsSlope: 0.8,
-    goldBase: 15,
-    goldPerLevel: 8,
+    fightsBase: 12,
+    fightsSlope: 2.4,
+    goldBase: 5,
+    goldPerLevel: 2.67,
     goldVariance: 0.25,
     fameBase: 1,
   },
   loot: {
-    dropChance: 0.3,
+    dropChance: 0.15,
     rarityWeights: { common: 60, uncommon: 25, rare: 10, epic: 4, legendary: 1 },
     rarityMult: { common: 1, uncommon: 1.15, rare: 1.35, epic: 1.6, legendary: 2 },
     sellMult: { common: 1, uncommon: 1.8, rare: 3.5, epic: 8, legendary: 20 },

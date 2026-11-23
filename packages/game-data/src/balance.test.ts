@@ -18,10 +18,10 @@ describe('平衡不變式', () => {
     }
   });
 
-  it('打同等級敵人,升一級所需場數隨等級緩慢增加(4 + 0.8 × 等級 附近)', () => {
+  it('打同等級敵人,升一級所需場數隨等級緩慢增加(基礎 + 斜率 × 等級 附近;低等級受最低經驗與取整影響,不檢查)', () => {
     const def = { ...enemies[3]!, expMult: 1 }; // 山賊小卒的倍率不是 1,覆寫成 1 方便推算
     let prevFights = 0;
-    for (const lv of [2, 5, 10, 20, 40]) {
+    for (const lv of [10, 20, 40]) {
       const rw = computeRewards(createRng(1), cfg, def, lv, lv);
       const fights = expToNext(lv, cfg) / rw.exp;
       const expected = cfg.rewards.fightsBase + cfg.rewards.fightsSlope * lv;

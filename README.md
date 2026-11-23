@@ -144,6 +144,7 @@ npm run dev
 | [docs/DATA_REFERENCE.md](docs/DATA_REFERENCE.md) | 數值參考筆記:只留統計觀察,不收錄原始資料 |
 | [docs/DEPLOY.md](docs/DEPLOY.md) | 部署與試玩:環境變數、Docker、備份、上線前檢查 |
 | [docs/ART_DIRECTION.md](docs/ART_DIRECTION.md) | 美術方向:風格、場景清單、製作方式與授權原則 |
+| [docs/INTEGRATION.md](docs/INTEGRATION.md) | 玩法融合計畫:行動力、戰功與官階、公會併入勢力(規劃中) |
 
 ## 設計原則
 

@@ -1,14 +1,44 @@
-import { goldPerFight, regenExpeditionPoints } from '@sgz/core';
+import { buildMercenaryUnit, goldPerFight, regenExpeditionPoints } from '@sgz/core';
 import { cities, startCityId } from '@sgz/data';
 import { GameError } from './errors';
 import type { Game } from './game';
+import type { MercenaryService } from './mercenaries';
 
 type Row = Record<string, any>;
 const cityName = (id: string): string => cities.find((c) => c.id === id)?.name ?? id;
 
 /** 醫館與客棧:在城裡花金幣補血。 */
 export class CareService {
-  constructor(private readonly g: Game) {}
+  constructor(
+    private readonly g: Game,
+    private readonly mercs: MercenaryService,
+  ) {}
+
+  /** 關隘進行中時,隊伍裡各部將的生命與各檔位的治療量(生命只存在關隘進行中)。 */
+  private party(characterId: string, fight: number) {
+    const run = this.g.db.prepare('SELECT party FROM dungeon_runs WHERE character_id = ?').get(characterId) as Row | undefined;
+    if (!run) return null;
+    const saved = JSON.parse(run.party as string) as Array<{ mercId: string; hp: number }>;
+    const roster = new Map(this.mercs.loadMercs(characterId).map((m) => [m.id, m]));
+    const equipment = this.mercs.mercEquipment(characterId);
+    const C = this.g.cfg.care;
+    const members = saved.flatMap((p) => {
+      const m = roster.get(p.mercId);
+      if (!m) return [];
+      return [{ mercId: p.mercId, name: m.name, hp: Math.round(p.hp), maxHp: buildMercenaryUnit(m, equipment.get(m.id) ?? {}, this.g.cfg).maxHp }];
+    });
+    const steps = C.clinicSteps.map((pct) => {
+      let heal = 0;
+      let cost = 0;
+      for (const u of members) {
+        const h = Math.max(0, Math.min(u.maxHp, Math.round(u.maxHp * pct)) - u.hp);
+        heal += h;
+        cost += (h / u.maxHp) * fight * C.partyGoldFights;
+      }
+      return { pct, heal, cost: heal > 0 ? Math.max(1, Math.round(cost)) : 0 };
+    });
+    return { members, steps };
+  }
 
   private innCooldownMs(): number {
     return (this.g.cfg.care.innCooldownMinutes * 60_000) / Math.max(0.0001, this.g.cfg.gameSpeed);
@@ -45,6 +75,7 @@ export class CareService {
         maxHp: s.live.max,
         gold: r.gold as number,
         clinic: s.clinic,
+        party: this.party(characterId, goldPerFight(r.level as number, this.g.cfg)),
         inn: {
           cost: s.innCost,
           free: s.atHome,
@@ -72,6 +103,28 @@ export class CareService {
       this.g.db
         .prepare('UPDATE characters SET hp = ?, hp_updated_at = ?, exp_points = ?, exp_points_updated_at = ? WHERE id = ?')
         .run(hp, now, s.live.ap.points, s.live.ap.updatedAt, characterId);
+      return { ok: true };
+    });
+    return { ...this.view(characterId), character: this.g.getOverview(characterId) };
+  }
+
+  /** 醫館治療關隘中的部將。 */
+  clinicParty(characterId: string, pct: number, key?: string) {
+    this.g.run(characterId, key, () => {
+      this.g.settleTravel(characterId);
+      const r = this.g.loadChar(characterId);
+      this.g.requireInCity(r);
+      const p = this.party(characterId, goldPerFight(r.level as number, this.g.cfg));
+      if (!p) throw new GameError('NO_RUN', '部將只有在關隘中才會受傷');
+      const step = p.steps.find((c) => c.pct === pct);
+      if (!step) throw new GameError('BAD_REQUEST', '沒有這個療程', 400);
+      if (step.heal <= 0) throw new GameError('HP_FULL', '部將的傷勢不需要這個療程');
+      const pay = this.g.db.prepare('UPDATE characters SET gold = gold - ? WHERE id = ? AND gold >= ?').run(step.cost, characterId, step.cost);
+      if (Number(pay.changes) !== 1) throw new GameError('NOT_ENOUGH_GOLD', `金幣不足(需要 ${step.cost})`);
+      const hpById = new Map(p.members.map((u) => [u.mercId, Math.max(u.hp, Math.round(u.maxHp * pct))]));
+      const saved = JSON.parse((this.g.db.prepare('SELECT party FROM dungeon_runs WHERE character_id = ?').get(characterId) as Row).party as string) as Array<{ mercId: string; hp: number }>;
+      const next = saved.map((x) => ({ mercId: x.mercId, hp: hpById.get(x.mercId) ?? x.hp }));
+      this.g.db.prepare('UPDATE dungeon_runs SET party = ? WHERE character_id = ?').run(JSON.stringify(next), characterId);
       return { ok: true };
     });
     return { ...this.view(characterId), character: this.g.getOverview(characterId) };

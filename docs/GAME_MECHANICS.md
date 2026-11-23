@@ -624,4 +624,6 @@ CityEntered
 - 生命與出征點數都滿時不能住宿。
 - API:`GET /api/city/care`、`POST /api/city/care/clinic {pct}`、`POST /api/city/care/inn`;扣款用條件更新,金幣不足會被擋下。
 
-**沒做的**:不治療部將(部將生命另算);沒有醫館與客棧的等級或城池差異;價格與回復量是估的,未做平衡模擬。
+**部將**:部將的生命只存在關隘進行中(`dungeon_runs.party`),進關隘期間可以回到城裡的醫館替部將治療:補到 30% / 60% / 100%,每名部將補滿要 1.5 場同等級出征的金幣(`partyGoldFights`),依實際補的量計價。API:`POST /api/city/care/party {pct}`。沒有進行中的關隘時沒有這個選項。
+
+**沒做的**:沒有醫館與客棧的等級或城池差異;價格與回復量是估的,未做平衡模擬。

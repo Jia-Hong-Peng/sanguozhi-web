@@ -81,7 +81,7 @@ export async function buildApp(opts: AppOptions): Promise<BuiltApp> {
   intrigue.seed();
   const history = new HistoryService(game);
   const story = new StoryQuestService(game);
-  const care = new CareService(game);
+  const care = new CareService(game, mercSvc);
   const citySocial = new CitySocialService(game, history);
   const cityLife = new CityLifeService(game, strategy, citySocial, travel, history, story);
   const npc = opts.npc ? new NpcService(game, mail, strategy, war) : null;
@@ -289,6 +289,7 @@ export async function buildApp(opts: AppOptions): Promise<BuiltApp> {
   app.get('/api/city', async (req) => cityLife.view(charId(req)));
   app.get('/api/city/care', async (req) => care.view(charId(req)));
   app.post('/api/city/care/clinic', async (req) => care.clinic(charId(req), Number(body(req).pct), idem(req)));
+  app.post('/api/city/care/party', async (req) => care.clinicParty(charId(req), Number(body(req).pct), idem(req)));
   app.post('/api/city/care/inn', async (req) => care.inn(charId(req), idem(req)));
   app.post('/api/city/activity', async (req) => cityLife.start(charId(req), String(body(req).kind ?? ''), Number(body(req).hours), idem(req)));
   app.post('/api/city/activity/claim', async (req) => cityLife.claim(charId(req), idem(req)));

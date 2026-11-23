@@ -431,6 +431,8 @@ export interface BalanceConfig {
     clinicSteps: number[];
     /** 醫館:補滿整條生命要花幾場同等級出征的金幣(依實際補的比例計價,至少 1 金幣) */
     clinicGoldFights: number;
+    /** 醫館治療關隘中的部將:每名部將補滿生命要花幾場同等級出征的金幣 */
+    partyGoldFights: number;
     /** 客棧:住一晚的金幣(以同等級出征場數計)、回復最大生命的比例、補回的出征點數、冷卻(分鐘,遊戲速度會縮短) */
     innGoldFights: number;
     innHealPct: number;

@@ -9,6 +9,7 @@ interface CareView {
   maxHp: number;
   gold: number;
   clinic: Array<{ pct: number; heal: number; cost: number }>;
+  party: { members: Array<{ mercId: string; name: string; hp: number; maxHp: number }>; steps: Array<{ pct: number; heal: number; cost: number }> } | null;
   inn: { cost: number; free: boolean; heal: number; ap: number; msLeft: number };
 }
 
@@ -63,6 +64,20 @@ export function Care() {
           </button>
         ))}
       </div>
+      {data.party && (
+        <>
+          <h3>醫館:替部將治療(關隘中)</h3>
+          <div className="small muted">{data.party.members.map((m) => `${m.name} ${m.hp}/${m.maxHp}`).join(' · ')}</div>
+          <div className="row">
+            {data.party.steps.map((c) => (
+              <button key={c.pct} className="btn" disabled={busy || c.heal <= 0 || data.gold < c.cost} onClick={() => void go('/api/city/care/party', { pct: c.pct }, `醫師替部將們治療,共回復 ${c.heal} 生命。`)}>
+                部將到 {Math.round(c.pct * 100)}%
+                <span className="small"> {c.heal > 0 ? `+${c.heal} · ${c.cost} 金` : '不需要'}</span>
+              </button>
+            ))}
+          </div>
+        </>
+      )}
       <h3>客棧(住一晚)</h3>
       <div className="small muted">回復 {data.inn.heal > 0 ? data.inn.heal : '少許'} 生命,並補回 {data.inn.ap} 點出征點數。{data.inn.free ? '這是你的家,住宿免費。' : `房錢 ${data.inn.cost} 金。`}</div>
       <div className="row">

@@ -108,4 +108,26 @@ describe('醫館與客棧', () => {
     expect((await a.call('POST', '/api/city/care/inn', {})).status).toBe(200);
     expect(hpOf(w, a).gold).toBe(g0);
   });
+
+  it('醫館也能治療關隘中受傷的部將,依補的量計價', async () => {
+    const w = await world();
+    const a = await w.join('甲君');
+    expect((await a.call('GET', '/api/city/care')).json.party).toBeNull();
+    expect((await a.call('POST', '/api/city/care/party', { pct: 1 })).status).toBeGreaterThanOrEqual(400);
+    w.built.db.prepare("INSERT INTO mercenaries (id, character_id, name, role, level, exp, priority, recruited_at, grade) VALUES ('m1', ?, '丙兵', 'tank', 10, 0, 'weakest', 0, 'B')").run(a.id);
+    w.built.db.prepare("INSERT INTO dungeon_runs (character_id, dungeon_id, stage, level, priority, party, started_at, tier) VALUES (?, ?, 0, 10, 'weakest', ?, 0, 0)").run(a.id, 'x', JSON.stringify([{ mercId: 'm1', hp: 1 }]));
+    const v = (await a.call('GET', '/api/city/care')).json;
+    expect(v.party.members[0]).toMatchObject({ name: '丙兵', hp: 1 });
+    const max = v.party.members[0].maxHp;
+    expect(v.party.steps[0].cost).toBeLessThan(v.party.steps[2].cost);
+    const g0 = hpOf(w, a).gold;
+    const r = await a.call('POST', '/api/city/care/party', { pct: 0.6 });
+    expect(r.status).toBe(200);
+    expect(r.json.party.members[0].hp).toBe(Math.round(max * 0.6));
+    expect(g0 - hpOf(w, a).gold).toBe(v.party.steps[1].cost);
+    // 已經夠高的檔位不能再選
+    expect((await a.call('POST', '/api/city/care/party', { pct: 0.3 })).status).toBeGreaterThanOrEqual(400);
+    w.set(a, { gold: 0 });
+    expect((await a.call('POST', '/api/city/care/party', { pct: 1 })).status).toBeGreaterThanOrEqual(400);
+  });
 });

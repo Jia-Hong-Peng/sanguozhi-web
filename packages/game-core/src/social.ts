@@ -34,9 +34,9 @@ export function antiSnipe(endsAt: number, now: number, extendsUsed: number, cfg:
   return { endsAt, extended: false };
 }
 
-// ------------------------------------------------------------------ 公會
+// ------------------------------------------------------------------ 小隊
 
-/** 累計捐獻對應的公會等級(1 起算)。 */
+/** 累計捐獻對應的小隊等級(1 起算)。 */
 export function guildLevel(donatedTotal: number, cfg: BalanceConfig): number {
   const G = cfg.guild;
   let lv = 1;
@@ -53,7 +53,7 @@ export function guildCapacity(level: number, cfg: BalanceConfig): number {
   return cfg.guild.baseMembers + cfg.guild.membersPerLevel * (level - 1);
 }
 
-/** 公會等級對獎勵的加成(1 級 = 0)。 */
+/** 小隊等級對獎勵的加成(1 級 = 0)。 */
 export function guildBonus(level: number, cfg: BalanceConfig): { gold: number; exp: number } {
   return { gold: cfg.guild.goldBonusPerLevel * (level - 1), exp: cfg.guild.expBonusPerLevel * (level - 1) };
 }

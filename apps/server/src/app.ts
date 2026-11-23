@@ -359,7 +359,7 @@ export async function buildApp(opts: AppOptions): Promise<BuiltApp> {
   app.post('/api/auctions/:id/bid', async (req) => auction.bid(charId(req), (req.params as { id: string }).id, Number(body(req).amount), idem(req)));
   app.post('/api/auctions/:id/cancel', async (req) => auction.cancel(charId(req), (req.params as { id: string }).id, idem(req)));
 
-  // ---- 公會
+  // ---- 小隊
   app.get('/api/guilds', async (req) => guild.list(charId(req), String((req.query as Record<string, string>).q ?? '')));
   app.get('/api/guild', async (req) => guild.mine(charId(req)));
   app.post('/api/guild/create', async (req) => guild.create(charId(req), String(body(req).name ?? ''), idem(req)));

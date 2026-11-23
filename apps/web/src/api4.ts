@@ -1,6 +1,6 @@
 import type { Item } from '@sgz/core';
 
-/** 階段 4 的 API 型別:拍賣、公會、排行榜、成就、郵箱、簽到、玉石商人。 */
+/** 階段 4 的 API 型別:拍賣、小隊、排行榜、成就、郵箱、簽到、玉石商人。 */
 
 export interface AuctionView {
   id: string;
@@ -62,6 +62,8 @@ export interface GuildSummary {
   nextLevelAt: number | null;
   bonus: { gold: number; exp: number };
   notice: string;
+  /** 小隊效力的勢力(隊長仕官的勢力);沒有就是無所屬 */
+  faction: { id: string; name: string } | null;
   mine?: boolean;
 }
 

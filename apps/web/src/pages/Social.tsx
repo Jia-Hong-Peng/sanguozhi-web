@@ -87,7 +87,7 @@ export function Mailbox() {
   );
 }
 
-/* ───────── 公會 ───────── */
+/* ───────── 小隊 ───────── */
 export function Guild() {
   const { char, setChar } = useGame();
   const mine = useLoad<MyGuild>('/api/guild');
@@ -126,36 +126,36 @@ export function Guild() {
   if (!guild) {
     return (
       <div>
-        <Scene kind="tavern" title="公會" />
+        <Scene kind="tavern" title="小隊" />
         <section className="panel">
-          <p>公會成員捐獻金幣可以提升公會等級,每級讓出征、擂台、關隘的金幣與經驗多 1%(最高 4%)。</p>
+          <p>小隊成員捐獻金幣可以提升小隊等級,每級讓出征、擂台、關隘的金幣與經驗多 1%(最高 4%)。</p>
           {error && <div className="error">{error}</div>}
-          <h3>創立公會</h3>
+          <h3>創立小隊</h3>
           <div className="row">
-            <input value={name} maxLength={config.nameMax} placeholder={`${config.nameMin}–${config.nameMax} 個字`} onChange={(e) => setName(e.target.value)} aria-label="公會名稱" />
+            <input value={name} maxLength={config.nameMax} placeholder={`${config.nameMin}–${config.nameMax} 個字`} onChange={(e) => setName(e.target.value)} aria-label="小隊名稱" />
             <button className="btn primary" disabled={busy || char.level < config.minLevel || char.gold < config.createCost || name.trim().length < config.nameMin} onClick={() => void act('/api/guild/create', { name })}>
               創立({config.createCost.toLocaleString()} 金幣)
             </button>
             {char.level < config.minLevel && <span className="bad small">需要等級 {config.minLevel}</span>}
           </div>
-          <h3>加入公會</h3>
+          <h3>加入小隊</h3>
           <div className="row">
-            <input value={q} placeholder="搜尋公會名稱" onChange={(e) => setQ(e.target.value)} aria-label="搜尋公會" />
+            <input value={q} placeholder="搜尋小隊名稱" onChange={(e) => setQ(e.target.value)} aria-label="搜尋小隊" />
             <button className="btn" onClick={() => void search()}>搜尋</button>
           </div>
           <table className="table">
-            <thead><tr><th>公會</th><th>會長</th><th>等級</th><th>人數</th><th /></tr></thead>
+            <thead><tr><th>小隊</th><th>隊長</th><th>等級</th><th>人數</th><th /></tr></thead>
             <tbody>
               {list?.map((g) => (
                 <tr key={g.id}>
-                  <td><b>{g.name}</b></td>
+                  <td><b>{g.name}</b>{g.faction && <span className="tag">{g.faction.name}</span>}</td>
                   <td>{g.leaderName}</td>
                   <td>{g.level}</td>
                   <td>{g.members} / {g.capacity}</td>
                   <td><button className="btn" disabled={busy || g.members >= g.capacity} onClick={() => void act('/api/guild/join', { guildId: g.id })}>加入</button></td>
                 </tr>
               ))}
-              {list && list.length === 0 && <tr><td colSpan={5} className="muted">沒有找到公會。</td></tr>}
+              {list && list.length === 0 && <tr><td colSpan={5} className="muted">沒有找到小隊。</td></tr>}
             </tbody>
           </table>
         </section>
@@ -167,16 +167,17 @@ export function Guild() {
   const canManage = guild.myRole !== 'member';
   return (
     <div>
-      <Scene kind="tavern" title={`公會:${guild.name}`} />
+      <Scene kind="tavern" title={`小隊:${guild.name}${guild.faction ? `(${guild.faction.name})` : ''}`} />
       <section className="panel">
         {error && <div className="error">{error}</div>}
         <div>
-          等級 <b>{guild.level}</b> · 成員 {guild.members} / {guild.capacity} · 會長 {guild.leaderName} · 我的職位:{guild.myRoleName}
+          等級 <b>{guild.level}</b> · 成員 {guild.members} / {guild.capacity} · 隊長 {guild.leaderName} · 我的職位:{guild.myRoleName}
         </div>
         <div>
           加成:金幣 +{Math.round(guild.bonus.gold * 100)}% · 經驗 +{Math.round(guild.bonus.exp * 100)}% · 累計捐獻 {guild.donatedTotal.toLocaleString()}
           {guild.nextLevelAt !== null ? `(升級需要 ${guild.nextLevelAt.toLocaleString()})` : '(已達最高等級)'}
         </div>
+        <div className="small muted">{guild.faction ? `這個小隊效力於${guild.faction.name}(隊長仕官的勢力),會代表這個勢力參加勢力戰。已仕官於別的勢力的人不能加入。` : '這個小隊還沒有效力任何勢力(隊長沒有仕官);隊長到官府仕官後,小隊就會效力於那個勢力。'}</div>
         <div className="notice-travel">公告:{guild.notice || '(沒有公告)'}</div>
         <div className="row">
           <input className="num" value={amount} onChange={(e) => setAmount(e.target.value)} aria-label="捐獻金額" />
@@ -205,7 +206,7 @@ export function Guild() {
                   {isLeader && !m.isMe && (
                     <>
                       <button className="btn" disabled={busy} onClick={() => void act('/api/guild/role', { targetId: m.id, role: m.role === 'officer' ? 'member' : 'officer' })}>{m.role === 'officer' ? '降為成員' : '任命幹部'}</button>{' '}
-                      <button className="btn" disabled={busy} onClick={() => { if (window.confirm(`把會長讓給 ${m.name}?`)) void act('/api/guild/transfer', { targetId: m.id }); }}>轉讓</button>{' '}
+                      <button className="btn" disabled={busy} onClick={() => { if (window.confirm(`把隊長讓給 ${m.name}?`)) void act('/api/guild/transfer', { targetId: m.id }); }}>轉讓</button>{' '}
                     </>
                   )}
                   {canManage && !m.isMe && m.role === 'member' && (
@@ -227,9 +228,9 @@ export function Guild() {
         </ul>
         <div className="row">
           {isLeader ? (
-            <button className="btn" disabled={busy} onClick={() => { if (window.confirm('解散公會?所有成員都會離開,無法復原。')) void act('/api/guild/disband'); }}>解散公會</button>
+            <button className="btn" disabled={busy} onClick={() => { if (window.confirm('解散小隊?所有成員都會離開,無法復原。')) void act('/api/guild/disband'); }}>解散小隊</button>
           ) : (
-            <button className="btn" disabled={busy} onClick={() => { if (window.confirm('離開公會?')) void act('/api/guild/leave'); }}>離開公會</button>
+            <button className="btn" disabled={busy} onClick={() => { if (window.confirm('離開小隊?')) void act('/api/guild/leave'); }}>離開小隊</button>
           )}
         </div>
       </section>
@@ -253,7 +254,7 @@ export function Leaderboard() {
         {!data && !err && <div className="muted">讀取中…</div>}
         {data && (
           <table className="table">
-            <thead><tr><th>名次</th><th /><th>名稱</th><th>{board === 'guild' ? '說明' : '等級 / 官職'}</th><th>公會</th><th>{data.name}</th></tr></thead>
+            <thead><tr><th>名次</th><th /><th>名稱</th><th>{board === 'guild' ? '說明' : '等級 / 官職'}</th><th>小隊</th><th>{data.name}</th></tr></thead>
             <tbody>
               {data.entries.map((e) => (
                 <tr key={e.id} className={e.isMe ? 'me' : ''} style={e.isMe ? { background: '#e0c890' } : undefined}>
@@ -384,7 +385,7 @@ export function DailyBanner() {
   const remain = data.readyAt - (char.serverTime + (Date.now() - fetchedAt));
   return (
     <section className="panel">
-      {char.guild && <div className="small">公會:<b>{char.guild.name}</b>(Lv.{char.guild.level})</div>}
+      {char.guild && <div className="small">小隊:<b>{char.guild.name}</b>(Lv.{char.guild.level})</div>}
       {char.events.map((e) => <div key={e.id} className="notice-travel"><b>{e.name}</b>:{e.description}</div>)}
       <div className="row" style={{ marginTop: 0 }}>
         <b>每日簽到</b>
@@ -416,7 +417,7 @@ export function FeedPanel() {
           <li key={`${f.at}-${i}`}>{f.text} <span className="muted">{when(f.at)}</span></li>
         ))}
       </ul>
-      <div className="muted small">這些是 NPC(江湖客)的動靜。他們會在拍賣行與市集買賣、在公會聊天,但都不是真人玩家。</div>
+      <div className="muted small">這些是 NPC(江湖客)的動靜。他們會在拍賣行與市集買賣、在小隊聊天,但都不是真人玩家。</div>
     </section>
   );
 }

@@ -338,7 +338,7 @@ function runCombat(input: CombatInput): CombatResult;
 
 ## 19. 階段 8–13 的結構(城內、歷史、劇情任務、醫館)
 
-- **遷移**:10 = `characters.act_*`(城內行程);11 = `city_messages`、`companions`、`companion_invites`、`spars`;12 = `home_city`、`home_set_at`、`travel_log`;13 = `story_quests`;14 = `story_quests.choice`;15 = `characters.inn_at`;16 = 行動力合併(三種點數併入 `exp_points`)。目前最新版本 16。
+- **遷移**:10 = `characters.act_*`(城內行程);11 = `city_messages`、`companions`、`companion_invites`、`spars`;12 = `home_city`、`home_set_at`、`travel_log`;13 = `story_quests`;14 = `story_quests.choice`;15 = `characters.inn_at`;16 = 行動力合併(三種點數併入 `exp_points`);17 = `guilds.faction_id`(小隊效力於勢力)。目前最新版本 17。
 - **推算而不儲存**:江湖客的位置(`npcSpot`)、歷史人物的登場、位置、勢力與台詞、君主與勢力名、時代加成,全部由「現在的遊戲日期」算出,不寫資料庫、不需要排程。只有 `meta.history_ym` 記錄播報到哪個年月,讓大事與劇情結果只在傳聞播報一次。
 - **日曆**:`balance.calendar`(起始年 170、現實 0.25 小時 = 遊戲 1 天,再除以 `GAME_SPEED`);`Game.date()`、`Game.factionName()`、`Game.factionLord()` 取得當下的日期與歷史上的名稱。
 - **資料(`game-data`)**:`history.ts`(歷史人物、大事、君主與名稱時間軸)、`storyquests.ts`(24 個劇情任務、分支選擇 `storyChoices`、自動推進結果 `storyAftermath`)、`quests.ts`(任務型別)。數值在 `balance.city`、`balance.care`、`balance.quests.storyMaxActive`。
@@ -346,5 +346,5 @@ function runCombat(input: CombatInput): CombatResult;
 - **服務(`apps/server/src`)**:`citylife.ts`(城內名冊與行程)、`citysocial.ts`(聊天、結伴、切磋)、`travel.ts`(行程日誌、家)、`history.ts`(史書、人物、大事播報)、`storyquests.ts`(劇情任務、分支、任務鏈)、`care.ts`(醫館與客棧)、`merit.ts`(戰功:訂閱戰鬥事件累積官階貢獻)。劇情任務的進度沿用事件匯流排(`EventBus`)與 `quests.ts` 的 `delta()`,抵達類任務在列表、接受、領獎時才檢查位置。
 - **一致性**:行程、劇情任務領獎、醫館與客棧的扣款全部用條件更新(例如 `WHERE status = 'ready'`、`WHERE gold >= ?`),並在 `Game.run` 的交易與冪等鍵內執行。領獎先檢查背包空位再寫入。
 - **前端**:`pages/City.tsx`(含 `components/Care.tsx`)、`WorldMap.tsx`、`History.tsx`、`Story.tsx`;`components/Replay.tsx` 是單挑與隊伍戰報共用的回放元件;選單 `Layout.tsx` 分組、可收合。
-- **測試**:`phase10`(城內,8)、`phase11`(互動,7)、`phase12`(地圖與家,5)、`phase13`(歷史,9)、`phase14`(劇情任務,14)、`phase15`(醫館與客棧,3)、`phase16`(行動力,3)、`phase17`(戰功與特權,3);全部共 435 個測試。早期測試裡的遷移版本斷言會隨新遷移更新。
+- **測試**:`phase10`(城內,8)、`phase11`(互動,7)、`phase12`(地圖與家,5)、`phase13`(歷史,9)、`phase14`(劇情任務,14)、`phase15`(醫館與客棧,3)、`phase16`(行動力,3)、`phase17`(戰功與特權,3)、`phase18`(小隊與勢力戰,4);全部共 439 個測試。早期測試裡的遷移版本斷言會隨新遷移更新。
 - **已知限制**:冒煙測試未涵蓋階段 8 以後的功能;前端沒有自動化測試,畫面靠手動在瀏覽器檢查。

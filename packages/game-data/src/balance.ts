@@ -244,7 +244,7 @@ export const balance: BalanceConfig = {
     cooldownHours: 24,
     resetHours: 48,
   },
-  guildWar: { teamMax: 5, cooldownHours: 4, shieldHours: 1, goldFights: 4, fame: 3, rewardCooldownHours: 24, npcGear: { hp: 1.1, dmg: 1.1, armor: 1.2 } },
+  guildWar: { teamMax: 5, cooldownHours: 4, shieldHours: 1, goldFights: 4, fame: 3, contribution: 8, rewardCooldownHours: 24, npcGear: { hp: 1.1, dmg: 1.1, armor: 1.2 } },
   skills: {
     sp: { base: 10, perLevel: 1.2, perInt: 0.2 },
     points: { startLevel: 5, perLevel: 1 },

@@ -68,7 +68,7 @@ export function PartyReport({ b, guildWar }: { b: PartyBattleView; guildWar?: { 
         </div>
         <div className="row">
           {guildWar ? (
-            <a className="btn primary" href="#/guildwar">回到公會戰</a>
+            <a className="btn primary" href="#/guildwar">回到勢力戰</a>
           ) : (
             <>
               <a className="btn primary" href="#/dungeons">回到關隘</a>

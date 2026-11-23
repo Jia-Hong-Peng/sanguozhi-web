@@ -12,8 +12,8 @@ export const BOARDS = {
   wins: { name: '勝場', unit: '場' },
   dungeons: { name: '關隘通關', unit: '次' },
   achievements: { name: '成就', unit: '個' },
-  guild: { name: '公會(累計捐獻)', unit: '金幣' },
-  guildwar: { name: '公會戰(勝場)', unit: '場' },
+  guild: { name: '小隊(累計捐獻)', unit: '金幣' },
+  guildwar: { name: '勢力戰(勝場)', unit: '場' },
 } as const;
 export type BoardKey = keyof typeof BOARDS;
 export const isBoard = (k: string): k is BoardKey => k in BOARDS;
@@ -88,7 +88,7 @@ export class LeaderboardService {
       level: 0,
       avatar: 0,
       gender: 'male',
-      title: `${r.members} 人 · 會長 ${r.leader}`,
+      title: `${r.members} 人 · 隊長 ${r.leader}`,
       guild: null as string | null,
       value: r.score as number,
       isMe: r.id === mine?.guild_id,

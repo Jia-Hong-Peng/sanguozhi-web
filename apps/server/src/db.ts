@@ -261,7 +261,7 @@ const MIGRATIONS: Array<{ version: number; sql: string }> = [
         created_at INTEGER NOT NULL
       );
 
-      -- character_id 是主鍵:一個角色同時只能在一個公會
+      -- character_id 是主鍵:一個角色同時只能在一個小隊
       CREATE TABLE guild_members (
         character_id TEXT PRIMARY KEY REFERENCES characters(id),
         guild_id TEXT NOT NULL REFERENCES guilds(id),
@@ -449,7 +449,7 @@ const MIGRATIONS: Array<{ version: number; sql: string }> = [
       ALTER TABLE guilds ADD COLUMN war_last_at INTEGER;
       ALTER TABLE guilds ADD COLUMN war_shield_until INTEGER NOT NULL DEFAULT 0;
 
-      -- 公會戰的戰隊:會長與幹部指定,最多 5 人
+      -- 勢力戰的戰隊:隊長與幹部指定,最多 5 人
       CREATE TABLE guild_war_team (
         guild_id TEXT NOT NULL REFERENCES guilds(id),
         character_id TEXT NOT NULL REFERENCES characters(id),
@@ -578,6 +578,24 @@ const MIGRATIONS: Array<{ version: number; sql: string }> = [
       -- 行動力:出征、關隘、政務三種點數合併成一個資源池(沿用 exp_points 欄位,上限 30)。
       -- 舊的 dungeon_points(每點相當於 3 點行動力)與 gov_points 只取較大者折算,舊欄位停用但保留。
       UPDATE characters SET exp_points = MIN(30, MAX(exp_points, dungeon_points * 3, gov_points));
+    `,
+  },
+  {
+    version: 17,
+    sql: `
+      -- 小隊併入勢力:自建小隊成為勢力下的小隊。faction_id = 小隊效力的勢力(隊長仕官的勢力;NPC 小隊固定)。
+      ALTER TABLE guilds ADD COLUMN faction_id TEXT;
+      UPDATE guilds SET faction_id = (SELECT faction_id FROM faction_members WHERE character_id = guilds.leader_id);
+      UPDATE guilds SET faction_id = 'jing' WHERE id = 'g_wind';
+      UPDATE guilds SET faction_id = 'ji' WHERE id = 'g_iron';
+      UPDATE guilds SET faction_id = 'yu' WHERE id = 'g_moon';
+      -- 成員與小隊效力的勢力不同(已仕官於別的勢力)的,退出小隊與戰隊
+      DELETE FROM guild_war_team WHERE EXISTS (
+        SELECT 1 FROM guild_members gm JOIN guilds g ON g.id = gm.guild_id JOIN faction_members fm ON fm.character_id = gm.character_id
+        WHERE gm.character_id = guild_war_team.character_id AND g.faction_id IS NOT NULL AND fm.faction_id != g.faction_id AND gm.role != 'leader');
+      DELETE FROM guild_members WHERE role != 'leader' AND EXISTS (
+        SELECT 1 FROM guilds g JOIN faction_members fm ON fm.character_id = guild_members.character_id
+        WHERE g.id = guild_members.guild_id AND g.faction_id IS NOT NULL AND fm.faction_id != g.faction_id);
     `,
   },
 ];

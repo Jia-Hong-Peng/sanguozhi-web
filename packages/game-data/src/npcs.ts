@@ -1,5 +1,5 @@
 /**
- * NPC 名冊(江湖客)。名字、公會與留言全部是原創,不對應任何歷史或遊戲人物。
+ * NPC 名冊(江湖客)。名字、小隊與留言全部是原創,不對應任何歷史或遊戲人物。
  * 名字 2–8 個字,不含空白與特殊符號。
  */
 export interface NpcDef {
@@ -8,7 +8,7 @@ export interface NpcDef {
   avatar: number;
   startLevel: number;
   cap: number;
-  /** 所屬公會的 id;沒有就是散人 */
+  /** 所屬小隊的 id;沒有就是散人 */
   guild?: string;
   /** 個性:影響留言用語 */
   voice: 'bold' | 'calm' | 'merchant' | 'scholar';
@@ -17,15 +17,17 @@ export interface NpcDef {
 export interface NpcGuildDef {
   id: string;
   name: string;
-  /** 會長(npcs 的名字) */
+  /** 隊長(npcs 的名字) */
   leader: string;
   notice: string;
+  /** 效力的勢力 id(strategy.ts 的 factions) */
+  faction: string;
 }
 
 export const npcGuilds: NpcGuildDef[] = [
-  { id: 'g_wind', name: '白楊驛', leader: '白眉客', notice: '驛站歡迎過路的朋友,有酒有火,有事說一聲。' },
-  { id: 'g_iron', name: '鐵硯社', leader: '韓三刀', notice: '練武先練心。每日晨操,缺席不罰,但別偷懶。' },
-  { id: 'g_moon', name: '半月商盟', leader: '柳小娘', notice: '買賣公道,只收實價。材料、兵器,價格好談。' },
+  { id: 'g_wind', name: '白楊驛', leader: '白眉客', notice: '驛站歡迎過路的朋友,有酒有火,有事說一聲。', faction: 'jing' },
+  { id: 'g_iron', name: '鐵硯社', leader: '韓三刀', notice: '練武先練心。每日晨操,缺席不罰,但別偷懶。', faction: 'ji' },
+  { id: 'g_moon', name: '半月商盟', leader: '柳小娘', notice: '買賣公道,只收實價。材料、兵器,價格好談。', faction: 'yu' },
 ];
 
 export const npcs: NpcDef[] = [
@@ -51,7 +53,7 @@ export const npcs: NpcDef[] = [
   { name: '竹夫人', gender: 'female', avatar: 10, startLevel: 18, cap: 39, voice: 'calm' },
 ];
 
-/** 公會留言。{n} 會被換成一個數字(隨機)。 */
+/** 小隊留言。{n} 會被換成一個數字(隨機)。 */
 export const npcChatter: Record<NpcDef['voice'], string[]> = {
   bold: ['今天又去關隘走了一趟,差點被首領打趴,值得!', '誰敢跟我去擂台比一場?', '新打的刀好順手,就是貴了點。', '關隘第 {n} 關的衛士力氣真大。'],
   calm: ['天色不錯,適合出征。', '慢慢來,等級不會跑掉。', '今天簽到了嗎?別忘了。', '喝杯茶,再去關隘。'],
@@ -66,5 +68,5 @@ export const feedLines = {
   market: (who: string, kind: string, qty: number) => `${who} 在市集上架了 ${kind} ×${qty}。`,
   buyMarket: (who: string, kind: string, qty: number) => `${who} 在市集收走了 ${kind} ×${qty}。`,
   level: (who: string, level: number) => `${who} 的名聲傳開了,已經是 ${level} 級的好手。`,
-  guildTalk: (who: string, guild: string) => `${guild}的 ${who} 在公會留了話。`,
+  guildTalk: (who: string, guild: string) => `${guild}的 ${who} 在小隊留了話。`,
 };

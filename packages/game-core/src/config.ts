@@ -147,10 +147,10 @@ export interface BalanceConfig {
     baseMembers: number;
     membersPerLevel: number;
     maxLevel: number;
-    /** 公會等級 n 需要的累計捐獻 = levelDonation × n^levelExponent */
+    /** 小隊等級 n 需要的累計捐獻 = levelDonation × n^levelExponent */
     levelDonation: number;
     levelExponent: number;
-    /** 每級公會等級,成員的金幣與經驗獎勵加成 */
+    /** 每級小隊等級,成員的金幣與經驗獎勵加成 */
     goldBonusPerLevel: number;
     expBonusPerLevel: number;
     messageMax: number;
@@ -280,7 +280,7 @@ export interface BalanceConfig {
     /** 超過這麼久沒簽到,連續天數歸零(小時) */
     resetHours: number;
   };
-  /** 公會戰:公會之間的隊伍戰 */
+  /** 勢力戰:小隊之間的隊伍戰 */
   guildWar: {
     teamMax: number;
     cooldownHours: number;
@@ -288,9 +288,11 @@ export interface BalanceConfig {
     /** 勝方真人出戰者的獎勵 = goldFights × 一場同等級出征的金幣 */
     goldFights: number;
     fame: number;
+    /** 勝方真人出戰者替自己勢力累積的戰功 */
+    contribution: number;
     /** 同一組對手在這段時間內只有第一場有獎勵 */
     rewardCooldownHours: number;
-    /** NPC 公會替身的「裝備」係數(部將公式沒有裝備) */
+    /** NPC 小隊替身的「裝備」係數(部將公式沒有裝備) */
     npcGear: { hp: number; dmg: number; armor: number };
   };
   /** 兵法:職業、技能與戰術 */

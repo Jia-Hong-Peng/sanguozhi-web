@@ -240,6 +240,7 @@ export class StrategyService {
       if (!m) throw new GameError('NOT_IN_FACTION', '你沒有仕官');
       this.g.db.prepare('DELETE FROM faction_members WHERE character_id = ?').run(characterId);
       this.g.db.prepare('UPDATE characters SET faction_left_at = ? WHERE id = ?').run(this.g.now(), characterId);
+      this.g.events.emit({ type: 'FactionLeft', characterId });
       return { ok: true };
     });
     return { hall: this.hall(characterId), character: this.g.getOverview(characterId) };

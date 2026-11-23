@@ -34,7 +34,7 @@ type Row = Record<string, any>;
 
 /**
  * NPC(江湖客):讓單人也有人氣。他們是真的角色列(is_npc = 1),
- * 所以排行榜、公會、拍賣、市集都不需要特別處理。
+ * 所以排行榜、小隊、拍賣、市集都不需要特別處理。
  * 沒有排程器:任何玩家的請求都會順便檢查「該動了嗎」,補算最多 maxCatchUp 輪。
  *
  * NPC 的規則刻意保守,不會變成賺錢機器:
@@ -50,7 +50,7 @@ export class NpcService {
     private readonly war?: WarService,
   ) {}
 
-  /** 建立 NPC 與他們的公會。已存在就跳過,可以重複呼叫。 */
+  /** 建立 NPC 與他們的小隊。已存在就跳過,可以重複呼叫。 */
   seed(): void {
     const exists = this.g.db.prepare('SELECT COUNT(*) AS n FROM characters WHERE is_npc = 1').get() as { n: number };
     if (exists.n >= npcs.length) return;
@@ -81,7 +81,7 @@ export class NpcService {
         const leader = ids.get(gd.leader);
         if (!leader) continue;
         if (this.g.db.prepare('SELECT 1 FROM guilds WHERE id = ? OR name = ?').get(gd.id, gd.name)) continue;
-        this.g.db.prepare('INSERT INTO guilds (id, name, leader_id, notice, donated_total, created_at) VALUES (?, ?, ?, ?, 0, ?)').run(gd.id, gd.name, leader, gd.notice, now);
+        this.g.db.prepare('INSERT INTO guilds (id, name, leader_id, notice, donated_total, created_at, faction_id) VALUES (?, ?, ?, ?, 0, ?, ?)').run(gd.id, gd.name, leader, gd.notice, now, gd.faction);
         for (const d of npcs.filter((x) => x.guild === gd.id)) {
           const id = ids.get(d.name);
           if (!id) continue;
@@ -127,7 +127,7 @@ export class NpcService {
     return this.g.db.prepare('SELECT id, name, level FROM characters WHERE is_npc = 1').all() as Row[];
   }
 
-  /** 等級、名聲、勝場隨時間成長;公會的累計捐獻跟著增加。 */
+  /** 等級、名聲、勝場隨時間成長;小隊的累計捐獻跟著增加。 */
   private syncStats(now: number): void {
     const cfg = this.g.cfg;
     const hours = (now - this.g.worldEpoch()) / 3_600_000;

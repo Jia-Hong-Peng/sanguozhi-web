@@ -346,7 +346,7 @@ export class Game {
     return row ? { id: row.id, name: row.name, level: guildLevel(row.d, this.cfg), role: row.role } : null;
   }
 
-  /** 活動與公會對獎勵的加成。 */
+  /** 活動與小隊對獎勵的加成。 */
   rewardMult(characterId: string): { gold: number; exp: number; drop: number; month: number } {
     const d = this.date();
     const month = d.month;

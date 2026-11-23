@@ -28,7 +28,7 @@ export interface FigureDef {
   exit: [number, number] | null;
   /** 所在城池:[從哪一年起, 城池 id],取不晚於今年的最後一筆 */
   where: Array<[number, string]>;
-  /** 所屬勢力(公會):[從哪一年起, 陣營],取不晚於今年的最後一筆 */
+  /** 所屬陣營:[從哪一年起, 陣營],取不晚於今年的最後一筆 */
   camp: Array<[number, Camp]>;
   bio: string;
   lines: string[];

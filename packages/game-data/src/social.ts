@@ -15,7 +15,7 @@ export type AchievementMetric =
   | 'auction_sold' // 拍賣成交(累計)
   | 'fame' // 名聲
   | 'arena' // 擂台最佳名次(進度 = 22 − 名次,名次越前進度越高)
-  | 'guild' // 加入公會
+  | 'guild' // 加入小隊
   | 'login'; // 最長連續簽到天數
 
 export interface AchievementDef {
@@ -67,7 +67,7 @@ export const achievements: AchievementDef[] = [
   a('merc_8', '社群', '帳下濟濟', '招募 8 名部將', 'mercs', 8, 4, 6000),
   a('auction_1', '交易', '初試牛刀', '在拍賣行賣出 1 件物品', 'auction_sold', 1, 1, 500),
   a('auction_20', '交易', '奇貨可居', '在拍賣行賣出 20 件物品', 'auction_sold', 20, 5, 10000),
-  a('guild_1', '社群', '歸屬', '加入一個公會', 'guild', 1, 1, 500),
+  a('guild_1', '社群', '歸屬', '加入一個小隊', 'guild', 1, 1, 500),
   a('login_7', '社群', '七日不輟', '連續簽到 7 天', 'login', 7, 3, 2000),
 ];
 

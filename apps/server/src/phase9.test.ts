@@ -17,6 +17,7 @@ interface World {
 }
 
 const open: BuiltApp[] = [];
+let lastWorld: World | null = null;
 afterEach(async () => {
   while (open.length) await open.pop()!.close().catch(() => {});
 });
@@ -28,6 +29,7 @@ async function world(config: BalanceConfig = balance, npc = false): Promise<Worl
   let seed = 9100;
   const built = await buildApp({ dbPath: ':memory:', config, clock: () => clock.t, seedSource: () => ++seed, npc });
   open.push(built);
+  lastWorld = { built } as World;
   let n = 0;
   const join = async (name: string): Promise<Player> => {
     n++;
@@ -55,7 +57,11 @@ const hero = (w: World, p: Player) => {
   w.built.db.prepare("UPDATE items SET data = json_set(data, '$.minDamage', 5000, '$.maxDamage', 6000, '$.armor', 5000) WHERE character_id = ? AND location = 'equip' AND slot = 'weapon'").run(p.id);
 };
 
-async function mkGuild(p: Player, name: string): Promise<string> {
+let facCycle = 0;
+async function mkGuild(p: Player, name: string, w?: World): Promise<string> {
+  // 小隊效力於隊長仕官的勢力;依序換勢力,讓相鄰兩個小隊永遠不同勢力(勢力戰不能打同勢力)
+  const fid = ['jiang', 'yi', 'court'][facCycle++ % 3]!;
+  (w ?? lastWorld!).built.db.prepare('INSERT OR IGNORE INTO faction_members (character_id, faction_id, joined_at, contribution, salary_at) VALUES (?, ?, 0, 0, 0)').run(p.id, fid);
   const r = await p.call('POST', '/api/guild/create', { name });
   expect(r.status).toBe(200);
   return r.json.guild.id as string;
@@ -293,6 +299,6 @@ describe('資料庫', () => {
   it('migration 到第 9 版', async () => {
     const w = await world();
     const v = w.built.db.prepare('SELECT version FROM schema_migrations ORDER BY version').all() as Array<{ version: number }>;
-    expect(v.at(-1)!.version).toBe(16);
+    expect(v.at(-1)!.version).toBe(17);
   });
 });

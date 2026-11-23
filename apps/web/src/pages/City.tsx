@@ -192,7 +192,7 @@ export function City() {
           ))}
         </div>
         <table className="table">
-          <thead><tr><th>武將</th><th>等級</th><th>職業</th><th>勢力</th><th>公會</th><th>現在</th><th>互動</th></tr></thead>
+          <thead><tr><th>武將</th><th>等級</th><th>職業</th><th>勢力</th><th>小隊</th><th>現在</th><th>互動</th></tr></thead>
           <tbody>
             {shown.map((x) => {
               const wait = data.spar?.cooldowns[x.id] ?? 0;

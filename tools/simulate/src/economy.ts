@@ -1,0 +1,289 @@
+/**
+ * 長期遊玩模擬(行動力、戰功、官階、醫館客棧)。固定種子,可重現。
+ *
+ *   npm run economy                  預設:60 天,遊戲速度 1,6 個種子
+ *   npm run economy -- 90 5 8        天數、遊戲速度、種子數(遊戲速度 5 = 試玩伺服器的設定)
+ *
+ * 做法:用貪心玩家的成長(simulate.ts 的 growth)算出各等級對標準敵人的勝率與損血,
+ * 再用「每小時一步」的時間模擬,讓不同作息(一天上線幾次)與不同取向(出征、關隘、內政、綜合)的玩家
+ * 花行動力、回血(自然回復、客棧、醫館)、累積戰功與升級。回答這幾個問題:
+ *   1. 行動力、生命誰是瓶頸?客棧(+3 行動力)讓供給多出多少?
+ *   2. 各種玩法每點行動力的戰功差多少?升到各官階要幾天?
+ *   3. 升級要幾天?金幣淨收入是正是負?
+ *
+ * 簡化:不模擬裝備與訓練花費(那是 simulate.ts 的範圍)、不模擬部將;關隘用固定的單關勝率;
+ * 內政指令每次 1 點行動力、戰功取各指令平均值,忽略金幣與城池資源的限制(所以內政的結果是「上限」)。
+ */
+import {
+  addExp,
+  computeRewards,
+  createRng,
+  expToNext,
+  goldPerFight,
+  hpPerHour,
+  type BalanceConfig,
+} from '@sgz/core';
+import { balance as base } from '@sgz/data';
+import { growth, mean, std, winStats } from './lib';
+
+const DAYS = Number(process.argv[2] ?? 60);
+const SPEED = Number(process.argv[3] ?? 1);
+const SEEDS = Number(process.argv[4] ?? 6);
+const NO_INN = process.env.NO_INN === '1';
+const MAXL = Number(process.env.MAX_LEVEL ?? 32);
+const MS = Number(process.env.MERIT_SCALE ?? 1); // 戰鬥戰功的倍率(實驗用)
+const RS = Number(process.env.RANK_SCALE ?? 1); // 官階門檻的倍率(實驗用)
+const CLINIC = Number(process.env.CLINIC ?? base.care.clinicGoldFights);
+const mm = base.merit;
+const cfg: BalanceConfig = {
+  ...base,
+  gameSpeed: SPEED,
+  care: { ...base.care, clinicGoldFights: CLINIC },
+  merit: { ...mm, expeditionWin: mm.expeditionWin * MS, arenaWin: mm.arenaWin * MS, dungeonStageWin: mm.dungeonStageWin * MS, dungeonClear: mm.dungeonClear * MS, bossKill: mm.bossKill * MS, storyQuest: mm.storyQuest * MS },
+  strategy: { ...base.strategy, ranks: base.strategy.ranks.map((r) => ({ ...r, contribution: Math.round(r.contribution * RS) })) },
+};
+const M = cfg.merit;
+const rankAt = (c: number) => cfg.strategy.ranks.reduce((n, r, i) => (c >= r.contribution ? i : n), 0);
+
+// ---------------------------------------------------------------- 各等級對標準敵人的勝率與損血(貪心玩家)
+const table = new Map<number, { win: number; lost: number }>();
+{
+  const runs = Array.from({ length: 6 }, (_, i) => growth(i + 1));
+  for (let L = 1; L <= MAXL; L++) {
+    const snaps = runs.map((r) => r.find((s) => s.level === L)).filter((s) => !!s);
+    if (snaps.length === 0) continue;
+    const parts = snaps.map((s, i) => winStats(L, s!.trained, s!.equipped, std(L), 60, 700000 + i * 100 + L));
+    table.set(L, { win: mean(parts.map((p) => p.win)), lost: mean(parts.map((p) => p.hpLost)) });
+  }
+}
+const fightAt = (L: number) => table.get(Math.min(L, MAXL)) ?? { win: 0.75, lost: 0.4 };
+
+// ---------------------------------------------------------------- 玩家模型
+type Style = 'fighter' | 'delver' | 'official' | 'mixed';
+interface Habit { name: string; sessions: number }
+const HABITS: Habit[] = [
+  { name: '輕度(每天 2 次)', sessions: 2 },
+  { name: '一般(每天 4 次)', sessions: 4 },
+  { name: '重度(每天 8 次)', sessions: 8 },
+];
+const STYLES: Array<{ id: Style; name: string; share: Record<'exp' | 'dungeon' | 'gov', number> }> = [
+  { id: 'fighter', name: '出征為主', share: { exp: 1, dungeon: 0, gov: 0 } },
+  { id: 'delver', name: '關隘為主', share: { exp: 0.2, dungeon: 0.8, gov: 0 } },
+  { id: 'official', name: '內政為主', share: { exp: 0.2, dungeon: 0, gov: 0.8 } },
+  { id: 'mixed', name: '綜合', share: { exp: 0.5, dungeon: 0.25, gov: 0.25 } },
+];
+
+const GOV_MERIT = mean(Object.values(cfg.strategy.contribution)); // 各內政指令平均
+const DUNGEON_STAGE_WIN = 0.85; // 單關勝率(npm run dungeons 的校準值大致落在這附近)
+const DUNGEON_STAGES = 5;
+const DUNGEON_EXP_MULT = 2.2; // 關隘各關經驗與金幣約為同級出征的倍數(取各關平均)
+
+interface Result {
+  levelAt: Record<number, number>;
+  rankDay: Array<number | null>;
+  merit: number;
+  meritPerDay: number;
+  apSpent: number;
+  apWasted: number;
+  apInn: number;
+  fights: number;
+  fightsBlockedByHp: number;
+  goldIn: number;
+  goldClinic: number;
+  breakdown: { exp: number; arena: number; dungeon: number; gov: number; story: number };
+}
+
+function play(habit: Habit, style: (typeof STYLES)[number], seed: number): Result {
+  const rng = createRng(seed * 104729 + 7);
+  let level = 5;
+  let exp = 0;
+  let gold = 500;
+  let hp = 1; // 比例
+  let ap = cfg.points.action.max;
+  let merit = 0;
+  let enlisted = true; // 玩家一開始就仕官(只看仕官後的戰功)
+  let innReadyAt = 0;
+  const spent = { exp: 0, dungeon: 0, gov: 0 };
+  const res: Result = {
+    levelAt: {},
+    rankDay: cfg.strategy.ranks.map(() => null),
+    merit: 0,
+    meritPerDay: 0,
+    apSpent: 0,
+    apWasted: 0,
+    apInn: 0,
+    fights: 0,
+    fightsBlockedByHp: 0,
+    goldIn: 0,
+    goldClinic: 0,
+    breakdown: { exp: 0, arena: 0, dungeon: 0, gov: 0, story: 0 },
+  };
+  const apPerHour = (60 / cfg.points.action.regenMinutes) * SPEED;
+  const sessionEvery = 24 / habit.sessions;
+  const hours = DAYS * 24;
+  const innCooldownH = cfg.care.innCooldownMinutes / 60 / SPEED;
+  const addMerit = (n: number, kind: keyof Result['breakdown']) => {
+    if (!enlisted) return;
+    merit += n;
+    res.breakdown[kind] += n;
+  };
+  const reward = (mult: number) => {
+    const rw = computeRewards(rng, cfg, std(level), level, level);
+    const g = addExp(level, exp, Math.round(rw.exp * mult), cfg);
+    level = Math.min(MAXL, g.level);
+    exp = g.exp;
+    const gg = Math.round(rw.gold * mult);
+    gold += gg;
+    res.goldIn += gg;
+  };
+  const discount = () => Math.min(M.discountCap, M.discountPerRank * rankAt(merit));
+
+  for (let h = 0; h < hours; h++) {
+    // 時間經過:行動力與生命回復(在「現實一小時」內)
+    const before = ap;
+    ap = Math.min(cfg.points.action.max, ap + apPerHour);
+    res.apWasted += Math.max(0, before + apPerHour - ap);
+    hp = Math.min(1, hp + hpPerHour(1, level * 1.5, cfg));
+
+    if (h % Math.max(1, Math.round(sessionEvery)) !== 0) continue;
+    // ---- 一次上線
+    // 2) 擂台:每次上線打最多 2 場(70% 勝率),勝利有 1.5 倍獎勵與戰功,敗了冷卻很長就不再打
+    for (let k = 0; k < 2; k++) {
+      if (hp < 0.4) break;
+      const f = fightAt(level);
+      const won = rng.chance(Math.min(0.9, f.win - 0.05));
+      hp = Math.max(0.05, hp - (won ? f.lost : 0.9));
+      if (won) {
+        reward(cfg.arena.rewardMult);
+        addMerit(M.arenaWin, 'arena');
+      } else break;
+    }
+    const spend = () => {
+      let guard = 0;
+      while (ap >= 1 && guard++ < 200) {
+        const tot = spent.exp + spent.dungeon + spent.gov || 1;
+        const want = (['exp', 'dungeon', 'gov'] as const)
+          .filter((k) => style.share[k] > 0)
+          .sort((a, b) => spent[a] / tot / style.share[a] - spent[b] / tot / style.share[b])[0]!;
+        if (want === 'gov') {
+          ap -= 1;
+          spent.gov += 1;
+          res.apSpent += 1;
+          addMerit(GOV_MERIT, 'gov');
+          continue;
+        }
+        // 打仗需要生命:不夠就先用醫館補到 60%(要有錢),再不夠就等下次
+        if (hp < 0.45) {
+          const heal = 0.6 - hp;
+          const cost = Math.max(1, Math.round(heal * goldPerFight(level, cfg) * cfg.care.clinicGoldFights * (1 - discount())));
+          if (gold >= cost) {
+            gold -= cost;
+            res.goldClinic += cost;
+            hp = 0.6;
+          } else {
+            res.fightsBlockedByHp++;
+            break;
+          }
+        }
+        if (want === 'exp') {
+          ap -= 1;
+          spent.exp += 1;
+          res.apSpent += 1;
+          const f = fightAt(level);
+          const won = rng.chance(f.win);
+          res.fights++;
+          hp = Math.max(0.05, hp - (won ? f.lost : 0.9));
+          if (won) {
+            reward(1);
+            addMerit(M.expeditionWin, 'exp');
+          }
+        } else {
+          // 關隘:每關 3 點行動力,連打到輸或通關
+          let stage = 0;
+          for (; stage < DUNGEON_STAGES; stage++) {
+            if (ap < cfg.points.dungeonStageCost) break;
+            ap -= cfg.points.dungeonStageCost;
+            spent.dungeon += cfg.points.dungeonStageCost;
+            res.apSpent += cfg.points.dungeonStageCost;
+            const lost = 0.2;
+            hp = Math.max(0.05, hp - lost);
+            if (!rng.chance(DUNGEON_STAGE_WIN)) break;
+            reward(DUNGEON_EXP_MULT);
+            addMerit(M.dungeonStageWin, 'dungeon');
+            if (stage === DUNGEON_STAGES - 1) addMerit(M.dungeonClear + M.bossKill, 'dungeon');
+            if (hp < 0.3) {
+              stage++;
+              break;
+            }
+          }
+          if (ap < cfg.points.dungeonStageCost && ap >= 1 && style.share.exp === 0 && style.share.gov === 0) break;
+        }
+      }
+
+    };
+    spend();
+    // 客棧放在花完行動力之後:家鄉免費、回復 60% 生命與 3 點行動力(冷卻 60 分鐘 ÷ 速度),補到的行動力再花掉
+    if (!NO_INN && h >= innReadyAt) {
+      hp = Math.min(1, hp + cfg.care.innHealPct);
+      const add = Math.min(cfg.care.innApRestore, cfg.points.action.max - ap);
+      ap += add;
+      res.apInn += add;
+      innReadyAt = h + Math.max(1, Math.ceil(innCooldownH));
+    }
+    spend();
+    // 4) 劇情任務:約每 17 天一個(見 GAME_MECHANICS §25:24 個任務、跨 170–280 年)
+    if (h % Math.round(17 * 24) === 0 && h > 0) addMerit(M.storyQuest, 'story');
+
+    // 記錄
+    const day = Math.floor(h / 24) + 1;
+    if (h % 24 === 0 && [1, 7, 14, 30, 60, 90].includes(day)) res.levelAt[day] = level;
+    for (let i = 0; i < res.rankDay.length; i++) if (res.rankDay[i] === null && rankAt(merit) >= i) res.rankDay[i] = day;
+  }
+  res.levelAt[DAYS] = level;
+  res.merit = merit;
+  res.meritPerDay = merit / DAYS;
+  void expToNext;
+  return res;
+}
+
+// ---------------------------------------------------------------- 報告
+const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
+console.log(`長期遊玩模擬:${DAYS} 天,遊戲速度 ×${SPEED},${SEEDS} 個種子${NO_INN ? ',客棧關閉' : ''}。等級上限 ${MAXL}。`);
+console.log(`行動力:上限 ${cfg.points.action.max},每小時回復 ${((60 / cfg.points.action.regenMinutes) * SPEED).toFixed(0)} 點;客棧每 ${(cfg.care.innCooldownMinutes / SPEED).toFixed(0)} 分鐘可 +${cfg.care.innApRestore} 點(家鄉免費)。`);
+console.log(`戰功來源每點行動力:出征勝 ${M.expeditionWin}(勝率約 7 成)、關隘每關 ${M.dungeonStageWin}(花 ${cfg.points.dungeonStageCost} 點,通關另 ${M.dungeonClear + M.bossKill})、內政指令 ${GOV_MERIT.toFixed(1)}。\n`);
+
+console.log('=== 取向 × 作息 ===');
+console.log('取向      | 作息            | 等級(7/30/末) | 戰功/天 | 官階到達天數(伍長/什長/都伯/校尉/將軍/大將軍) | 行動力浪費% | 客棧補 | 醫館花費/出征收入 | 受傷擋下');
+for (const st of STYLES) {
+  for (const hb of HABITS) {
+    const rs = Array.from({ length: SEEDS }, (_, i) => play(hb, st, i + 1));
+    const lv = (d: number) => mean(rs.map((r) => r.levelAt[d] ?? r.levelAt[DAYS]!)).toFixed(0);
+    const rankDays = [1, 2, 3, 4, 5, 6].map((i) => {
+      const ds = rs.map((r) => r.rankDay[i]).filter((x): x is number => x !== null);
+      return ds.length < rs.length / 2 ? '--' : String(Math.round(mean(ds)));
+    });
+    const supply = sum(rs.map((r) => r.apSpent + r.apWasted));
+    console.log(
+      `${st.name.padEnd(5, '　')} | ${hb.name.padEnd(12, '　')} | ${lv(7).padStart(3)}/${lv(30).padStart(3)}/${lv(DAYS).padStart(3)}       | ${mean(rs.map((r) => r.meritPerDay)).toFixed(0).padStart(5)}   | ${rankDays.join('/').padEnd(26)} | ${((sum(rs.map((r) => r.apWasted)) / supply) * 100).toFixed(0).padStart(3)}%       | ${(mean(rs.map((r) => r.apInn)) / DAYS).toFixed(1).padStart(4)}/天 | ${((sum(rs.map((r) => r.goldClinic)) / Math.max(1, sum(rs.map((r) => r.goldIn)))) * 100).toFixed(0).padStart(3)}%             | ${mean(rs.map((r) => r.fightsBlockedByHp)).toFixed(0)}`,
+    );
+  }
+}
+
+console.log('\n=== 戰功來源占比(綜合取向、一般作息)===');
+{
+  const rs = Array.from({ length: SEEDS }, (_, i) => play(HABITS[1]!, STYLES[3]!, i + 1));
+  const b = (k: keyof Result['breakdown']) => mean(rs.map((r) => r.breakdown[k]));
+  const t = b('exp') + b('arena') + b('dungeon') + b('gov') + b('story');
+  for (const [k, n] of [['出征', 'exp'], ['擂台', 'arena'], ['關隘', 'dungeon'], ['內政', 'gov'], ['劇情任務', 'story']] as const) {
+    console.log(`${n === 'exp' ? '' : ''}${k.padEnd(4, '　')} ${b(n).toFixed(0).padStart(6)} (${((b(n) / t) * 100).toFixed(0)}%)`);
+  }
+}
+
+console.log('\n=== 結論用的對照:每點行動力的產出 ===');
+{
+  const f = fightAt(15);
+  const rw = computeRewards(createRng(1), cfg, std(15), 15, 15);
+  console.log(`以 15 級為例:出征 1 點 ≈ 經驗 ${(rw.exp * f.win).toFixed(0)}、金幣 ${(rw.gold * f.win).toFixed(0)}、戰功 ${(M.expeditionWin * f.win).toFixed(1)};`);
+  console.log(`關隘 1 點 ≈ 經驗 ${((rw.exp * DUNGEON_EXP_MULT * DUNGEON_STAGE_WIN) / cfg.points.dungeonStageCost).toFixed(0)}、金幣 ${((rw.gold * DUNGEON_EXP_MULT * DUNGEON_STAGE_WIN) / cfg.points.dungeonStageCost).toFixed(0)}、戰功 ${((M.dungeonStageWin * DUNGEON_STAGE_WIN) / cfg.points.dungeonStageCost).toFixed(1)}(+ 通關獎勵與材料、裝備、玉石);`);
+  console.log(`內政 1 點 ≈ 戰功 ${GOV_MERIT.toFixed(1)}(沒有經驗與金幣,但提升城池)。`);
+}

@@ -7,7 +7,8 @@
     "simulate": "tsx src/simulate.ts",
     "typecheck": "tsc -p tsconfig.json",
     "dungeons": "tsx src/dungeons.ts",
-    "guildwar": "tsx src/guildwar.ts"
+    "guildwar": "tsx src/guildwar.ts",
+    "economy": "tsx src/economy.ts"
   },
   "dependencies": {
     "@sgz/core": "*",

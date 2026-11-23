@@ -66,6 +66,7 @@ const enlist = async (w: World, p = w.p) => {
   return r;
 };
 const setRank = (w: World, p: Player, contribution: number) => w.built.db.prepare('UPDATE faction_members SET contribution = ? WHERE character_id = ?').run(contribution, p.id);
+const OFFICER = balance.strategy.ranks[4]!.contribution + 200; // 校尉以上
 const countCities = (w: World, f: string) => (w.built.db.prepare('SELECT COUNT(*) AS n FROM city_state WHERE faction_id = ?').get(f) as { n: number }).n;
 
 describe('天下:初始世界', () => {
@@ -271,7 +272,7 @@ describe('薪俸', () => {
     const w = await world();
     await enlist(w);
     const low = (await w.p.call('GET', '/api/hall')).json.member.salary;
-    setRank(w, w.p, 11000);
+    setRank(w, w.p, balance.strategy.ranks[6]!.contribution);
     expect((await w.p.call('GET', '/api/hall')).json.member.salary).toBeGreaterThan(low * 5);
   });
 });
@@ -289,7 +290,7 @@ describe('戰爭', () => {
     strong(w);
     const d = (from: string, target: string) => w.p.call('POST', '/api/wars/declare', { from, target });
     expect((await d('xinye', 'wan')).json.error.code).toBe('RANK_TOO_LOW');
-    setRank(w, w.p, 2000);
+    setRank(w, w.p, OFFICER);
     expect((await d('xinye', 'luoyang')).json.error.code).toBe('NOT_ADJACENT');
     expect((await d('xinye', 'xiangyang')).json.error.code).toBe('OWN_TARGET');
     expect((await d('wan', 'xinye')).json.error.code).toBe('NOT_OWN_CITY');
@@ -314,7 +315,7 @@ describe('戰爭', () => {
     const w = await world();
     await enlist(w);
     strong(w);
-    setRank(w, w.p, 2000);
+    setRank(w, w.p, OFFICER);
     const before = w.row('wan') as any;
     await w.p.call('POST', '/api/wars/declare', { from: 'xinye', target: 'wan' });
     w.clock.t += balance.strategy.war.durationHours * H - 1000;
@@ -342,7 +343,7 @@ describe('戰爭', () => {
     await enlist(w);
     w.city('xinye', { troops: 3200, training: 10, tech: 0 });
     w.city('wan', { troops: 14000, training: 90, defense: 90, tech: 60 });
-    setRank(w, w.p, 2000);
+    setRank(w, w.p, OFFICER);
     await w.p.call('POST', '/api/wars/declare', { from: 'xinye', target: 'wan' });
     const home0 = (w.row('xinye') as any).troops;
     w.clock.t += balance.strategy.war.durationHours * H + 1000;
@@ -356,7 +357,7 @@ describe('戰爭', () => {
     const w = await world();
     await enlist(w);
     strong(w);
-    setRank(w, w.p, 2000);
+    setRank(w, w.p, OFFICER);
     // 把豫潁盟剩下的城都換成荊襄府的,只留宛
     for (const id of ['xuchang', 'chenliu', 'runan']) w.city(id, { faction_id: 'ji' });
     expect((await w.p.call('POST', '/api/wars/declare', { from: 'xinye', target: 'wan' })).json.error.code).toBe('LAST_CITY');
@@ -376,7 +377,7 @@ describe('戰爭', () => {
     const w = await world();
     await enlist(w);
     strong(w);
-    setRank(w, w.p, 2000);
+    setRank(w, w.p, OFFICER);
     await w.p.call('POST', '/api/wars/declare', { from: 'xinye', target: 'wan' });
     const id = ((await w.p.call('GET', '/api/wars')).json.pending[0] as any).id;
     // 超強的英雄,讓小隊戰穩贏
@@ -389,7 +390,7 @@ describe('戰爭', () => {
     expect(r.json.war.pending[0].atkBonus).toBeCloseTo(balance.strategy.war.bonusPerWin);
     expect(r.json.war.pending[0].myFights).toBe(1);
     expect(r.json.character.gov.current).toBe(balance.points.action.max - balance.strategy.war.fightPoints);
-    expect(r.json.character.faction.contribution).toBe(2000 + balance.strategy.war.fightContribution);
+    expect(r.json.character.faction.contribution).toBe(OFFICER + balance.strategy.war.fightContribution);
     for (let i = 0; i < balance.strategy.war.maxFightsPerPlayer - 1; i++) {
       w.set(w.p, { hp: 99999, hp_updated_at: w.clock.t });
       expect((await w.p.call('POST', `/api/wars/${id}/fight`, { mercIds: [], priority: 'weakest' })).status).toBe(200);
@@ -403,7 +404,7 @@ describe('戰爭', () => {
     const w = await world();
     await enlist(w);
     strong(w);
-    setRank(w, w.p, 2000);
+    setRank(w, w.p, OFFICER);
     await w.p.call('POST', '/api/wars/declare', { from: 'xinye', target: 'wan' });
     const id = ((await w.p.call('GET', '/api/wars')).json.pending[0] as any).id;
     const other = await w.join('路人');
@@ -422,7 +423,7 @@ describe('戰爭', () => {
     const w = await world();
     await enlist(w);
     strong(w);
-    setRank(w, w.p, 2000);
+    setRank(w, w.p, OFFICER);
     await w.p.call('POST', '/api/wars/declare', { from: 'xinye', target: 'wan' });
     const committed = ((await w.p.call('GET', '/api/wars')).json.pending[0] as any).troops;
     const home = (w.row('xinye') as any).troops;
@@ -437,7 +438,7 @@ describe('戰爭', () => {
     const w = await world();
     await enlist(w);
     strong(w);
-    setRank(w, w.p, 2000);
+    setRank(w, w.p, OFFICER);
     await w.p.call('POST', '/api/wars/declare', { from: 'xinye', target: 'wan' });
     const id = ((await w.p.call('GET', '/api/wars')).json.pending[0] as any).id;
     w.set(w.p, { level: 14, t_str: 200, t_dex: 200, t_agi: 200, t_con: 200, hp: 99999, hp_updated_at: w.clock.t });
@@ -445,7 +446,7 @@ describe('戰爭', () => {
     await w.p.call('POST', `/api/wars/${id}/fight`, { mercIds: [], priority: 'weakest' });
     w.clock.t += balance.strategy.war.durationHours * H + 1000;
     const c = (await w.p.call('GET', '/api/hall')).json.member.contribution;
-    expect(c).toBe(2000 + balance.strategy.war.fightContribution + balance.strategy.war.victoryContribution);
+    expect(c).toBe(OFFICER + balance.strategy.war.fightContribution + balance.strategy.war.victoryContribution);
   });
 });
 

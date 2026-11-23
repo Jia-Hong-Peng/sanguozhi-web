@@ -18,34 +18,16 @@ import { Auction } from './pages/Auction';
 import { Market } from './pages/Market';
 import { Achievements, Guild, JadeMerchant, Leaderboard, Mailbox } from './pages/Social';
 
-const MENU = [
-  { id: 'overview', label: '總覽' },
-  { id: 'expedition', label: '出征' },
-  { id: 'world', label: '天下地圖' },
-  { id: 'hall', label: '官府' },
-  { id: 'war', label: '軍務' },
-  { id: 'intrigue', label: '謀略' },
-  { id: 'arena', label: '比武擂台' },
-  { id: 'tavern', label: '酒館' },
-  { id: 'mercenaries', label: '部將' },
-  { id: 'dungeons', label: '關隘' },
-  { id: 'training', label: '訓練道場' },
-  { id: 'skills', label: '兵法' },
-  { id: 'weaponsmith', label: '兵器鐵匠' },
-  { id: 'armorsmith', label: '盔甲鐵匠' },
-  { id: 'forge', label: '鍛造爐' },
-  { id: 'general', label: '南北雜貨' },
-  { id: 'alchemist', label: '藥鋪' },
-  { id: 'auction', label: '拍賣行' },
-  { id: 'market', label: '市集' },
-  { id: 'jade', label: '玉石商人' },
-  { id: 'guild', label: '公會' },
-  { id: 'guildwar', label: '公會戰' },
-  { id: 'leaderboard', label: '排行榜' },
-  { id: 'achievements', label: '成就' },
-  { id: 'mailbox', label: '郵箱' },
-  { id: 'battles', label: '戰報' },
+const GROUPS: Array<{ title: string; items: Array<{ id: string; label: string }> }> = [
+  { title: '日常', items: [{ id: 'overview', label: '總覽' }, { id: 'expedition', label: '出征' }, { id: 'battles', label: '戰報' }, { id: 'mailbox', label: '郵箱' }] },
+  { title: '天下', items: [{ id: 'world', label: '天下地圖' }, { id: 'hall', label: '官府' }, { id: 'war', label: '軍務' }, { id: 'intrigue', label: '謀略' }] },
+  { title: '戰鬥', items: [{ id: 'dungeons', label: '關隘' }, { id: 'arena', label: '比武擂台' }, { id: 'guildwar', label: '公會戰' }] },
+  { title: '成長', items: [{ id: 'skills', label: '兵法' }, { id: 'training', label: '訓練道場' }, { id: 'tavern', label: '酒館' }, { id: 'mercenaries', label: '部將' }] },
+  { title: '工坊與商店', items: [{ id: 'weaponsmith', label: '兵器鐵匠' }, { id: 'armorsmith', label: '盔甲鐵匠' }, { id: 'forge', label: '鍛造爐' }, { id: 'general', label: '南北雜貨' }, { id: 'alchemist', label: '藥鋪' }] },
+  { title: '交易', items: [{ id: 'auction', label: '拍賣行' }, { id: 'market', label: '市集' }, { id: 'jade', label: '玉石商人' }] },
+  { title: '社群', items: [{ id: 'guild', label: '公會' }, { id: 'leaderboard', label: '排行榜' }, { id: 'achievements', label: '成就' }] },
 ];
+const MENU = GROUPS.flatMap((g) => g.items);
 
 function useHash(): string {
   const [h, setH] = useState(() => window.location.hash || '#/overview');
@@ -62,6 +44,7 @@ export function Layout() {
   const hash = useHash();
   const route = hash.replace(/^#\//, '').split('/');
   const page = route[0] ?? 'overview';
+  const [open, setOpen] = useState<Record<string, boolean>>({});
 
   return (
     <div className="shell">
@@ -69,11 +52,20 @@ export function Layout() {
       {char.travel && <TravelBanner />}
       <div className="main">
         <nav className="leftmenu" aria-label="主選單">
-          {MENU.map((m) => (
-            <a key={m.id} className={page === m.id || (page === 'battle' && m.id === 'battles') ? 'citybutton on' : 'citybutton'} href={`#/${m.id}`}>
-              {m.label}{m.id === 'mailbox' && char.mailCount > 0 ? ` (${char.mailCount})` : ''}
-            </a>
-          ))}
+          {GROUPS.map((g) => {
+            const isOn = (id: string) => page === id || (page === 'battle' && id === 'battles');
+            const active = g.items.some((m) => isOn(m.id));
+            return (
+              <details key={g.title} className="menu-group" open={open[g.title] ?? (active || g.title === '日常')} onToggle={(e) => setOpen((o) => ({ ...o, [g.title]: (e.currentTarget as HTMLDetailsElement).open }))}>
+                <summary>{g.title}</summary>
+                {g.items.map((m) => (
+                  <a key={m.id} className={isOn(m.id) ? 'menu-item on' : 'menu-item'} href={`#/${m.id}`}>
+                    {m.label}{m.id === 'mailbox' && char.mailCount > 0 && <span className="badge">{char.mailCount}</span>}
+                  </a>
+                ))}
+              </details>
+            );
+          })}
         </nav>
         <main className="content">
           {page === 'overview' && <Overview />}

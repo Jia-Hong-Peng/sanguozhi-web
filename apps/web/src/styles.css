@@ -372,3 +372,33 @@ h3 { margin: 10px 0 4px; font-size: 1rem; }
 .class-card.here { border: 3px solid var(--red); }
 .tactic-box { border: 2px solid #a8905a; background: #f3e7c3; padding: 8px 10px; margin: 8px 0; }
 .tactic-list { padding-left: 4px; list-style: none; margin: 4px 0; }
+
+/* ---------- 前端優化:分組選單、戰鬥播放、緊湊標頭 ---------- */
+.leftmenu { gap: 6px; width: 160px; position: sticky; top: 64px; max-height: calc(100vh - 80px); overflow-y: auto; scrollbar-width: thin; }
+.menu-group { background: #00000026; border: 1px solid #00000040; border-radius: 4px; }
+.menu-group summary { cursor: pointer; padding: 6px 10px; color: #f3d77a; font-weight: 900; letter-spacing: 3px; font-size: 0.9rem; list-style: none; user-select: none; }
+.menu-group summary::-webkit-details-marker { display: none; }
+.menu-group summary::after { content: '▾'; float: right; opacity: .7; }
+.menu-group:not([open]) summary::after { content: '▸'; }
+.menu-item { display: flex; justify-content: space-between; align-items: center; padding: 6px 12px; color: #fbe9b8; font-weight: 700; letter-spacing: 2px; border-left: 3px solid transparent; transition: background .12s, padding-left .12s; }
+.menu-item:hover { background: #ffffff1a; padding-left: 16px; }
+.menu-item.on { background: linear-gradient(90deg, #d6902f, #94581a); border-left-color: #fff0b8; color: #fff; }
+.badge { background: #c0392b; color: #fff; border-radius: 9px; font-size: .75rem; padding: 0 6px; }
+.header { padding: 8px 14px 24px; gap: 12px; position: sticky; top: 0; z-index: 5; }
+.logo.small { font-size: 1.9rem; }
+.stat.wide { min-width: 0; }
+.duel-bars { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin: 8px 0; }
+.duel-bars .bar { height: 12px; }
+.duel-bars .bar > div { transition: width .45s ease; }
+.log-round { animation: logIn .25s ease; }
+@keyframes logIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+.log .dmg { color: #a3200f; }
+.ln-miss { color: #8a7a5c; font-style: italic; }
+.ln-crit { color: #b8620f; font-weight: 700; }
+.ln-heal { color: var(--green); }
+.btn { transition: transform .08s, filter .12s; }
+.btn:active:not(:disabled) { transform: translateY(1px); }
+@media (max-width: 800px) {
+  .leftmenu { position: static; max-height: none; width: 100%; flex-direction: column; }
+  .header { position: static; }
+}

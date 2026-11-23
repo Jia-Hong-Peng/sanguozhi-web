@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ATTRS, ATTR_NAMES, MATERIAL_NAMES } from '@sgz/core';
 import { api, type BattleSummary, type BattleView } from '../api';
 import type { PartyBattleView } from '../api3';
@@ -75,16 +75,7 @@ export function BattleReport({ id }: { id: string }) {
         <h2 className={b.won ? 'good' : 'bad'}>{b.won ? '勝利!' : '落敗…'}</h2>
         {b.timedOut && <div className="muted small">回合上限已到,依剩餘生命比例判定。</div>}
 
-        <div className="log" aria-label="戰鬥過程">
-          <div className="log-start">戰鬥開始!</div>
-          {b.rounds.map((rd) => (
-            <div key={rd.round} className="log-round">
-              <div className="log-title">第 {rd.round} 回合</div>
-              {rd.lines.map((l, i) => <div key={i}>{l}</div>)}
-            </div>
-          ))}
-          <div className="log-start">戰鬥結束!</div>
-        </div>
+        <BattleLog b={b} />
 
         <div className="rewards">
           {b.won ? (
@@ -130,5 +121,62 @@ function Fighter({ name, level, hp, info, art }: { name: string; level: number; 
         {ATTRS.map((a) => `${ATTR_NAMES[a]}${info.attrs[a]}`).join(' ')}
       </div>
     </div>
+  );
+}
+
+const lineView = (l: string) => {
+  const cls = /迴避|閃|未命中|落空/.test(l) ? 'ln-miss' : /暴擊|會心|重擊/.test(l) ? 'ln-crit' : /回復|治療/.test(l) ? 'ln-heal' : '';
+  return <div className={cls}>{l.split(/(\d+ 點)/).map((p, i) => (/^\d+ 點$/.test(p) ? <b key={i} className="dmg">{p}</b> : p))}</div>;
+};
+
+/** 逐回合播放戰鬥,雙方生命條隨傷害下降;可略過。 */
+function BattleLog({ b }: { b: BattleView }) {
+  const total = b.rounds.length;
+  const [shown, setShown] = useState(0);
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => setShown(0), [b.id]);
+  useEffect(() => {
+    if (shown >= total) return;
+    const t = setTimeout(() => setShown((n) => n + 1), 550);
+    return () => clearTimeout(t);
+  }, [shown, total]);
+  useEffect(() => {
+    box.current?.scrollTo({ top: box.current.scrollHeight, behavior: 'smooth' });
+  }, [shown]);
+
+  const done = shown >= total;
+  let hpA = b.player.maxHp;
+  let hpD = b.enemy.maxHp;
+  for (const rd of b.rounds.slice(0, shown)) {
+    for (const l of rd.lines) {
+      const m = /^(.+?)攻擊(.+?),造成 (\d+) 點傷害/.exec(l);
+      if (!m) continue;
+      if (m[2] === b.player.name) hpA -= Number(m[3]);
+      else if (m[2] === b.enemy.name) hpD -= Number(m[3]);
+    }
+  }
+  if (done) {
+    hpA = b.finalHp.a;
+    hpD = b.finalHp.d;
+  }
+  const pct = (v: number, max: number) => `${Math.max(0, Math.min(100, Math.round((v / max) * 100)))}%`;
+  return (
+    <>
+      <div className="duel-bars">
+        <div><span className="small">{b.player.name}</span><div className="bar hp"><div style={{ width: pct(hpA, b.player.maxHp) }} /></div></div>
+        <div><span className="small">{b.enemy.name}</span><div className="bar hp"><div style={{ width: pct(hpD, b.enemy.maxHp) }} /></div></div>
+      </div>
+      <div className="log" ref={box} aria-label="戰鬥過程">
+        <div className="log-start">戰鬥開始!</div>
+        {b.rounds.slice(0, shown).map((rd) => (
+          <div key={rd.round} className="log-round">
+            <div className="log-title">第 {rd.round} 回合</div>
+            {rd.lines.map((l, i) => <div key={i}>{lineView(l)}</div>)}
+          </div>
+        ))}
+        {done && <div className="log-start">戰鬥結束!</div>}
+      </div>
+      {!done && <button className="btn" onClick={() => setShown(total)}>略過</button>}
+    </>
   );
 }

@@ -36,7 +36,7 @@ export function City() {
   const [kind, setKind] = useState('drill');
   const [hours, setHours] = useState(2);
   const [got, setGot] = useState<ClaimedReward | null>(null);
-  const [filter, setFilter] = useState<'all' | 'player' | 'npc'>('all');
+  const [filter, setFilter] = useState<'all' | 'player' | 'npc' | 'figure'>('all');
   const [chat, setChat] = useState('');
   const { run, busy, error } = useAction();
   useTick();
@@ -64,8 +64,9 @@ export function City() {
   const remain = act ? act.endsAt - now : 0;
   const pct = act ? Math.min(100, Math.max(0, Math.round(((now - act.startedAt) / Math.max(1, act.endsAt - act.startedAt)) * 100))) : 0;
   const finished = !!act && remain <= 0;
-  const shown = data.roster.filter((x) => (filter === 'all' ? true : filter === 'npc' ? x.npc : !x.npc));
-  const players = data.roster.filter((x) => !x.npc).length;
+  const shown = data.roster.filter((x) => (filter === 'all' ? true : filter === 'npc' ? x.npc : filter === 'figure' ? x.figure : !x.npc && !x.figure));
+  const players = data.roster.filter((x) => !x.npc && !x.figure).length;
+  const legends = data.roster.filter((x) => x.figure).length;
 
   const apply = (r: { city: CityView; character: CharacterView; reward?: ClaimedReward } | undefined | null | void) => {
     if (!r) return;
@@ -181,10 +182,10 @@ export function City() {
       <section className="panel">
         <div className="row" style={{ marginTop: 0 }}>
           <h2 style={{ margin: 0 }}>同城武將({data.roster.length})</h2>
-          <span className="muted small">玩家 {players} · 江湖客 {data.roster.length - players}</span>
+          <span className="muted small">玩家 {players} · 江湖客 {data.roster.length - players - legends} · 歷史人物 {legends}</span>
           <span style={{ flex: 1 }} />
-          {(['all', 'player', 'npc'] as const).map((f) => (
-            <button key={f} className={filter === f ? 'btn primary' : 'btn'} onClick={() => setFilter(f)}>{f === 'all' ? '全部' : f === 'player' ? '玩家' : '江湖客'}</button>
+          {(['all', 'player', 'npc', 'figure'] as const).map((f) => (
+            <button key={f} className={filter === f ? 'btn primary' : 'btn'} onClick={() => setFilter(f)}>{f === 'all' ? '全部' : f === 'player' ? '玩家' : f === 'npc' ? '江湖客' : '歷史人物'}</button>
           ))}
         </div>
         <table className="table">
@@ -197,7 +198,7 @@ export function City() {
               return (
               <tr key={x.id} className={x.me ? 'me-row' : ''}>
                 <td>
-                  <b>{x.name}</b>{x.me && <span className="tag">我</span>}{x.npc && <span className="tag">江湖客</span>}{isPartner && <span className="tag boss">伴侶</span>}
+                  <b>{x.name}</b>{x.me && <span className="tag">我</span>}{x.npc && <span className="tag">江湖客</span>}{x.figure && <span className="tag boss">名將</span>}{x.courtesy && <span className="muted small"> 字{x.courtesy}</span>}{isPartner && <span className="tag boss">伴侶</span>}
                   {x.says && <div className="small muted say">「{x.says}」</div>}
                 </td>
                 <td>{x.level}</td>
@@ -214,7 +215,7 @@ export function City() {
                       <button className="btn" disabled={busy || sparLeft < 1 || wait > 0} title={sparLeft < 1 ? '今天的切磋次數用完了' : wait > 0 ? `還要 ${formatDuration(wait)}` : '友好比試,不會受傷'} onClick={() => void spar(x.npc ? `npc:${x.name}` : x.id)}>
                         {wait > 0 ? `切磋(${formatDuration(wait)})` : '切磋'}
                       </button>
-                      {!x.npc && !isPartner && (
+                      {!x.npc && !x.figure && !isPartner && (
                         <button className="btn" disabled={busy || !!partner || invited} title={partner ? '你已經有伴侶了' : invited ? '已送出邀請' : `結伴後同城時行程獎勵 +${data.companion?.bonusPct ?? 0}%`} onClick={() => void post('/api/city/companion/invite', { targetId: x.id })}>
                           {invited ? '已邀請' : '結伴'}
                         </button>

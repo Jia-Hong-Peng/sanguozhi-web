@@ -3,6 +3,7 @@ import { buildPlayerCombatant, expToNext, runCombat, sparOpponent, type Combatan
 import { npcs } from '@sgz/data';
 import { GameError } from './errors';
 import type { Game } from './game';
+import type { HistoryService } from './history';
 
 type Row = Record<string, any>;
 
@@ -18,7 +19,10 @@ const realMs = (minutes: number, speed: number) => (minutes * 60_000) / Math.max
  *  - 切磋:和同城的玩家或江湖客友好比試,雙方生命都不受損,只有發起者得到一點經驗(有冷卻與每日上限)。
  */
 export class CitySocialService {
-  constructor(private readonly g: Game) {}
+  constructor(
+    private readonly g: Game,
+    private readonly hist?: HistoryService,
+  ) {}
 
   // ------------------------------------------------------------ 共用
 
@@ -220,7 +224,14 @@ export class CitySocialService {
       let bName: string;
       let opp: Combatant;
       let tag: string;
-      if (target.startsWith('npc:')) {
+      if (target.startsWith('fig:')) {
+        const fig = (this.hist?.figuresAt(cityId) ?? []).find((d) => d.id === target.slice(4));
+        if (!fig) throw new GameError('NOT_HERE', '這位人物不在這座城裡', 404);
+        const mine = this.combatantOf(characterId);
+        opp = sparOpponent(mine.c, fig.name, fig.level, me.level, cfg).combatant;
+        bName = fig.name;
+        tag = '歷史人物';
+      } else if (target.startsWith('npc:')) {
         const name = target.slice(4);
         if (!npcHere(cityId).has(name)) throw new GameError('NOT_HERE', '這位江湖客不在這座城裡', 404);
         const row = this.g.db.prepare('SELECT level FROM characters WHERE name = ? AND is_npc = 1').get(name) as Row | undefined;

@@ -314,6 +314,7 @@ export const balance: BalanceConfig = {
     },
     refine: { max: 10, dropPerLevel: 0.07, minChance: 0.3, bonusPct: 0.05, ironBase: 3, ironPerRefine: 2, goldFights: 2 },
   },
+  calendar: { startYear: 170, realHoursPerGameDay: 0.25 },
   city: {
     durationsHours: [1, 2, 4],
     drillExpPct: 0.005,

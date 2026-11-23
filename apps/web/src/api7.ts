@@ -25,6 +25,10 @@ export interface CityRosterEntry {
   busyUntil: number | null;
   /** 江湖客此刻說的話 */
   says: string | null;
+  /** 歷史人物 */
+  figure: boolean;
+  courtesy: string | null;
+  camp: string | null;
 }
 
 export interface CityView {

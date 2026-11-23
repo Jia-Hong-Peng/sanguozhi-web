@@ -11,3 +11,4 @@ export * from './social';
 export * from './npcs';
 export * from './strategy';
 export * from './skills';
+export * from './history';

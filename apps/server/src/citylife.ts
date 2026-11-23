@@ -16,6 +16,7 @@ import { GameError } from './errors';
 import type { Game } from './game';
 import type { CitySocialService } from './citysocial';
 import type { StrategyService } from './strategy';
+import type { HistoryService } from './history';
 import type { TravelService } from './travel';
 
 type Row = Record<string, any>;
@@ -33,6 +34,7 @@ export class CityLifeService {
     private readonly strat: StrategyService,
     private readonly social?: CitySocialService,
     private readonly travel?: TravelService,
+    private readonly history?: HistoryService,
   ) {}
 
   private playable = [...playableCityIds];
@@ -77,7 +79,7 @@ export class CityLifeService {
         level: p.level as number,
         fame: p.fame as number,
         className: p.class_id ? (classById.get(p.class_id)?.name ?? null) : null,
-        faction: p.faction_id ? factionById.get(p.faction_id)?.name ?? null : null,
+        faction: p.faction_id ? this.g.factionName(p.faction_id) : null,
         rank: p.faction_id ? rankName(rankIndex(p.contribution as number, cfg), cfg) : null,
         guild: (p.guild_name as string | null) ?? null,
         npc: false,
@@ -86,6 +88,9 @@ export class CityLifeService {
         activity: doing && now < (p.act_ends_at as number) ? doing : null,
         busyUntil: doing && now < (p.act_ends_at as number) ? (p.act_ends_at as number) : null,
         says: null as string | null,
+        figure: false,
+        courtesy: null as string | null,
+        camp: null as string | null,
       };
     });
     const hours = ((now - this.g.worldEpoch()) / 3_600_000) * cfg.gameSpeed;
@@ -111,8 +116,33 @@ export class CityLifeService {
         activity: spot.activity as Activity | null,
         busyUntil: null as number | null,
         says: npcSays(n.name as string, hours, npcChatter[d?.voice ?? 'calm'], cfg) as string | null,
+        figure: false,
+        courtesy: null as string | null,
+        camp: null as string | null,
       }));
-    return [...players, ...wanderers].sort((a, b) => b.level - a.level);
+    const legends = (this.history?.figuresAt(cityId) ?? []).map((d) => {
+      const card = this.history!.figure(d.id).card!;
+      return {
+        id: `fig:${d.id}`,
+        name: d.name,
+        level: d.level,
+        fame: 0,
+        className: card.roleName as string | null,
+        faction: null as string | null,
+        rank: null as string | null,
+        guild: card.campName as string | null,
+        npc: false,
+        me: false,
+        doing: card.doing,
+        activity: null as Activity | null,
+        busyUntil: null as number | null,
+        says: this.history!.says(d) as string | null,
+        figure: true,
+        courtesy: (d.courtesy || null) as string | null,
+        camp: card.camp as string | null,
+      };
+    });
+    return [...legends, ...players, ...wanderers].sort((a, b) => b.level - a.level);
   }
 
   /** 此刻在這座城的江湖客名字(切磋用)。 */
@@ -166,7 +196,7 @@ export class CityLifeService {
           name: c.name,
           description: c.description,
           size: c.size,
-          faction: { id: faction.id, name: faction.name, color: faction.color },
+          faction: { id: faction.id, name: this.g.factionName(faction.id), color: faction.color },
           own,
           troops: row.troops,
           loyalty: Math.round(row.loyalty),
@@ -182,7 +212,7 @@ export class CityLifeService {
         officers: this.strat.officersAt(cityId, now),
         me: {
           rank: mem ? rankName(rankIndex(mem.contribution, cfg), cfg) : null,
-          faction: mem ? factionById.get(mem.faction_id)?.name ?? null : null,
+          faction: mem ? this.g.factionName(mem.faction_id) : null,
           hp: Math.round(live.hp.hp),
           maxHp: live.max,
           activity: mine,

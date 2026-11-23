@@ -382,6 +382,8 @@ export interface BalanceConfig {
       goldFights: number;
     };
   };
+  /** 日曆:起始年與「現實幾小時 = 遊戲一天」(再除以 gameSpeed)。決定歷史大事多久發生一次。 */
+  calendar: { startYear: number; realHoursPerGameDay: number };
   /** 城中行程:武將在城裡安排的事 */
   city: {
     durationsHours: number[];

@@ -51,7 +51,7 @@ import {
   type Slot,
   SLOTS,
 } from '@sgz/core';
-import { affixes, cities, enemies, factionById, skillById, itemTemplates, seasonalEvents, startCityId, startYear, starterWeaponTemplateId } from '@sgz/data';
+import { activeEras, factionLordAt, factionNameAt, affixes, cities, enemies, factionById, skillById, itemTemplates, seasonalEvents, startCityId, starterWeaponTemplateId } from '@sgz/data';
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 import { transaction, type Db } from './db';
@@ -100,6 +100,22 @@ export class Game {
     return this.clock();
   }
 
+  /** 遊戲日曆(年月日):依 balance.calendar 與遊戲速度推算。 */
+  date(now: number = this.now()) {
+    const c = this.cfg.calendar;
+    return gameDate(now, this.worldEpoch(), c.startYear, c.realHoursPerGameDay / Math.max(0.0001, this.cfg.gameSpeed));
+  }
+
+  /** 勢力目前的名稱與君主(歷史時間軸會改名、換君主)。 */
+  factionName(id: string): string {
+    const f = factionById.get(id);
+    return f ? factionNameAt(id, this.date().year, f.name) : id;
+  }
+  factionLord(id: string): string {
+    const f = factionById.get(id);
+    return f ? factionLordAt(id, this.date().year, f.lord) : '';
+  }
+
   worldEpoch(): number {
     const r = this.db.prepare("SELECT value FROM meta WHERE key = 'world_epoch'").get() as Row;
     return Number(r.value);
@@ -109,7 +125,7 @@ export class Game {
   factionBrief(characterId: string): { id: string; name: string; rank: string; contribution: number } | null {
     const m = this.db.prepare('SELECT faction_id, contribution FROM faction_members WHERE character_id = ?').get(characterId) as Row | undefined;
     if (!m) return null;
-    return { id: m.faction_id, name: factionById.get(m.faction_id)?.name ?? m.faction_id, rank: rankName(rankIndex(m.contribution, this.cfg), this.cfg), contribution: m.contribution };
+    return { id: m.faction_id, name: this.factionName(m.faction_id), rank: rankName(rankIndex(m.contribution, this.cfg), this.cfg), contribution: m.contribution };
   }
 
   /** 最近的傳聞(新的在前)。 */
@@ -317,8 +333,14 @@ export class Game {
 
   /** 活動與公會對獎勵的加成。 */
   rewardMult(characterId: string): { gold: number; exp: number; drop: number; month: number } {
-    const month = gameDate(this.now(), this.worldEpoch(), startYear).month;
+    const d = this.date();
+    const month = d.month;
     const ev = eventMultipliers(seasonalEvents, month);
+    for (const e of activeEras(d)) {
+      ev.gold *= e.buff.goldMult;
+      ev.exp *= e.buff.expMult;
+      ev.drop *= e.buff.dropMult;
+    }
     const row = this.db
       .prepare('SELECT g.donated_total AS d FROM guild_members m JOIN guilds g ON g.id = m.guild_id WHERE m.character_id = ?')
       .get(characterId) as { d: number } | undefined;
@@ -405,7 +427,7 @@ export class Game {
       materials: this.getMaterials(characterId),
       mailCount: (this.db.prepare('SELECT COUNT(*) AS n FROM mailbox WHERE character_id = ? AND claimed_at IS NULL').get(characterId) as { n: number }).n,
       dailyAvailable: r.daily_last_at === null || r.daily_last_at === undefined || now >= r.daily_last_at + dailyCooldownMs(this.cfg),
-      events: activeEvents(seasonalEvents, gameDate(now, this.worldEpoch(), startYear).month).map((e) => ({ id: e.id, name: e.name, description: e.description, goldMult: e.goldMult, expMult: e.expMult, dropMult: e.dropMult })),
+      events: activeEvents(seasonalEvents, this.date(now).month).map((e) => ({ id: e.id, name: e.name, description: e.description, goldMult: e.goldMult, expMult: e.expMult, dropMult: e.dropMult })),
       guild: this.guildOf(characterId),
       gov: (() => {
         const G = this.cfg.strategy.gov;
@@ -417,7 +439,7 @@ export class Game {
       travel: cs.traveling ? { to: cs.to, toName: cities.find((c) => c.id === cs.to)?.name ?? '', arrivesAt: cs.arrivesAt } : null,
       rank: rankOf(r.fame).name,
       effects: live.effects.map((e) => ({ attr: e.attr, amount: e.amount, expiresAt: e.expiresAt })),
-      date: gameDate(now, this.worldEpoch(), startYear),
+      date: this.date(now),
       attributes: live.attrs,
       combat: {
         minDamage: combatant.minDamage,

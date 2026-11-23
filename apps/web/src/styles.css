@@ -421,3 +421,6 @@ h3 { margin: 10px 0 4px; font-size: 1rem; }
 .map-me { fill: #ffd84a; stroke: #7a1e12; stroke-width: 3; }
 .map-home { fill: #fff6d6; stroke: #7a1e12; stroke-width: 2; }
 .trail-list { margin: 8px 0 0; padding-left: 18px; line-height: 1.8; }
+.timeline { display: flex; flex-direction: column; gap: 10px; }
+.tl-item { display: grid; grid-template-columns: 110px 1fr; gap: 10px; padding-bottom: 8px; border-bottom: 1px dashed #a8905a; }
+.tl-date { font-weight: 700; color: #7a1e12; }

@@ -24,6 +24,7 @@ import { ClassService } from './classes';
 import { GuildWarService } from './guildwar';
 import { CityLifeService } from './citylife';
 import { CitySocialService } from './citysocial';
+import { HistoryService } from './history';
 import { IntrigueService } from './intrigue';
 import { StrategyService } from './strategy';
 import { WarService } from './war';
@@ -76,8 +77,9 @@ export async function buildApp(opts: AppOptions): Promise<BuiltApp> {
   const war = new WarService(game, strategy, mercSvc, classSvc);
   const intrigue = new IntrigueService(game, strategy);
   intrigue.seed();
-  const citySocial = new CitySocialService(game);
-  const cityLife = new CityLifeService(game, strategy, citySocial, travel);
+  const history = new HistoryService(game);
+  const citySocial = new CitySocialService(game, history);
+  const cityLife = new CityLifeService(game, strategy, citySocial, travel, history);
   const npc = opts.npc ? new NpcService(game, mail, strategy, war) : null;
   npc?.seed();
   const auction = new AuctionService(game, mail, guard);
@@ -133,6 +135,7 @@ export async function buildApp(opts: AppOptions): Promise<BuiltApp> {
   const charId = (req: FastifyRequest): string => {
     const id = game.requireCharacterId(game.authenticate(token(req)));
     npc?.maybeTick();
+    history.maybeTick();
     return id;
   };
   const idem = (req: FastifyRequest): string | undefined => {
@@ -302,6 +305,14 @@ export async function buildApp(opts: AppOptions): Promise<BuiltApp> {
   app.post('/api/city/spar', async (req) => {
     const r = citySocial.spar(charId(req), String(body(req).target ?? ''), (c) => cityLife.npcHere(c), idem(req));
     return { ...r, city: cityLife.view(charId(req)), character: game.getOverview(charId(req)) };
+  });
+  app.get('/api/history', async (req) => {
+    charId(req);
+    return history.view();
+  });
+  app.get('/api/history/figures/:id', async (req) => {
+    charId(req);
+    return history.figure((req.params as { id: string }).id);
   });
   app.get('/api/intrigue', async (req) => intrigue.view(charId(req)));
   app.post('/api/intrigue/intel', async (req) => intrigue.intel(charId(req), String(body(req).cityId ?? ''), idem(req)));

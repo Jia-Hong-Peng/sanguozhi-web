@@ -91,7 +91,7 @@ export class WarService {
     if (tgt.faction_id !== w.defender) {
       this.returnTroops(w, w.troops);
       this.g.db.prepare('UPDATE wars SET result = ? WHERE id = ?').run(JSON.stringify({ cancelled: true }), w.id);
-      this.feed(`${atkF.name}進攻${target.name}的行動取消了:那座城已易主。`);
+      this.feed(`${this.g.factionName(w.attacker)}進攻${target.name}的行動取消了:那座城已易主。`);
       return;
     }
 
@@ -119,11 +119,11 @@ export class WarService {
       const home = this.g.db.prepare('SELECT faction_id FROM city_state WHERE city_id = ?').get(w.from_city) as Row;
       this.g.db.prepare('UPDATE city_state SET gold = gold + ?, food = food + ? WHERE city_id = ?').run(lootGold, lootFood, home.faction_id === w.attacker ? w.from_city : w.target_city);
       this.retreat(w.defender, w.target_city, out.defenderSurvivors);
-      this.feed(`${atkF.name}攻下了${target.name}!${defF.name}失去一座城(${aCities + 1} : ${dCities - 1})。`);
+      this.feed(`${this.g.factionName(w.attacker)}攻下了${target.name}!${this.g.factionName(w.defender)}失去一座城(${aCities + 1} : ${dCities - 1})。`);
     } else {
       this.returnTroops(w, out.attackerSurvivors);
       this.g.db.prepare('UPDATE city_state SET troops = ?, defense = MAX(?, defense - 5) WHERE city_id = ?').run(out.defenderSurvivors, cfg.strategy.minDefense, w.target_city);
-      this.feed(`${defF.name}守住了${target.name},${atkF.name}退兵。`);
+      this.feed(`${this.g.factionName(w.defender)}守住了${target.name},${this.g.factionName(w.attacker)}退兵。`);
     }
     this.g.db.prepare('UPDATE wars SET result = ? WHERE id = ?').run(JSON.stringify({ ...out, penalty: Math.round(penalty * 100) / 100 }), w.id);
 
@@ -189,7 +189,7 @@ export class WarService {
     this.g.db
       .prepare('INSERT INTO wars (id, attacker, defender, from_city, target_city, troops, declared_by, declared_at, resolves_at, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
       .run(id, attackerFaction, tgt.faction_id, fromCityId, targetCityId, commit, declaredBy, now, now + this.durationMs(), 'pending');
-    this.feed(`${factionById.get(attackerFaction)!.name}從${fromDef.name}出兵 ${commit.toLocaleString()},進攻${factionById.get(tgt.faction_id)!.name}的${tgtDef.name}!`);
+    this.feed(`${this.g.factionName(attackerFaction)}從${fromDef.name}出兵 ${commit.toLocaleString()},進攻${this.g.factionName(tgt.faction_id)}的${tgtDef.name}!`);
     return id;
   }
 
@@ -211,8 +211,8 @@ export class WarService {
     const side = mem ? (mem.faction_id === w.attacker ? 'attacker' : mem.faction_id === w.defender ? 'defender' : null) : null;
     return {
       id: w.id as string,
-      attacker: { id: w.attacker as string, name: factionById.get(w.attacker)!.name, color: factionById.get(w.attacker)!.color },
-      defender: { id: w.defender as string, name: factionById.get(w.defender)!.name, color: factionById.get(w.defender)!.color },
+      attacker: { id: w.attacker as string, name: this.g.factionName(w.attacker as string), color: factionById.get(w.attacker)!.color },
+      defender: { id: w.defender as string, name: this.g.factionName(w.defender as string), color: factionById.get(w.defender)!.color },
       from: w.from_city as string,
       fromName: cityName(w.from_city),
       target: w.target_city as string,
@@ -247,7 +247,7 @@ export class WarService {
           const targets = cityById.get(id)!.neighbors
             .map((n) => ({ n, row: this.g.db.prepare('SELECT faction_id FROM city_state WHERE city_id = ?').get(n) as Row }))
             .filter((x) => x.row.faction_id !== mem.faction_id)
-            .map((x) => ({ id: x.n, name: cityName(x.n), faction: factionById.get(x.row.faction_id)!.name }));
+            .map((x) => ({ id: x.n, name: cityName(x.n), faction: this.g.factionName(x.row.faction_id) }));
           if (targets.length > 0) options.push({ from: id, fromName: cityName(id), troops: row.troops, targets });
         }
       }

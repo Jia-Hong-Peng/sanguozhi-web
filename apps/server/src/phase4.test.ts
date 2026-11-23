@@ -578,11 +578,11 @@ describe('簽到與活動', () => {
     expect(d.events.map((e: any) => e.id)).toEqual(['new_year']);
     expect((await p.call('GET', '/api/character')).json.events[0].name).toBe('新春慶典');
     expect(w.built.game.rewardMult(p.id).gold).toBeCloseTo(1.25);
-    // 現實 30 小時 = 遊戲 1 個月;進入 2 月沒有活動,3 月有春季演武
-    w.clock.t += 30 * 3_600_000;
+    // 現實 30 × realHoursPerGameDay 小時 = 遊戲 1 個月;進入 2 月沒有活動,3 月有春季演武
+    w.clock.t += balance.calendar.realHoursPerGameDay * 30 * 3_600_000;
     expect((await p.call('GET', '/api/daily')).json.events).toEqual([]);
     expect(w.built.game.rewardMult(p.id)).toMatchObject({ gold: 1, exp: 1, drop: 1 });
-    w.clock.t += 30 * 3_600_000;
+    w.clock.t += balance.calendar.realHoursPerGameDay * 30 * 3_600_000;
     expect(w.built.game.rewardMult(p.id).exp).toBeCloseTo(1.2);
   });
 

@@ -53,7 +53,7 @@ export class IntrigueService {
           return {
             id: t.id,
             name: c.name,
-            faction: factionById.get(t.row.faction_id)!.name,
+            faction: this.g.factionName(t.row.faction_id),
             chance: Math.round(intrigueChance(attrs.int, toState(t.row), cfg) * 100),
             cooldowns: cd,
           };

@@ -1,5 +1,5 @@
-import { activeEvents, dailyCooldownMs, dailyReward, gameDate, nextStreak, rankOf } from '@sgz/core';
-import { jadeShop, jadeSkuById, seasonalEvents, startYear } from '@sgz/data';
+import { activeEvents, dailyCooldownMs, dailyReward, nextStreak, rankOf } from '@sgz/core';
+import { jadeShop, jadeSkuById, seasonalEvents } from '@sgz/data';
 import type { ConsumableService } from './consumables';
 import { GameError } from './errors';
 import type { Game } from './game';
@@ -103,7 +103,7 @@ export class DailyService {
 
   /** 目前進行中的活動。 */
   events() {
-    const d = gameDate(this.g.now(), this.g.worldEpoch(), startYear);
+    const d = this.g.date();
     return { month: d.month, season: d.season, active: activeEvents(seasonalEvents, d.month), all: seasonalEvents };
   }
 

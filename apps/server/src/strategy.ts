@@ -121,7 +121,7 @@ export class StrategyService {
 
   private factionBrief(id: string) {
     const f = factionById.get(id)!;
-    return { id: f.id, name: f.name, lord: f.lord, color: f.color, capital: f.capital, motto: f.motto, cities: this.citiesOf(id).length };
+    return { id: f.id, name: this.g.factionName(id), lord: this.g.factionLord(id), color: f.color, capital: f.capital, motto: f.motto, cities: this.citiesOf(id).length };
   }
 
   /** 城池的公開資料:自己勢力、自己所在、或有情報的城看得到準確數字,其他只有大概。 */
@@ -177,12 +177,12 @@ export class StrategyService {
       serverTime: now,
       gov: this.govView(r, now),
       traveling: cs.traveling,
-      city: { ...this.cityPublic(here, row, true), description: here.description, factionName: hereFaction.name, factionColor: hereFaction.color },
+      city: { ...this.cityPublic(here, row, true), description: here.description, factionName: this.g.factionName(row.faction_id), factionColor: hereFaction.color },
       member: mem
         ? {
             factionId: mem.faction_id,
-            factionName: factionById.get(mem.faction_id)!.name,
-            lord: factionById.get(mem.faction_id)!.lord,
+            factionName: this.g.factionName(mem.faction_id),
+            lord: this.g.factionLord(mem.faction_id),
             contribution: mem.contribution,
             rank: rankName(idx, cfg),
             rankIndex: idx,

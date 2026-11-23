@@ -136,7 +136,8 @@ describe('NPC 建立', () => {
     expect(count(w, 'SELECT COUNT(*) AS n FROM characters WHERE is_npc = 1')).toBe(0);
     await w.tick(3);
     expect(count(w, 'SELECT COUNT(*) AS n FROM auctions')).toBe(0);
-    expect((await w.p.call('GET', '/api/feed')).json.feed).toEqual([]);
+    // 傳聞裡只會有歷史大事(不是 NPC 產生的)
+    expect(((await w.p.call('GET', '/api/feed')).json.feed as any[]).filter((f) => f.kind !== 'history')).toEqual([]);
   });
 
   it('NPC 不能登入(任何密碼都不行),也不會讓伺服器出錯', async () => {

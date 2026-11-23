@@ -1,6 +1,6 @@
 # 技術架構
 
-版本:0.2(階段 1 已實作)。
+版本:0.3(階段 1–13 已實作;階段 8 以後的結構見 §19)。
 
 ## 1. 技術選型
 
@@ -44,7 +44,7 @@ repo 目前是空的,沒有既有架構需要遵循,所以採用需求文件建�
 /
 ├── apps/
 │   ├── web/                 React 前端
-│   └── server/              Fastify 後端、Prisma schema、migration
+│   └── server/              Fastify 後端、版本化遷移(`db.ts`,沒有使用 ORM)
 ├── packages/
 │   ├── game-core/           領域層(純函式):戰鬥、屬性、裝備產生、獎勵、背包格子、計時
 │   └── game-data/           內容與平衡:balance.ts、items.ts(範本與詞綴)、world.ts(城池與敵人)
@@ -335,3 +335,16 @@ function runCombat(input: CombatInput): CombatResult;
 - **`server/src/guildwar.ts`**(`GuildWarService`):戰隊、挑戰、獎勵、戰報。成員的單位在挑戰當下即時組出來(現在的裝備與技能),NPC 公會用替身。**同一個冪等鍵只打一場**。
 - **工具**:`tools/simulate/src/skilled.ts`(貪心學技能的模擬單位)、`guildwar.ts`。
 - **測試**:`skills.test.ts`(29 個,含資料完整性、引擎行為、與舊行為相同)、`phase8.test.ts`(17 個)、`phase9.test.ts`(14 個)。
+
+## 19. 階段 8–13 的結構(城內、歷史、劇情任務、醫館)
+
+- **遷移**:10 = `characters.act_*`(城內行程);11 = `city_messages`、`companions`、`companion_invites`、`spars`;12 = `home_city`、`home_set_at`、`travel_log`;13 = `story_quests`;14 = `story_quests.choice`;15 = `characters.inn_at`。目前最新版本 15。
+- **推算而不儲存**:江湖客的位置(`npcSpot`)、歷史人物的登場、位置、勢力與台詞、君主與勢力名、時代加成,全部由「現在的遊戲日期」算出,不寫資料庫、不需要排程。只有 `meta.history_ym` 記錄播報到哪個年月,讓大事與劇情結果只在傳聞播報一次。
+- **日曆**:`balance.calendar`(起始年 170、現實 0.25 小時 = 遊戲 1 天,再除以 `GAME_SPEED`);`Game.date()`、`Game.factionName()`、`Game.factionLord()` 取得當下的日期與歷史上的名稱。
+- **資料(`game-data`)**:`history.ts`(歷史人物、大事、君主與名稱時間軸)、`storyquests.ts`(24 個劇情任務、分支選擇 `storyChoices`、自動推進結果 `storyAftermath`)、`quests.ts`(任務型別)。數值在 `balance.city`、`balance.care`、`balance.quests.storyMaxActive`。
+- **純函式(`game-core/src/citylife.ts`)**:行程獎勵、`npcSpot`、`npcSays`、切磋對手縮放(`sparOpponent`)。
+- **服務(`apps/server/src`)**:`citylife.ts`(城內名冊與行程)、`citysocial.ts`(聊天、結伴、切磋)、`travel.ts`(行程日誌、家)、`history.ts`(史書、人物、大事播報)、`storyquests.ts`(劇情任務、分支、任務鏈)、`care.ts`(醫館與客棧)。劇情任務的進度沿用事件匯流排(`EventBus`)與 `quests.ts` 的 `delta()`,抵達類任務在列表、接受、領獎時才檢查位置。
+- **一致性**:行程、劇情任務領獎、醫館與客棧的扣款全部用條件更新(例如 `WHERE status = 'ready'`、`WHERE gold >= ?`),並在 `Game.run` 的交易與冪等鍵內執行。領獎先檢查背包空位再寫入。
+- **前端**:`pages/City.tsx`(含 `components/Care.tsx`)、`WorldMap.tsx`、`History.tsx`、`Story.tsx`;`components/Replay.tsx` 是單挑與隊伍戰報共用的回放元件;選單 `Layout.tsx` 分組、可收合。
+- **測試**:`phase10`(城內,8)、`phase11`(互動,7)、`phase12`(地圖與家,5)、`phase13`(歷史,9)、`phase14`(劇情任務,14)、`phase15`(醫館與客棧,3);全部共 429 個測試。早期測試裡的遷移版本斷言會隨新遷移更新。
+- **已知限制**:冒煙測試未涵蓋階段 8 以後的功能;前端沒有自動化測試,畫面靠手動在瀏覽器檢查。

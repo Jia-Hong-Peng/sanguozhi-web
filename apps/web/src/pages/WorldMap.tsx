@@ -91,6 +91,7 @@ export function WorldMap() {
   const edges: Array<[MapCity, MapCity]> = [];
   for (const c of map.cities) for (const n of c.neighbors) if (c.id < n) edges.push([c, byId.get(n)!]);
   const nowMs = map.serverTime + (Date.now() - loadedAt);
+  const nowMs0 = nowMs;
   // 走過的路(最近 8 段,新的在前)與旅途中的位置
   const trail = world.log.filter((l) => l.kind === 'travel').slice(0, 8);
   const mover = (() => {
@@ -115,6 +116,14 @@ export function WorldMap() {
           <div className="small">
             你現在在 <b>{here?.name}</b>。{world.home.id === map.here ? '這裡就是你的家。' : <>你的家在 <b>{world.home.name}</b>。</>}
             點地圖上的城池看詳情與前往。紅色虛線是進行中的戰事,藍色虛線是你走過的路。
+          </div>
+        )}
+        {!world.traveling && world.home.id !== map.here && (
+          <div className="row" style={{ marginTop: 6 }}>
+            <button className="btn primary" disabled={busy || nowMs0 < world.home.readyAt || char.gold < world.home.changeCost} title={nowMs0 < world.home.readyAt ? `還要 ${formatDuration(world.home.readyAt - nowMs0)} 才能再搬家` : ''} onClick={() => void setHome()}>
+              搬家到{here?.name}({world.home.changeCost.toLocaleString()} 金幣)
+            </button>
+            {nowMs0 < world.home.readyAt && <span className="muted small">剛搬過家,還要 {formatDuration(world.home.readyAt - nowMs0)}</span>}
           </div>
         )}
         {!world.traveling && world.home.id !== map.here && travelInfo.get(world.home.id)?.hops != null && (

@@ -11,11 +11,12 @@ import {
   rankName,
   type Activity,
 } from '@sgz/core';
-import { cities, classById, factionById, npcChatter, npcs, playableCityIds } from '@sgz/data';
+import { cities, classById, factionById, npcChatter, npcs, playableCityIds, startCityId } from '@sgz/data';
 import { GameError } from './errors';
 import type { Game } from './game';
 import type { CitySocialService } from './citysocial';
 import type { StrategyService } from './strategy';
+import type { TravelService } from './travel';
 
 type Row = Record<string, any>;
 const cityById = new Map(cities.map((c) => [c.id, c]));
@@ -31,6 +32,7 @@ export class CityLifeService {
     private readonly g: Game,
     private readonly strat: StrategyService,
     private readonly social?: CitySocialService,
+    private readonly travel?: TravelService,
   ) {}
 
   private playable = [...playableCityIds];
@@ -175,6 +177,8 @@ export class CityLifeService {
         companion: this.social ? this.social.companionView(characterId, cityId) : null,
         spar: this.social ? { left: this.social.sparsLeft(characterId), history: this.social.history(characterId), cooldowns: this.sparCooldowns(characterId, cityId, now) } : null,
         heading,
+        isHome: (r.home_city ?? startCityId) === cityId,
+        traffic: this.travel ? this.travel.cityTraffic(cityId) : [],
         officers: this.strat.officersAt(cityId, now),
         me: {
           rank: mem ? rankName(rankIndex(mem.contribution, cfg), cfg) : null,
@@ -249,9 +253,15 @@ export class CityLifeService {
       const base = activityReward(kind, r.act_hours as number, r.level, live.attrs.cha.effective, live.max, cfg);
       const bonus = this.social ? this.social.companionBonus(characterId, cityId) : 0;
       const up = (v: number) => (bonus > 0 && v > 0 ? Math.max(v + 1, Math.round(v * (1 + bonus))) : v);
-      const rw = bonus > 0 ? { ...base, exp: up(base.exp), gold: up(base.gold), heal: up(base.heal), contribution: Math.round(base.contribution * (1 + bonus) * 10) / 10 } : base;
+      const atHome = !!r.home_city ? r.home_city === cityId : cityId === startCityId;
+      const homeBonus = kind === 'rest' && atHome ? cfg.city.homeRestBonus : 0;
+      const rw = bonus > 0 ? { ...base, exp: up(base.exp), gold: up(base.gold), heal: up(base.heal), contribution: Math.round(base.contribution * (1 + bonus) * 10) / 10 } : { ...base };
+      if (homeBonus > 0) {
+        rw.heal = Math.round(rw.heal * (1 + homeBonus));
+      }
       const out: Record<string, number | string | boolean> = { kind, name: ACTIVITY_NAMES[kind] };
       if (bonus > 0) out.companion = Math.round(bonus * 100);
+      if (homeBonus > 0) out.home = Math.round(homeBonus * 100);
       if (rw.heal > 0) {
         const fresh = this.g.liveState(this.g.loadChar(characterId), equipped, now);
         const hp = Math.min(fresh.max, fresh.hp.hp + rw.heal);

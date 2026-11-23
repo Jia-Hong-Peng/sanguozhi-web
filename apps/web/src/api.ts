@@ -132,10 +132,27 @@ export interface BattleSummary {
   rewards: Rewards;
 }
 
+export interface TravelLogEntry {
+  id: string;
+  kind: 'travel' | 'home';
+  from: string;
+  fromName: string;
+  to: string;
+  toName: string;
+  departAt: number;
+  arriveAt: number;
+  cost: number;
+  arrived: boolean;
+}
+
 export interface WorldView {
   serverTime: number;
   current: { id: string; name: string };
-  traveling: { to: string; toName: string; arrivesAt: number } | null;
+  traveling: { from: string; to: string; toName: string; departAt: number; arrivesAt: number } | null;
+  born: { id: string; name: string; at: number };
+  home: { id: string; name: string; changeCost: number; readyAt: number; restBonusPct: number };
+  log: TravelLogEntry[];
+  traffic: Array<TravelLogEntry & { who: string }>;
   cities: Array<{
     id: string;
     name: string;

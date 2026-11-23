@@ -285,7 +285,7 @@ describe('資料庫', () => {
     const w = await world();
     expect(classById.get('wu')).toBeTruthy();
     const v = w.built.db.prepare('SELECT version FROM schema_migrations ORDER BY version').all() as Array<{ version: number }>;
-    expect(v.at(-1)!.version).toBe(11);
+    expect(v.at(-1)!.version).toBe(12);
     expect((w.built.db.prepare('SELECT class_id FROM characters WHERE id = ?').get(w.p.id) as { class_id: string | null }).class_id).toBeNull();
   });
 });

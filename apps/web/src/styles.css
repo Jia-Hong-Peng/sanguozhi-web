@@ -415,3 +415,9 @@ h3 { margin: 10px 0 4px; font-size: 1rem; }
 .chat-box { background: #fbf4dc; border: 1px solid #a8905a; padding: 8px 12px; max-height: 240px; overflow: auto; line-height: 1.7; }
 .chat-line.me { color: #7a1e12; }
 .chat-input { flex: 1; min-width: 200px; padding: 6px 8px; border: 2px solid #a8905a; background: #fffaf0; font: inherit; }
+
+.map-trail { stroke: #2f6fb0; stroke-width: 3.5; stroke-dasharray: 3 7; stroke-linecap: round; fill: none; }
+.map-route { stroke: #2f6fb0; stroke-width: 3; stroke-dasharray: 8 5; opacity: .8; }
+.map-me { fill: #ffd84a; stroke: #7a1e12; stroke-width: 3; }
+.map-home { fill: #fff6d6; stroke: #7a1e12; stroke-width: 2; }
+.trail-list { margin: 8px 0 0; padding-left: 18px; line-height: 1.8; }

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { api, type CharacterView, type WorldView } from '../api';
+import { api, type CharacterView, type TravelLogEntry, type WorldView } from '../api';
 import type { MapCity, MapView } from '../api5';
 import { formatDuration, useAction, useGame, useTick } from '../game';
 
@@ -66,6 +66,15 @@ export function WorldMap() {
       await load();
     }
   };
+  const setHome = async () => {
+    if (!world || !window.confirm(`在${byId.get(map?.here ?? '')?.name ?? '這裡'}定居?要花 ${world.home.changeCost.toLocaleString()} 金幣。`)) return;
+    const r = await run(() => api<{ world: WorldView; character: CharacterView }>('POST', '/api/world/home', {}));
+    if (r) {
+      setWorld(r.world);
+      setChar(r.character);
+      setLoadedAt(Date.now());
+    }
+  };
   const scout = async (cityId: string) => {
     const r = await run(() => api('POST', '/api/intrigue/intel', { cityId }));
     if (r) {
@@ -82,6 +91,17 @@ export function WorldMap() {
   const edges: Array<[MapCity, MapCity]> = [];
   for (const c of map.cities) for (const n of c.neighbors) if (c.id < n) edges.push([c, byId.get(n)!]);
   const nowMs = map.serverTime + (Date.now() - loadedAt);
+  // 走過的路(最近 8 段,新的在前)與旅途中的位置
+  const trail = world.log.filter((l) => l.kind === 'travel').slice(0, 8);
+  const mover = (() => {
+    const t = world.traveling;
+    if (!t) return null;
+    const a = byId.get(t.from);
+    const b = byId.get(t.to);
+    if (!a || !b) return null;
+    const p = Math.max(0, Math.min(1, (nowMs - t.departAt) / Math.max(1, t.arrivesAt - t.departAt)));
+    return { a, b, x: a.x + (b.x - a.x) * p, y: a.y + (b.y - a.y) * p };
+  })();
 
   return (
     <div>
@@ -92,7 +112,17 @@ export function WorldMap() {
             <b>旅途中</b>:前往 {world.traveling.toName},還要 {formatDuration(Math.max(0, remain ?? 0))}。
           </div>
         ) : (
-          <p className="small">你現在在 <b>{here?.name}</b>。點地圖上的城池看詳情與前往。紅色虛線是進行中的戰事。</p>
+          <div className="small">
+            你現在在 <b>{here?.name}</b>。{world.home.id === map.here ? '這裡就是你的家。' : <>你的家在 <b>{world.home.name}</b>。</>}
+            點地圖上的城池看詳情與前往。紅色虛線是進行中的戰事,藍色虛線是你走過的路。
+          </div>
+        )}
+        {!world.traveling && world.home.id !== map.here && travelInfo.get(world.home.id)?.hops != null && (
+          <div className="row" style={{ marginTop: 6 }}>
+            <button className="btn" disabled={busy || !travelInfo.get(world.home.id)?.canAfford} onClick={() => void go(world.home.id)}>
+              回家({world.home.name} · {formatDuration(travelInfo.get(world.home.id)!.travelMs)} · {travelInfo.get(world.home.id)!.cost} 金幣)
+            </button>
+          </div>
         )}
         {error && <div className="error">{error}</div>}
         <div className="worldmap-wrap">
@@ -134,6 +164,21 @@ export function WorldMap() {
               const y2 = b.y - (dy / len) * (R[b.size] + 8);
               return <line key={w.id} x1={a.x} y1={a.y} x2={x2} y2={y2} className="map-war" markerEnd="url(#wm-arrow)" />;
             })}
+            {/* 我走過的路 */}
+            {trail.map((t, i) => {
+              const a = byId.get(t.from);
+              const b = byId.get(t.to);
+              if (!a || !b) return null;
+              return <line key={t.id} x1={a.x} y1={a.y} x2={b.x} y2={b.y} className="map-trail" style={{ opacity: 0.35 + (0.6 * (trail.length - i)) / trail.length }} />;
+            })}
+            {/* 旅途中的我 */}
+            {mover && (
+              <g>
+                <line x1={mover.a.x} y1={mover.a.y} x2={mover.b.x} y2={mover.b.y} className="map-route" />
+                <circle cx={mover.x} cy={mover.y} r="9" className="map-me" />
+                <text x={mover.x} y={mover.y - 14} textAnchor="middle" className="map-tip">{char.name}</text>
+              </g>
+            )}
             {/* 城池 */}
             {map.cities.map((c) => {
               const f = fById.get(c.factionId);
@@ -153,6 +198,12 @@ export function WorldMap() {
                   onMouseLeave={() => setHover(null)}
                 >
                   {isHere && <circle cx={c.x} cy={c.y} r={r + 10} className="map-here" />}
+                  {c.id === world.home.id && (
+                    <g transform={`translate(${c.x + r - 2} ${c.y - r - 16})`}>
+                      <path d="M 0 8 L 9 0 L 18 8 L 15 8 L 15 17 L 3 17 L 3 8 Z" className="map-home" />
+                      <title>我的家</title>
+                    </g>
+                  )}
                   {c.size === 'capital' ? (
                     <rect x={c.x - r} y={c.y - r} width={r * 2} height={r * 2} fill={f?.color ?? '#888'} stroke="#2b1b0a" strokeWidth={isSel ? 4 : 2.4} rx="3" />
                   ) : (
@@ -186,12 +237,37 @@ export function WorldMap() {
             gold={char.gold}
             onGo={() => void go(selected.id)}
             onScout={() => void scout(selected.id)}
+            isHome={selected.id === world.home.id}
+            homeCost={world.home.changeCost}
+            homeReadyAt={world.home.readyAt}
+            onSetHome={() => void setHome()}
             wars={map.wars.filter((w) => w.from === selected.id || w.to === selected.id)}
             nowMs={nowMs}
             byId={byId}
           />
         </section>
       )}
+
+      <section className="panel">
+        <h2 style={{ marginTop: 0 }}>我的足跡</h2>
+        <div className="small muted">
+          出生於 {world.born.name}({when(world.born.at)})· 家在 <b>{world.home.name}</b>
+          {world.home.id === map.here ? '(你就在家裡)' : ''}。在自己家靜養,效果 +{world.home.restBonusPct}%。
+        </div>
+        <ul className="small trail-list">
+          {world.log.map((l) => <LogLine key={l.id} l={l} nowMs={nowMs} />)}
+          {world.log.length === 0 && <li className="muted">還沒有出過遠門。在地圖上點一座城再按「前往」。</li>}
+        </ul>
+      </section>
+
+      <section className="panel">
+        <h2 style={{ marginTop: 0 }}>天下動態</h2>
+        <div className="small muted">其他武將最近的行蹤。</div>
+        <ul className="small trail-list">
+          {world.traffic.map((l) => <LogLine key={l.id} l={l} nowMs={nowMs} who={l.who} />)}
+          {world.traffic.length === 0 && <li className="muted">最近沒有人出遠門。</li>}
+        </ul>
+      </section>
     </div>
   );
 }
@@ -203,7 +279,7 @@ const bar = (v: number) => (
 );
 
 function CityDetail({
-  city, faction, travel, isHere, traveling, busy, gold, onGo, onScout, wars, nowMs, byId,
+  city, faction, travel, isHere, traveling, busy, gold, onGo, onScout, wars, nowMs, byId, isHome, homeCost, homeReadyAt, onSetHome,
 }: {
   city: MapCity;
   faction: { name: string; lord: string; color: string } | undefined;
@@ -217,13 +293,17 @@ function CityDetail({
   wars: MapView['wars'];
   nowMs: number;
   byId: Map<string, MapCity>;
+  isHome: boolean;
+  homeCost: number;
+  homeReadyAt: number;
+  onSetHome: () => void;
 }) {
   const approx = city.exact ? '' : '約 ';
   return (
     <div>
       <h3 style={{ marginTop: 0 }}>
         <span className="legend-dot" style={{ background: faction?.color }} />
-        {city.name} <span className="tag">{SIZE_NAME[city.size]}</span> {isHere && <span className="tag">所在地</span>}
+        {city.name} <span className="tag">{SIZE_NAME[city.size]}</span> {isHere && <span className="tag">所在地</span>}{isHome && <span className="tag boss">我的家</span>}
       </h3>
       <div className="muted small">{city.description}</div>
       <div className="small">屬於 <b>{faction?.name}</b>(君主 {faction?.lord}){!city.exact && <span className="muted"> · 只知道大概,偵察後看得到準確數字</span>}</div>
@@ -250,10 +330,30 @@ function CityDetail({
             <button className="btn primary" disabled={busy || traveling || !travel.canAfford} onClick={onGo}>前往</button>
           </>
         )}
+        {isHere && !isHome && (
+          <button className="btn" disabled={busy || traveling || nowMs < homeReadyAt} title={nowMs < homeReadyAt ? `還要 ${formatDuration(homeReadyAt - nowMs)} 才能再搬家` : ''} onClick={onSetHome}>
+            在此定居({homeCost.toLocaleString()} 金幣)
+          </button>
+        )}
         {!city.exact && <button className="btn" disabled={busy || traveling} onClick={onScout}>偵察(1 政務點數)</button>}
         {travel && <span className="muted small">出征區域:{travel.regions.map((x) => `${x.name} Lv.${x.unlockLevel}+`).join('、')}</span>}
       </div>
       <div className="muted small">目前持有 {gold.toLocaleString()} 金幣。</div>
     </div>
+  );
+}
+
+const when = (t: number) => new Date(t).toLocaleString('zh-TW', { hour12: false });
+
+function LogLine({ l, nowMs, who }: { l: TravelLogEntry; nowMs: number; who?: string }) {
+  if (l.kind === 'home') {
+    return <li>{when(l.departAt)} · {who ? <b>{who}</b> : '你'}在 <b>{l.toName}</b> 定居{l.cost > 0 && <span className="muted">(花了 {l.cost.toLocaleString()} 金幣)</span>}</li>;
+  }
+  return (
+    <li>
+      {when(l.departAt)} · {who ? <b>{who}</b> : '你'}從 <b>{l.fromName}</b> 前往 <b>{l.toName}</b>
+      {l.arrived ? <span className="good"> · 已抵達</span> : <span className="mid"> · 趕路中,還要 {formatDuration(Math.max(0, l.arriveAt - nowMs))}</span>}
+      {!who && l.cost > 0 && <span className="muted"> · {l.cost.toLocaleString()} 金幣</span>}
+    </li>
   );
 }

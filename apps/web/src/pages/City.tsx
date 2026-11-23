@@ -231,6 +231,19 @@ export function City() {
       </section>
 
       <section className="panel">
+        <h2>最近進出</h2>
+        <ul className="small trail-list">
+          {data.traffic.map((t) => (
+            <li key={t.id}>
+              <b>{t.who}</b>{t.from === data.city.id ? ` 離開了 ${t.fromName},前往 ${t.toName}` : ` 從 ${t.fromName} 趕來${t.arrived ? '(已到)' : '(還在路上)'}`}
+            </li>
+          ))}
+          {data.traffic.length === 0 && <li className="muted">最近沒有人進出這座城。</li>}
+        </ul>
+        {data.isHome && <div className="small muted">這裡是你的家,靜養的效果更好。</div>}
+      </section>
+
+      <section className="panel">
         <h2>結伴與切磋</h2>
         {partner ? (
           <div className="row" style={{ marginTop: 0 }}>

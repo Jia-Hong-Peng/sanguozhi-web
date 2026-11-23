@@ -46,6 +46,8 @@ export interface CityView {
   companion: CompanionView | null;
   spar: SparView | null;
   heading: number;
+  isHome: boolean;
+  traffic: Array<import('./api').TravelLogEntry & { who: string }>;
   officers: Array<{ id: string; name: string; roleName: string; level: number; grade: string; note: string }>;
   me: {
     rank: string | null;
@@ -68,6 +70,7 @@ export interface ClaimedReward {
   defense?: number;
   intel?: string;
   companion?: number;
+  home?: number;
 }
 
 export interface CityChatMessage {

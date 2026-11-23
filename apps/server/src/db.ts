@@ -523,6 +523,26 @@ const MIGRATIONS: Array<{ version: number; sql: string }> = [
       CREATE INDEX spars_b ON spars(b_id, created_at);
     `,
   },
+  {
+    version: 12,
+    sql: `
+      -- 家鄉(預設是出生地)與旅行日誌
+      ALTER TABLE characters ADD COLUMN home_city TEXT;
+      ALTER TABLE characters ADD COLUMN home_set_at INTEGER;
+      CREATE TABLE travel_log (
+        id TEXT PRIMARY KEY,
+        character_id TEXT NOT NULL REFERENCES characters(id),
+        kind TEXT NOT NULL CHECK (kind IN ('travel', 'home')),
+        from_city TEXT NOT NULL,
+        to_city TEXT NOT NULL,
+        depart_at INTEGER NOT NULL,
+        arrive_at INTEGER NOT NULL,
+        cost INTEGER NOT NULL DEFAULT 0
+      );
+      CREATE INDEX travel_log_char ON travel_log(character_id, depart_at);
+      CREATE INDEX travel_log_time ON travel_log(depart_at);
+    `,
+  },
 ];
 
 export type Db = DatabaseSync;

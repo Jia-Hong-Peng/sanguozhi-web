@@ -57,7 +57,10 @@ export function Layout() {
             const isOn = (id: string) => page === id || (page === 'battle' && id === 'battles');
             const active = g.items.some((m) => isOn(m.id));
             return (
-              <details key={g.title} className="menu-group" open={open[g.title] ?? (active || g.title === '日常')} onToggle={(e) => setOpen((o) => ({ ...o, [g.title]: (e.currentTarget as HTMLDetailsElement).open }))}>
+              <details key={g.title} className="menu-group" open={open[g.title] ?? (active || g.title === '日常')} onToggle={(e) => {
+                  const isOpen = (e.currentTarget as HTMLDetailsElement).open;
+                  setOpen((o) => (o[g.title] === isOpen ? o : { ...o, [g.title]: isOpen }));
+                }}>
                 <summary>{g.title}</summary>
                 {g.items.map((m) => (
                   <a key={m.id} className={isOn(m.id) ? 'menu-item on' : 'menu-item'} href={`#/${m.id}`}>

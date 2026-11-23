@@ -77,7 +77,7 @@ export async function buildApp(opts: AppOptions): Promise<BuiltApp> {
   const intrigue = new IntrigueService(game, strategy);
   intrigue.seed();
   const citySocial = new CitySocialService(game);
-  const cityLife = new CityLifeService(game, strategy, citySocial);
+  const cityLife = new CityLifeService(game, strategy, citySocial, travel);
   const npc = opts.npc ? new NpcService(game, mail, strategy, war) : null;
   npc?.seed();
   const auction = new AuctionService(game, mail, guard);
@@ -175,6 +175,7 @@ export async function buildApp(opts: AppOptions): Promise<BuiltApp> {
 
   // ---- 世界與馬廄
   app.get('/api/world', async (req) => travel.getWorld(charId(req)));
+  app.post('/api/world/home', async (req) => travel.setHome(charId(req), idem(req)));
   app.post('/api/world/travel', async (req) => travel.travel(charId(req), String(body(req).cityId ?? ''), idem(req)));
 
   // ---- 商店

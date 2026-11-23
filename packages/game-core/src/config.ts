@@ -416,6 +416,12 @@ export interface BalanceConfig {
     sparLossFactor: number;
     sparNpcMin: number;
     sparNpcMax: number;
+    /** 定居:改家鄉要花的金幣(每級)、冷卻(遊戲小時)、在家靜養的加成 */
+    homeGoldPerLevel: number;
+    homeCooldownHours: number;
+    homeRestBonus: number;
+    /** 行程日誌最多回傳幾筆 */
+    logShow: number;
   };
   inventory: { pages: number; cols: number; rows: number };
   start: { gold: number; jade: number };

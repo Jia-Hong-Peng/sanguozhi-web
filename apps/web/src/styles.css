@@ -402,3 +402,12 @@ h3 { margin: 10px 0 4px; font-size: 1rem; }
   .leftmenu { position: static; max-height: none; width: 100%; flex-direction: column; }
   .header { position: static; }
 }
+
+/* ---------- 城內 ---------- */
+.faction-dot { display: inline-block; width: 12px; height: 12px; border-radius: 50%; border: 1px solid #0006; }
+.act-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; }
+.act-card { display: flex; flex-direction: column; gap: 4px; text-align: left; padding: 8px 10px; background: #f0e4c0; border: 2px solid #a8905a; color: var(--ink); border-radius: 3px; }
+.act-card:hover { filter: brightness(1.05); }
+.act-card.on { border-color: var(--red); background: #f8e8b8; box-shadow: inset 0 0 0 1px var(--red); }
+.act-card.off { opacity: .6; }
+.me-row { background: #f6e9b8; }

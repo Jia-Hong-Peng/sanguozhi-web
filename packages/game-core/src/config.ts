@@ -382,6 +382,27 @@ export interface BalanceConfig {
       goldFights: number;
     };
   };
+  /** 城中行程:武將在城裡安排的事 */
+  city: {
+    durationsHours: number[];
+    /** 閉關:每遊戲小時獲得「本級升級所需經驗」的比例 */
+    drillExpPct: number;
+    /** 靜養:每遊戲小時回復最大生命的比例 */
+    restHealPct: number;
+    tradeBase: number;
+    tradePerLevel: number;
+    tradePerCha: number;
+    patrolContribution: number;
+    patrolDefense: number;
+    patrolLoyalty: number;
+    gossipMinHours: number;
+    /** 打聽到的情報有效時間(分鐘,遊戲速度會縮短) */
+    gossipIntelMinutes: number;
+    /** NPC 每隔幾遊戲小時換一座城 */
+    npcStayHours: number;
+    /** 同城名冊最多列出幾位真人 */
+    rosterMax: number;
+  };
   inventory: { pages: number; cols: number; rows: number };
   start: { gold: number; jade: number };
 }

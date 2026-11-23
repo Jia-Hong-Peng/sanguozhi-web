@@ -22,6 +22,7 @@ import { MailService } from './mail';
 import { NpcService } from './npc';
 import { ClassService } from './classes';
 import { GuildWarService } from './guildwar';
+import { CityLifeService } from './citylife';
 import { IntrigueService } from './intrigue';
 import { StrategyService } from './strategy';
 import { WarService } from './war';
@@ -74,6 +75,7 @@ export async function buildApp(opts: AppOptions): Promise<BuiltApp> {
   const war = new WarService(game, strategy, mercSvc, classSvc);
   const intrigue = new IntrigueService(game, strategy);
   intrigue.seed();
+  const cityLife = new CityLifeService(game, strategy);
   const npc = opts.npc ? new NpcService(game, mail, strategy, war) : null;
   npc?.seed();
   const auction = new AuctionService(game, mail, guard);
@@ -274,6 +276,10 @@ export async function buildApp(opts: AppOptions): Promise<BuiltApp> {
   app.post('/api/guild/war/team', async (req) => guildWar.setTeam(charId(req), Array.isArray(body(req).memberIds) ? (body(req).memberIds as unknown[]).map(String) : [], idem(req)));
   app.post('/api/guild/war/challenge', async (req) => guildWar.challenge(charId(req), String(body(req).guildId ?? ''), idem(req)));
   app.get('/api/guild/wars/:id', async (req) => guildWar.report(charId(req), (req.params as { id: string }).id));
+  app.get('/api/city', async (req) => cityLife.view(charId(req)));
+  app.post('/api/city/activity', async (req) => cityLife.start(charId(req), String(body(req).kind ?? ''), Number(body(req).hours), idem(req)));
+  app.post('/api/city/activity/claim', async (req) => cityLife.claim(charId(req), idem(req)));
+  app.post('/api/city/activity/cancel', async (req) => cityLife.cancel(charId(req), idem(req)));
   app.get('/api/intrigue', async (req) => intrigue.view(charId(req)));
   app.post('/api/intrigue/intel', async (req) => intrigue.intel(charId(req), String(body(req).cityId ?? ''), idem(req)));
   app.post('/api/intrigue/scheme', async (req) => intrigue.scheme(charId(req), String(body(req).kind ?? ''), String(body(req).cityId ?? ''), idem(req)));

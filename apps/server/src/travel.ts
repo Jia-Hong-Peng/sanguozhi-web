@@ -52,7 +52,7 @@ export class TravelService {
       const cost = travelCost(h, r.level, this.g.cfg);
       const arrives = this.g.now() + travelMs(h, this.g.cfg);
       const res = this.g.db
-        .prepare('UPDATE characters SET gold = gold - ?, travel_to = ?, travel_arrives_at = ? WHERE id = ? AND gold >= ? AND travel_to IS NULL')
+        .prepare('UPDATE characters SET gold = gold - ?, travel_to = ?, travel_arrives_at = ?, act_kind = NULL, act_city = NULL, act_started_at = NULL, act_ends_at = NULL, act_hours = NULL WHERE id = ? AND gold >= ? AND travel_to IS NULL')
         .run(cost, toId, arrives, characterId, cost);
       if (Number(res.changes) !== 1) throw new GameError('NOT_ENOUGH_GOLD', `金幣不足,需要 ${cost} 金幣`);
       return { ok: true };

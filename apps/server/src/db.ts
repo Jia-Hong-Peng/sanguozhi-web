@@ -471,6 +471,18 @@ const MIGRATIONS: Array<{ version: number; sql: string }> = [
       CREATE INDEX guild_wars_pair ON guild_wars(attacker, defender, created_at);
     `,
   },
+  {
+    version: 10,
+    sql: `
+      -- 城中行程:武將安排的事,時間到才能回報領獎(絕對時間,懶結算)
+      ALTER TABLE characters ADD COLUMN act_kind TEXT;
+      ALTER TABLE characters ADD COLUMN act_city TEXT;
+      ALTER TABLE characters ADD COLUMN act_started_at INTEGER;
+      ALTER TABLE characters ADD COLUMN act_ends_at INTEGER;
+      ALTER TABLE characters ADD COLUMN act_hours INTEGER;
+      CREATE INDEX characters_city ON characters(city_id);
+    `,
+  },
 ];
 
 export type Db = DatabaseSync;

@@ -6,6 +6,7 @@ import { Forge } from './pages/Forge';
 import { Mercenaries } from './pages/Mercenaries';
 import { BattleList, BattleReport } from './pages/Battles';
 import { Expedition } from './pages/Expedition';
+import { City } from './pages/City';
 import { Overview } from './pages/Overview';
 import { Shop } from './pages/Shop';
 import { WorldMap } from './pages/WorldMap';
@@ -19,7 +20,7 @@ import { Market } from './pages/Market';
 import { Achievements, Guild, JadeMerchant, Leaderboard, Mailbox } from './pages/Social';
 
 const GROUPS: Array<{ title: string; items: Array<{ id: string; label: string }> }> = [
-  { title: '日常', items: [{ id: 'overview', label: '總覽' }, { id: 'expedition', label: '出征' }, { id: 'battles', label: '戰報' }, { id: 'mailbox', label: '郵箱' }] },
+  { title: '日常', items: [{ id: 'overview', label: '總覽' }, { id: 'city', label: '城內' }, { id: 'expedition', label: '出征' }, { id: 'battles', label: '戰報' }, { id: 'mailbox', label: '郵箱' }] },
   { title: '天下', items: [{ id: 'world', label: '天下地圖' }, { id: 'hall', label: '官府' }, { id: 'war', label: '軍務' }, { id: 'intrigue', label: '謀略' }] },
   { title: '戰鬥', items: [{ id: 'dungeons', label: '關隘' }, { id: 'arena', label: '比武擂台' }, { id: 'guildwar', label: '公會戰' }] },
   { title: '成長', items: [{ id: 'skills', label: '兵法' }, { id: 'training', label: '訓練道場' }, { id: 'tavern', label: '酒館' }, { id: 'mercenaries', label: '部將' }] },
@@ -69,6 +70,7 @@ export function Layout() {
         </nav>
         <main className="content">
           {page === 'overview' && <Overview />}
+          {page === 'city' && <City />}
           {page === 'expedition' && <Expedition />}
           {(page === 'world' || page === 'stable') && <WorldMap />}
           {page === 'hall' && <Hall />}

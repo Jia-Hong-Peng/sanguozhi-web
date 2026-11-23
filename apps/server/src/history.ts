@@ -13,6 +13,8 @@ import {
   figures,
   historyEvents,
   nextEvent,
+  storyAftermath,
+  storyQuests,
   ym,
   type FigureDef,
   type HistoryEvent,
@@ -168,6 +170,14 @@ export class HistoryService {
         for (const e of historyEvents) {
           const t = ym(e.year, e.month);
           if (t > last && t <= cur) this.g.addFeed('history', `【${e.year}年${e.month}月】${e.title}:${e.text.length > 60 ? `${e.text.slice(0, 58)}…` : e.text}`);
+        }
+        // 劇情任務期限一到,不論有沒有玩家參與,NPC 都依劇本把事情完成
+        for (const q of storyQuests) {
+          const ev = historyEvents.find((e) => e.id === q.eventId);
+          if (!ev) continue;
+          const end = ym(ev.year, ev.month) + q.windowMonths;
+          const aft = storyAftermath[q.id];
+          if (aft && end > last && end <= cur) this.g.addFeed('history', `【劇情】${q.title}:${aft}`);
         }
         this.g.db.prepare("INSERT INTO meta (key, value) VALUES ('history_ym', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run(String(cur));
       });

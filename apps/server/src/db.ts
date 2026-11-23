@@ -558,6 +558,13 @@ const MIGRATIONS: Array<{ version: number; sql: string }> = [
       );
     `,
   },
+  {
+    version: 14,
+    sql: `
+      -- 劇情任務的分支選擇(領獎時決定)
+      ALTER TABLE story_quests ADD COLUMN choice TEXT;
+    `,
+  },
 ];
 
 export type Db = DatabaseSync;

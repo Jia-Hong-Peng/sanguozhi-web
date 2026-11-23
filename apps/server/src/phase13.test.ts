@@ -188,7 +188,7 @@ describe('歷史人物與歷史劇情', () => {
     const a = await w.join('甲君');
     goto(w, 184, 3);
     await a.call('GET', '/api/character');
-    const feed = () => (w.built.db.prepare("SELECT text FROM world_feed WHERE kind = 'history'").all() as any[]).map((x) => x.text as string);
+    const feed = () => (w.built.db.prepare("SELECT text FROM world_feed WHERE kind = 'history'").all() as any[]).map((x) => x.text as string).filter((t) => !t.startsWith('【劇情】'));
     expect(feed().some((t) => t.includes('黃巾之亂'))).toBe(true);
     const n = feed().length;
     await a.call('GET', '/api/character');

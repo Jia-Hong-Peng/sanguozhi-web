@@ -105,7 +105,7 @@ describe('劇情任務', () => {
     goto(w, 184, 3);
     goCity(w, a, 'xuchang');
     await a.call('POST', '/api/story/sq_turban_clear/accept', {});
-    ge400((await a.call('POST', '/api/story/sq_turban_clear/claim', {})).status);
+    ge400((await a.call('POST', '/api/story/sq_turban_clear/claim', { choice: 'assault' })).status);
     for (let i = 0; i < 11; i++) emit(w, a, { type: 'MonsterDefeated', enemyId: 'turban', boss: false });
     emit(w, a, { type: 'MonsterDefeated', enemyId: 'rat', boss: false }); // 不相干的怪不算
     let q = quest((await story(a)).json, 'sq_turban_clear');
@@ -114,18 +114,18 @@ describe('劇情任務', () => {
     q = quest((await story(a)).json, 'sq_turban_clear');
     expect(q.state).toBe('ready');
     const before = w.built.db.prepare('SELECT gold, fame, exp, level FROM characters WHERE id = ?').get(a.id) as any;
-    const r = await a.call('POST', '/api/story/sq_turban_clear/claim', {}, { 'idempotency-key': 'c1' });
+    const r = await a.call('POST', '/api/story/sq_turban_clear/claim', { choice: 'assault' }, { 'idempotency-key': 'c1' });
     expect(r.status).toBe(200);
-    expect(r.json.reward.gold).toBe(q.rewards.gold);
+    expect(r.json.reward.gold).toBe(Math.round(q.rewards.gold * 0.8));
     expect(r.json.epilogue).toContain('皇甫嵩');
     const after = w.built.db.prepare('SELECT gold, fame, exp, level FROM characters WHERE id = ?').get(a.id) as any;
-    expect(after.gold - before.gold).toBe(q.rewards.gold);
+    expect(after.gold - before.gold).toBe(Math.round(q.rewards.gold * 0.8));
     expect(after.fame - before.fame).toBe(4);
     expect(after.level > before.level || after.exp > before.exp).toBe(true);
     // 同一把 key 重送不會多領;換 key 也不行
-    const again = await a.call('POST', '/api/story/sq_turban_clear/claim', {}, { 'idempotency-key': 'c1' });
+    const again = await a.call('POST', '/api/story/sq_turban_clear/claim', { choice: 'assault' }, { 'idempotency-key': 'c1' });
     expect(again.json.reward.gold).toBe(r.json.reward.gold);
-    ge400((await a.call('POST', '/api/story/sq_turban_clear/claim', {})).status);
+    ge400((await a.call('POST', '/api/story/sq_turban_clear/claim', { choice: 'assault' })).status);
     expect((w.built.db.prepare('SELECT gold FROM characters WHERE id = ?').get(a.id) as any).gold).toBe(after.gold);
     expect(quest((await story(a)).json, 'sq_turban_clear')).toMatchObject({ state: 'claimed' });
     expect(quest((await story(a)).json, 'sq_turban_clear').epilogue).toContain('皇甫嵩');
@@ -140,7 +140,7 @@ describe('劇情任務', () => {
     expect((await a.call('POST', '/api/story/sq_turban_chief/accept', {})).status).toBe(200);
     emit(w, a, { type: 'MonsterDefeated', enemyId: 'turban_chief', boss: true });
     const bagBefore = (w.built.db.prepare("SELECT COUNT(*) AS n FROM items WHERE character_id = ? AND location = 'bag'").get(a.id) as any).n;
-    const r = await a.call('POST', '/api/story/sq_turban_chief/claim', {});
+    const r = await a.call('POST', '/api/story/sq_turban_chief/claim', { choice: 'captive' });
     expect(r.status).toBe(200);
     expect(r.json.item.rarity).toBe('rare');
     expect((w.built.db.prepare("SELECT COUNT(*) AS n FROM items WHERE character_id = ? AND location = 'bag'").get(a.id) as any).n).toBe(bagBefore + 1);
@@ -194,7 +194,7 @@ describe('劇情任務', () => {
     goCity(w, a, 'chengdu');
     expect((await a.call('POST', '/api/story/sq_into_shu/accept', {})).status).toBe(200);
     expect(quest((await story(a)).json, 'sq_into_shu').state).toBe('ready');
-    expect((await a.call('POST', '/api/story/sq_into_shu/claim', {})).status).toBe(200);
+    expect((await a.call('POST', '/api/story/sq_into_shu/claim', { choice: 'clans' })).status).toBe(200);
   });
 
   it('切磋類任務:和指定人物切磋才算,累計次數', async () => {
@@ -254,5 +254,42 @@ describe('劇情任務', () => {
       if (q.type === 'spar') expect(figureById.has(q.target)).toBe(true);
     }
     expect(figures.length).toBeGreaterThan(0);
+  });
+
+  it('分支選擇:有分支的任務領獎要選擇,不同選擇獎勵不同,選擇會被記住', async () => {
+    const w = await world();
+    const a = await w.join('甲君');
+    goto(w, 184, 3);
+    goCity(w, a, 'xuchang');
+    await a.call('POST', '/api/story/sq_turban_clear/accept', {});
+    for (let i = 0; i < 12; i++) emit(w, a, { type: 'MonsterDefeated', enemyId: 'turban', boss: false });
+    const q = quest((await story(a)).json, 'sq_turban_clear');
+    expect(q.choices.map((c: any) => c.id)).toEqual(['assault', 'persuade']);
+    ge400((await a.call('POST', '/api/story/sq_turban_clear/claim', {})).status);
+    ge400((await a.call('POST', '/api/story/sq_turban_clear/claim', { choice: 'nope' })).status);
+    const before = w.built.db.prepare('SELECT gold, fame FROM characters WHERE id = ?').get(a.id) as any;
+    const r = await a.call('POST', '/api/story/sq_turban_clear/claim', { choice: 'persuade' });
+    expect(r.status).toBe(200);
+    expect(r.json.epilogue).toContain('勸降');
+    const after = w.built.db.prepare('SELECT gold, fame FROM characters WHERE id = ?').get(a.id) as any;
+    expect(after.fame - before.fame).toBe(6); // 4 × 1.5
+    expect(after.gold - before.gold).toBe(Math.round(q.rewards.gold * 1.3));
+    const done = quest((await story(a)).json, 'sq_turban_clear');
+    expect(done).toMatchObject({ state: 'claimed', choice: 'persuade' });
+    expect(done.aftermath).toBeTruthy();
+  });
+
+  it('劇情自動推進:期限一到,不論有沒有玩家,史書傳聞都會播報 NPC 自行完成的結果', async () => {
+    const w = await world();
+    const a = await w.join('甲君');
+    goto(w, 184, 1);
+    await a.call('GET', '/api/story');
+    goto(w, 192, 6); // 黃巾任務的期限早已過去,玩家完全沒參與
+    await a.call('GET', '/api/story');
+    const feed = w.built.db.prepare("SELECT text FROM world_feed WHERE kind = 'history'").all() as any[];
+    expect(feed.some((f) => String(f.text).includes('討伐黃巾'))).toBe(true);
+    const q = quest((await story(a)).json, 'sq_turban_clear');
+    expect(q.state).toBe('missed');
+    expect(q.aftermath).toContain('皇甫嵩');
   });
 });

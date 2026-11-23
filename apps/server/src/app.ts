@@ -310,7 +310,7 @@ export async function buildApp(opts: AppOptions): Promise<BuiltApp> {
   });
   app.get('/api/story', async (req) => story.list(charId(req)));
   app.post('/api/story/:id/accept', async (req) => story.accept(charId(req), (req.params as { id: string }).id, idem(req)));
-  app.post('/api/story/:id/claim', async (req) => story.claim(charId(req), (req.params as { id: string }).id, idem(req)));
+  app.post('/api/story/:id/claim', async (req) => story.claim(charId(req), (req.params as { id: string }).id, ((req.body ?? {}) as { choice?: string }).choice, idem(req)));
   app.get('/api/history', async (req) => {
     charId(req);
     return history.view();

@@ -45,8 +45,8 @@ export function Story() {
       setDone(null);
     }
   };
-  const claim = async (id: string) => {
-    const r = await run(() => api<StoryClaim & { story: StoryView; character: CharacterView; item: Item | null }>('POST', `/api/story/${id}/claim`, {}));
+  const claim = async (id: string, choice?: string) => {
+    const r = await run(() => api<StoryClaim & { story: StoryView; character: CharacterView; item: Item | null }>('POST', `/api/story/${id}/claim`, { choice }));
     if (r) {
       setData(r.story);
       setAt(Date.now());
@@ -67,7 +67,7 @@ export function Story() {
       <Scene kind="gate" title="劇情任務" />
       <section className="panel">
         <div className="small muted">
-          歷史大事發生後,相關的歷史人物會在他們所在的城發布任務(在「城內」名冊找他們,或看下面的提示)。要在發布者所在的城才能接;接了之後要在期限內完成,完成後隨時可以回報領獎。同時最多 {data.maxActive} 個(目前 {data.activeCount})。
+          歷史大事發生後,相關的歷史人物會在他們所在的城發布任務(在「城內」名冊找他們,或看下面的提示)。要在發布者所在的城才能接;接了之後要在期限內完成,完成後隨時可以回報領獎;部分任務回報時要選擇立場,不同選擇只影響你拿到的獎勵和結語。歷史本身由 NPC 依劇本推進,你不參與也照樣發生。同時最多 {data.maxActive} 個(目前 {data.activeCount})。
         </div>
         {error && <div className="error">{error}</div>}
         {done && (
@@ -96,6 +96,8 @@ export function Story() {
                   </div>
                   {q.brief && <div className="small say">「{q.brief}」</div>}
                   {q.epilogue && <div className="small muted">{q.epilogue}</div>}
+                  {q.choice && <div className="small muted">你的選擇:{q.choices.find((c) => c.id === q.choice)?.label}</div>}
+                  {q.aftermath && <div className="small muted">{q.state === 'claimed' ? '歷史的走向' : '你沒有趕上,但歷史照常推進'}:{q.aftermath}</div>}
                   <div className="small">目標:{q.goal}{(q.state === 'active' || q.state === 'ready') && q.type !== 'reach' && q.type !== 'boss' ? `(${q.progress} / ${q.amount})` : ''}</div>
                   {(q.state === 'active' || q.state === 'ready') && q.type !== 'reach' && (
                     <div className="quest-progress"><div className="bar exp"><div style={{ width: `${Math.round((q.progress / q.amount) * 100)}%` }} /></div></div>
@@ -107,7 +109,10 @@ export function Story() {
                   {q.block && <div className="small bad">{q.block}</div>}
                   <div className="row" style={{ marginTop: 4 }}>
                     {q.state === 'available' && <button className="btn primary" disabled={busy || !!q.block} onClick={() => void accept(q.id)}>接受</button>}
-                    {q.state === 'ready' && <button className="btn primary" disabled={busy} onClick={() => void claim(q.id)}>回報領獎</button>}
+                    {q.state === 'ready' && q.choices.length === 0 && <button className="btn primary" disabled={busy} onClick={() => void claim(q.id)}>回報領獎</button>}
+                    {q.state === 'ready' && q.choices.map((c) => (
+                      <button key={c.id} className="btn primary" disabled={busy} title={c.desc} onClick={() => void claim(q.id, c.id)}>{c.label}<span className="small">({c.desc})</span></button>
+                    ))}
                   </div>
                 </div>
               ))}

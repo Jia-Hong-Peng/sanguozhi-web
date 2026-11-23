@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { createRng, expToNext, firstFreeCell, generateItem, goldPerFight, itemAvailableAt, type Item } from '@sgz/core';
-import { affixes, cities, dungeons, enemies, figureActive, figureById, figureCity, historyEvents, itemTemplates, storyQuestById, storyQuests, ym, type StoryQuestDef } from '@sgz/data';
+import { affixes, cities, dungeons, enemies, figureActive, figureById, figureCity, historyEvents, itemTemplates, storyAftermath, storyChoices, storyQuestById, storyQuests, ym, type StoryQuestDef } from '@sgz/data';
 import { GameError } from './errors';
 import type { GameEvent } from './events';
 import type { Game } from './game';
@@ -86,13 +86,15 @@ export class StoryQuestService {
     }
   }
 
-  private rewardsFor(q: StoryQuestDef, level: number) {
+  private rewardsFor(q: StoryQuestDef, level: number, choiceId?: string | null) {
     const R = q.rewards;
+    const c = choiceId ? storyChoices[q.id]?.find((x) => x.id === choiceId) : undefined;
+    const m = c?.mult;
     return {
-      exp: Math.round(expToNext(level, this.g.cfg) * R.expLevels),
-      gold: Math.round(goldPerFight(level, this.g.cfg) * R.goldFights),
-      fame: R.fame,
-      jade: R.jade ?? 0,
+      exp: Math.round(expToNext(level, this.g.cfg) * R.expLevels * (m?.exp ?? 1)),
+      gold: Math.round(goldPerFight(level, this.g.cfg) * R.goldFights * (m?.gold ?? 1)),
+      fame: Math.round(R.fame * (m?.fame ?? 1)),
+      jade: (R.jade ?? 0) + (c?.jade ?? 0),
       item: R.item?.rarity ?? null,
     };
   }
@@ -145,8 +147,11 @@ export class StoryQuestService {
             amount: q.amount,
             progress: row ? (row.progress as number) : 0,
             brief: showText ? q.brief : null,
-            epilogue: state === 'claimed' ? q.epilogue : null,
-            rewards: this.rewardsFor(q, r.level),
+            epilogue: state === 'claimed' ? (storyChoices[q.id]?.find((c) => c.id === row?.choice)?.epilogue ?? q.epilogue) : null,
+            aftermath: state === 'claimed' || state === 'failed' || state === 'missed' ? (storyAftermath[q.id] ?? null) : null,
+            choices: (storyChoices[q.id] ?? []).map((c) => ({ id: c.id, label: c.label, desc: c.desc })),
+            choice: state === 'claimed' ? ((row?.choice as string | null) ?? null) : null,
+            rewards: this.rewardsFor(q, r.level, state === 'claimed' ? (row?.choice as string | null) : null),
             msLeft: state === 'available' || state === 'active' ? this.msLeft(q) : 0,
           };
         });
@@ -188,9 +193,12 @@ export class StoryQuestService {
     return this.list(characterId);
   }
 
-  claim(characterId: string, questId: string, key?: string) {
+  claim(characterId: string, questId: string, choice?: string, key?: string) {
     const q = storyQuestById.get(questId);
     if (!q) throw new GameError('NOT_FOUND', '找不到這個任務', 404);
+    const options = storyChoices[q.id] ?? [];
+    const picked = options.find((c) => c.id === choice);
+    if (options.length > 0 && !picked) throw new GameError('CHOICE_REQUIRED', '請先選擇要怎麼回報');
     const res = this.g.run(characterId, key, () => {
       this.refresh(characterId);
       const r = this.g.loadChar(characterId);
@@ -201,9 +209,9 @@ export class StoryQuestService {
         if (!cell) throw new GameError('BAG_FULL', '背包已滿,請先整理背包再領獎');
       }
       // 條件更新:只有 ready 才能領,同一個任務只會領到一次
-      const upd = this.g.db.prepare("UPDATE story_quests SET status = 'claimed' WHERE character_id = ? AND quest_id = ? AND status = 'ready'").run(characterId, questId);
+      const upd = this.g.db.prepare("UPDATE story_quests SET status = 'claimed', choice = ? WHERE character_id = ? AND quest_id = ? AND status = 'ready'").run(picked?.id ?? null, characterId, questId);
       if (Number(upd.changes) !== 1) throw new GameError('NOT_READY', '這個任務還不能領獎');
-      const rw = this.rewardsFor(q, r.level);
+      const rw = this.rewardsFor(q, r.level, picked?.id);
       this.g.award(characterId, { exp: rw.exp, gold: rw.gold, fame: rw.fame, jade: rw.jade });
       let item: Item | null = null;
       if (q.rewards.item && cell) {
@@ -216,8 +224,8 @@ export class StoryQuestService {
         item = generateItem(rng, this.g.cfg, affixes, { id: randomUUID(), template, itemLevel: Math.min(Math.max(lvl, template.minLevel), template.maxLevel), rarity: q.rewards.item.rarity });
         this.g.insertItem(characterId, item, { location: 'bag', page: cell.page, cell: cell.cell });
       }
-      this.g.addFeed('story', `${r.name}完成了「${q.title}」,${figureById.get(q.giver)?.name ?? ''}向他道謝。`);
-      return { item, reward: rw, epilogue: q.epilogue };
+      this.g.addFeed('story', `${r.name}完成了「${q.title}」${picked ? `,選擇了「${picked.label}」` : ''},${figureById.get(q.giver)?.name ?? ''}向他道謝。`);
+      return { item, reward: rw, epilogue: picked?.epilogue ?? q.epilogue };
     });
     return { ...res, story: this.list(characterId), character: this.g.getOverview(characterId) };
   }

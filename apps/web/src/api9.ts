@@ -31,6 +31,8 @@ export interface StoryView {
 export interface StoryClaim {
   reward: { exp: number; gold: number; fame: number; jade: number; item: string | null };
   epilogue: string;
+  /** 這次替勢力累積的戰功(沒仕官是 0) */
+  contribution: number;
 }
 
 export interface StoryOffer {

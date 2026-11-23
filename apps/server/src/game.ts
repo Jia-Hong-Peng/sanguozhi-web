@@ -363,6 +363,21 @@ export class Game {
     return { gold: ev.gold * (1 + gb.gold), exp: ev.exp * (1 + gb.exp), drop: ev.drop, month };
   }
 
+  /** 時代對戰功的加成:所屬勢力是目前某個時代的主角勢力時,戰功乘上倍率(多個時代不疊加)。 */
+  eraMeritMult(characterId: string): number {
+    const f = (this.db.prepare('SELECT faction_id FROM faction_members WHERE character_id = ?').get(characterId) as { faction_id: string } | undefined)?.faction_id;
+    if (!f) return 1;
+    return activeEras(this.date()).some((e) => e.buff.factions?.includes(f)) ? this.cfg.merit.eraFactionMult : 1;
+  }
+
+  /** 替已仕官的玩家累積戰功(套用時代加成)。回傳實際加的數量,沒仕官就是 0。 */
+  addMerit(characterId: string, base: number): number {
+    const n = Math.round(base * this.eraMeritMult(characterId));
+    if (n <= 0) return 0;
+    const r = this.db.prepare('UPDATE faction_members SET contribution = contribution + ? WHERE character_id = ?').run(n, characterId);
+    return Number(r.changes) === 1 ? n : 0;
+  }
+
   /** 旅行已到達就寫入資料庫。必須在交易內呼叫。 */
   settleTravel(characterId: string): void {
     const r = this.loadChar(characterId);

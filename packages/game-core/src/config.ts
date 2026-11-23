@@ -433,6 +433,10 @@ export interface BalanceConfig {
     dungeonStageWin: number;
     dungeonClear: number;
     bossKill: number;
+    /** 完成一個劇情任務(含分支與任務鏈) */
+    storyQuest: number;
+    /** 時代的主角勢力,期間內所有戰功(戰鬥、劇情任務、勢力戰)乘上這個倍率 */
+    eraFactionMult: number;
     /** 每 2 個官階多幾個部將名額 */
     rosterPerTwoRanks: number;
     /** 在自己勢力的城池,商店、醫館、客棧每個官階折扣幾成,上限 */

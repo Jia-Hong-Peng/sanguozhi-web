@@ -3,6 +3,7 @@ import {
   CAMP_COLORS,
   CAMP_NAMES,
   activeEras,
+  factionById,
   cities,
   eventsUpTo,
   factions,
@@ -108,7 +109,7 @@ export class HistoryService {
     const n = this.now();
     const t = ym(n.year, n.month);
     const next = nextEvent(n);
-    const eras = activeEras(n).map((e) => ({ id: e.id, name: e.buff.name, goldMult: e.buff.goldMult, expMult: e.buff.expMult, dropMult: e.buff.dropMult, msLeft: this.msUntil(e.endsYm) }));
+    const eras = activeEras(n).map((e) => ({ id: e.id, name: e.buff.name, goldMult: e.buff.goldMult, expMult: e.buff.expMult, dropMult: e.buff.dropMult, msLeft: this.msUntil(e.endsYm), factions: (e.buff.factions ?? []).map((id) => ({ id, name: factionById.get(id)?.name ?? id })) }));
     const past = eventsUpTo(n).slice(-40).reverse().map((e) => this.eventView(e));
     const active = this.activeFigures().map((d) => this.card(d));
     const camps = (['wei', 'shu', 'wu', 'qun'] as const).map((c) => ({ id: c, name: CAMP_NAMES[c], color: CAMP_COLORS[c], members: active.filter((x) => x.camp === c).length }));

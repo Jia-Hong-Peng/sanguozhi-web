@@ -64,6 +64,7 @@ export function History() {
                 {e.expMult !== 1 && ` · 經驗 ×${e.expMult}`}
                 {e.goldMult !== 1 && ` · 金幣 ×${e.goldMult}`}
                 {e.dropMult !== 1 && ` · 掉落 ×${e.dropMult}`}
+                {e.factions.length > 0 && <span> · 主角勢力 {e.factions.map((f) => f.name).join('、')}(戰功加成)</span>}
                 <span className="muted"> · 還有 {formatDuration(Math.max(0, e.msLeft - elapsed))}</span>
               </div>
             ))}

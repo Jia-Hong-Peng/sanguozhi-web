@@ -241,6 +241,7 @@ export class StoryQuestService {
       if (Number(upd.changes) !== 1) throw new GameError('NOT_READY', '這個任務還不能領獎');
       const rw = this.rewardsFor(q, r.level, picked?.id);
       this.g.award(characterId, { exp: rw.exp, gold: rw.gold, fame: rw.fame, jade: rw.jade });
+      const contribution = this.g.addMerit(characterId, this.g.cfg.merit.storyQuest);
       let item: Item | null = null;
       if (q.rewards.item && cell) {
         const lvl = this.g.loadChar(characterId).level;
@@ -253,7 +254,7 @@ export class StoryQuestService {
         this.g.insertItem(characterId, item, { location: 'bag', page: cell.page, cell: cell.cell });
       }
       this.g.addFeed('story', `${r.name}完成了「${q.title}」${picked ? `,選擇了「${picked.label}」` : ''},${figureById.get(q.giver)?.name ?? ''}向他道謝。`);
-      return { item, reward: rw, epilogue: picked?.epilogue ?? q.epilogue };
+      return { item, reward: rw, contribution, epilogue: picked?.epilogue ?? q.epilogue };
     });
     return { ...res, story: this.list(characterId), character: this.g.getOverview(characterId) };
   }

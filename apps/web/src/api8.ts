@@ -28,7 +28,7 @@ export interface HistoryEventView {
 export interface HistoryView {
   serverTime: number;
   date: { year: number; month: number; day: number; season: string };
-  eras: Array<{ id: string; name: string; goldMult: number; expMult: number; dropMult: number; msLeft: number }>;
+  eras: Array<{ id: string; name: string; goldMult: number; expMult: number; dropMult: number; msLeft: number; factions: Array<{ id: string; name: string }> }>;
   events: HistoryEventView[];
   total: number;
   done: number;

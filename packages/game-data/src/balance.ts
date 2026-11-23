@@ -345,7 +345,7 @@ export const balance: BalanceConfig = {
     homeRestBonus: 0.25,
     logShow: 20,
   },
-  merit: { expeditionWin: 2, arenaWin: 6, dungeonStageWin: 4, dungeonClear: 20, bossKill: 4, rosterPerTwoRanks: 1, discountPerRank: 0.02, discountCap: 0.12 },
+  merit: { expeditionWin: 2, arenaWin: 6, dungeonStageWin: 4, dungeonClear: 20, bossKill: 4, storyQuest: 12, eraFactionMult: 1.5, rosterPerTwoRanks: 1, discountPerRank: 0.02, discountCap: 0.12 },
   care: { clinicSteps: [0.3, 0.6, 1], clinicGoldFights: 3, partyGoldFights: 1.5, innGoldFights: 1.2, innHealPct: 0.6, innApRestore: 3, innCooldownMinutes: 60 },
   inventory: { pages: 2, cols: 8, rows: 4 },
   start: { gold: 100, jade: 0 },

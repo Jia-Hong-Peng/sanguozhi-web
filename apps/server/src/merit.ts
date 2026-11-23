@@ -28,6 +28,6 @@ export class MeritService {
   private onEvent(e: GameEvent): void {
     const n = this.amount(e);
     if (n <= 0 || !('characterId' in e)) return;
-    this.g.db.prepare('UPDATE faction_members SET contribution = contribution + ? WHERE character_id = ?').run(n, e.characterId);
+    this.g.addMerit(e.characterId, n);
   }
 }

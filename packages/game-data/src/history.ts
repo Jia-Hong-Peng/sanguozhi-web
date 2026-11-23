@@ -41,6 +41,8 @@ export interface EraBuff {
   dropMult: number;
   /** 持續幾個遊戲月 */
   months: number;
+  /** 這個時代的主角勢力:期間內這些勢力的人戰功加成(`balance.merit.eraFactionMult`) */
+  factions?: string[];
 }
 
 export interface HistoryEvent {
@@ -158,11 +160,11 @@ export const figureCamp = (d: FigureDef, year: number): Camp => pick(d.camp, yea
 export const historyEvents: HistoryEvent[] = [
   { id: 'h170', year: 170, month: 1, title: '亂世的前夜', text: '朝政被外戚與宦官輪流把持,各地災荒不斷,流民漸多。天下看似太平,暗流卻已在地下匯聚。', actors: [] },
   { id: 'h176', year: 176, month: 6, title: '太平道傳遍州郡', text: '張角以符水治病傳道,信眾遍及青、徐、幽、冀、荊、揚、兗、豫八州,人數以十萬計。', actors: ['zhangjiao'] },
-  { id: 'h184', year: 184, month: 2, title: '黃巾之亂', text: '張角起事,黃巾軍頭裹黃巾、遍地烽火。朝廷命皇甫嵩、朱儁、盧植等討伐,各地豪傑也紛紛招募義兵,劉備、曹操、孫堅都在此時走上舞台。', actors: ['zhangjiao', 'huangfusong', 'zhujun', 'luzhi', 'liubei', 'caocao', 'sunjian'], era: { name: '黃巾之亂', goldMult: 1, expMult: 1.2, dropMult: 1, months: 8 } },
+  { id: 'h184', year: 184, month: 2, title: '黃巾之亂', text: '張角起事,黃巾軍頭裹黃巾、遍地烽火。朝廷命皇甫嵩、朱儁、盧植等討伐,各地豪傑也紛紛招募義兵,劉備、曹操、孫堅都在此時走上舞台。', actors: ['zhangjiao', 'huangfusong', 'zhujun', 'luzhi', 'liubei', 'caocao', 'sunjian'], era: { name: '黃巾之亂', goldMult: 1, expMult: 1.2, dropMult: 1, months: 8, factions: ['court', 'jing'] } },
   { id: 'h184b', year: 184, month: 11, title: '張角病逝,黃巾潰散', text: '張角病逝,主力被皇甫嵩擊破。黃巾雖敗,各地的軍閥與豪強卻因此坐大,朝廷的威望一落千丈。', actors: ['zhangjiao', 'huangfusong'] },
   { id: 'h188', year: 188, month: 4, title: '劉焉入蜀', text: '劉焉請求出任益州牧,朝廷准許。地方長官從此握有兵權與財權,州牧割據的風氣漸開。', actors: ['liuyan'] },
   { id: 'h189', year: 189, month: 8, title: '董卓入洛陽', text: '大將軍何進謀誅宦官而事敗,董卓趁亂率涼州兵入洛陽,廢少帝、立獻帝,專擅朝政。', actors: ['dongzhuo', 'yuanshao', 'caocao'], era: { name: '董卓亂政', goldMult: 0.9, expMult: 1, dropMult: 1.1, months: 6 } },
-  { id: 'h190', year: 190, month: 1, title: '關東諸侯討董', text: '各地諸侯推舉袁紹為盟主,起兵討伐董卓。董卓放火焚燒洛陽,挾天子遷都長安。', actors: ['yuanshao', 'caocao', 'sunjian', 'dongzhuo', 'yuanshu'], era: { name: '群雄討董', goldMult: 1, expMult: 1.15, dropMult: 1, months: 6 } },
+  { id: 'h190', year: 190, month: 1, title: '關東諸侯討董', text: '各地諸侯推舉袁紹為盟主,起兵討伐董卓。董卓放火焚燒洛陽,挾天子遷都長安。', actors: ['yuanshao', 'caocao', 'sunjian', 'dongzhuo', 'yuanshu'], era: { name: '群雄討董', goldMult: 1, expMult: 1.15, dropMult: 1, months: 6, factions: ['yu', 'ji', 'jiang'] } },
   { id: 'h190b', year: 190, month: 9, title: '劉表入主荊州', text: '劉表單騎入宜城,與當地大族合作,逐步安定荊州。', actors: ['liubiao'] },
   { id: 'h191', year: 191, month: 3, title: '孫堅戰死', text: '孫堅在襄陽附近追擊敵軍時中伏身亡。長子孫策暫依附袁術,等待重新起家的機會。', actors: ['sunjian', 'sunce', 'liubiao', 'yuanshu'] },
   { id: 'h191b', year: 191, month: 8, title: '袁紹取得冀州', text: '袁紹取代韓馥,據有冀州,從此成為河北最強大的勢力。', actors: ['yuanshao'] },
@@ -172,23 +174,23 @@ export const historyEvents: HistoryEvent[] = [
   { id: 'h198', year: 198, month: 12, title: '下邳之戰', text: '曹操與劉備合圍下邳,呂布兵敗被擒。一代飛將就此落幕。', actors: ['caocao', 'liubei', 'lvbu', 'zhangliao'] },
   { id: 'h199', year: 199, month: 6, title: '袁術、公孫瓚相繼敗亡', text: '袁術稱帝後眾叛親離,病死途中;公孫瓚被袁紹圍困,自焚而死。河北的局勢從此由袁紹一人主導。', actors: ['yuanshu', 'gongsunzan', 'yuanshao'] },
   { id: 'h200', year: 200, month: 4, title: '孫策遇刺,孫權繼位', text: '孫策遇刺身亡,年僅二十六歲。十九歲的孫權接掌江東,在周瑜、張昭等人輔佐下穩住了局面。', actors: ['sunce', 'sunquan', 'zhouyu'] },
-  { id: 'h200b', year: 200, month: 10, title: '官渡之戰', text: '曹操以少敵多,奇襲烏巢燒毀袁軍糧草,在官渡大破袁紹。北方的力量對比就此逆轉。', actors: ['caocao', 'yuanshao', 'xiahoudun', 'xuhuang', 'zhanghe'], era: { name: '官渡之戰', goldMult: 1.1, expMult: 1.1, dropMult: 1, months: 6 } },
+  { id: 'h200b', year: 200, month: 10, title: '官渡之戰', text: '曹操以少敵多,奇襲烏巢燒毀袁軍糧草,在官渡大破袁紹。北方的力量對比就此逆轉。', actors: ['caocao', 'yuanshao', 'xiahoudun', 'xuhuang', 'zhanghe'], era: { name: '官渡之戰', goldMult: 1.1, expMult: 1.1, dropMult: 1, months: 6, factions: ['yu', 'ji'] } },
   { id: 'h202', year: 202, month: 6, title: '袁紹病逝', text: '袁紹病逝,諸子為繼承權相爭。曹操趁勢逐步蠶食河北。', actors: ['yuanshao', 'caocao'] },
   { id: 'h207', year: 207, month: 5, title: '三顧茅廬', text: '劉備屯駐新野,三次拜訪隆中的諸葛亮,聽取「隆中對」,定下占荊州、取益州、三分天下的長遠大計。', actors: ['liubei', 'zhugeliang'], era: { name: '求賢若渴', goldMult: 1, expMult: 1.1, dropMult: 1, months: 4 } },
   { id: 'h207b', year: 207, month: 11, title: '郭嘉病逝', text: '曹操北征烏桓凱旋途中,謀士郭嘉病逝。曹操為之痛惜,後來說起赤壁之敗,仍時時想起他。', actors: ['guojia', 'caocao'] },
   { id: 'h208', year: 208, month: 8, title: '劉表病逝,荊州易主', text: '劉表病逝,次子劉琮繼位,在曹操大軍壓境時選擇投降。劉備帶著追隨的百姓南撤,在長坂被追上,趙雲在亂軍中護住幼主。', actors: ['liubiao', 'liubei', 'zhaoyun', 'caocao'] },
-  { id: 'h208b', year: 208, month: 11, title: '赤壁之戰', text: '孫權、劉備結盟抗曹。周瑜以火攻大破曹軍水師於赤壁,曹操退回北方。天下三分的格局由此成形。', actors: ['zhouyu', 'zhugeliang', 'huanggai', 'lusu', 'caocao', 'sunquan', 'liubei'], era: { name: '赤壁烽火', goldMult: 1, expMult: 1.2, dropMult: 1.1, months: 6 } },
+  { id: 'h208b', year: 208, month: 11, title: '赤壁之戰', text: '孫權、劉備結盟抗曹。周瑜以火攻大破曹軍水師於赤壁,曹操退回北方。天下三分的格局由此成形。', actors: ['zhouyu', 'zhugeliang', 'huanggai', 'lusu', 'caocao', 'sunquan', 'liubei'], era: { name: '赤壁烽火', goldMult: 1, expMult: 1.2, dropMult: 1.1, months: 6, factions: ['jiang', 'jing'] } },
   { id: 'h210', year: 210, month: 6, title: '周瑜病逝', text: '周瑜在籌劃進取益州途中病逝。魯肅接替他,繼續維持孫劉聯盟。', actors: ['zhouyu', 'lusu'] },
   { id: 'h211', year: 211, month: 7, title: '潼關之戰', text: '馬超、韓遂等關西諸將聯合抗曹,曹操用離間之計分化聯軍,擊破馬超於渭南。', actors: ['machao', 'caocao', 'matteng'] },
-  { id: 'h214', year: 214, month: 6, title: '劉備取益州', text: '劉備率軍入蜀,圍成都後劉璋出降。劉備有了荊、益二州,與曹操、孫權鼎足而立。龐統在進軍途中戰死。', actors: ['liubei', 'liuzhang', 'pangtong', 'fazheng', 'zhugeliang'], era: { name: '入主益州', goldMult: 1.1, expMult: 1, dropMult: 1, months: 6 } },
+  { id: 'h214', year: 214, month: 6, title: '劉備取益州', text: '劉備率軍入蜀,圍成都後劉璋出降。劉備有了荊、益二州,與曹操、孫權鼎足而立。龐統在進軍途中戰死。', actors: ['liubei', 'liuzhang', 'pangtong', 'fazheng', 'zhugeliang'], era: { name: '入主益州', goldMult: 1.1, expMult: 1, dropMult: 1, months: 6, factions: ['yi'] } },
   { id: 'h215', year: 215, month: 8, title: '逍遙津', text: '孫權率大軍進攻合肥,張遼只帶八百壯士突襲吳軍大營,威震江東。', actors: ['zhangliao', 'sunquan'] },
-  { id: 'h219', year: 219, month: 7, title: '漢中之戰,劉備稱漢中王', text: '劉備在定軍山斬殺夏侯淵,取得漢中,自稱漢中王。同年關羽北伐襄樊、水淹七軍,威震華夏。', actors: ['liubei', 'huangzhong', 'fazheng', 'xiahouyuan', 'guanyu'], era: { name: '漢中大捷', goldMult: 1, expMult: 1.1, dropMult: 1, months: 4 } },
+  { id: 'h219', year: 219, month: 7, title: '漢中之戰,劉備稱漢中王', text: '劉備在定軍山斬殺夏侯淵,取得漢中,自稱漢中王。同年關羽北伐襄樊、水淹七軍,威震華夏。', actors: ['liubei', 'huangzhong', 'fazheng', 'xiahouyuan', 'guanyu'], era: { name: '漢中大捷', goldMult: 1, expMult: 1.1, dropMult: 1, months: 4, factions: ['yi', 'jing'] } },
   { id: 'h219b', year: 219, month: 12, title: '呂蒙襲荊州', text: '呂蒙白衣渡江,奇襲荊州後方。關羽腹背受敵,敗走麥城。蜀吳聯盟就此破裂。', actors: ['lvmeng', 'guanyu', 'lusu', 'luxun'] },
   { id: 'h220', year: 220, month: 2, title: '曹操逝世,曹丕稱帝', text: '曹操病逝洛陽。曹丕繼任後逼漢獻帝禪讓,建立魏國。四百年的漢室,至此落幕。', actors: ['caocao', 'caopi'], era: { name: '改朝換代', goldMult: 1, expMult: 1, dropMult: 1.1, months: 6 } },
   { id: 'h221', year: 221, month: 4, title: '劉備稱帝,張飛遇害', text: '劉備在成都稱帝,延續漢統,史稱蜀漢。為關羽報仇的出兵前夕,張飛被部下所害。', actors: ['liubei', 'zhangfei'] },
-  { id: 'h222', year: 222, month: 6, title: '夷陵之戰', text: '劉備傾國東征,陸遜堅守不戰、待敵疲憊後火燒連營,蜀軍大敗。孫權接著受封為吳王。', actors: ['liubei', 'luxun', 'sunquan'], era: { name: '夷陵之敗', goldMult: 0.95, expMult: 1.1, dropMult: 1, months: 4 } },
+  { id: 'h222', year: 222, month: 6, title: '夷陵之戰', text: '劉備傾國東征,陸遜堅守不戰、待敵疲憊後火燒連營,蜀軍大敗。孫權接著受封為吳王。', actors: ['liubei', 'luxun', 'sunquan'], era: { name: '夷陵之敗', goldMult: 0.95, expMult: 1.1, dropMult: 1, months: 4, factions: ['jiang'] } },
   { id: 'h223', year: 223, month: 4, title: '白帝託孤', text: '劉備病逝白帝城,臨終將幼主劉禪與國事託付給諸葛亮。', actors: ['liubei', 'zhugeliang'] },
-  { id: 'h229', year: 229, month: 4, title: '孫權稱帝', text: '孫權在武昌稱帝,三國鼎立的局面正式成立。蜀吳再度結盟。', actors: ['sunquan', 'zhaoyun'], era: { name: '三國鼎立', goldMult: 1.1, expMult: 1.1, dropMult: 1.1, months: 12 } },
+  { id: 'h229', year: 229, month: 4, title: '孫權稱帝', text: '孫權在武昌稱帝,三國鼎立的局面正式成立。蜀吳再度結盟。', actors: ['sunquan', 'zhaoyun'], era: { name: '三國鼎立', goldMult: 1.1, expMult: 1.1, dropMult: 1.1, months: 12, factions: ['jiang', 'yi', 'yu'] } },
   { id: 'h234', year: 234, month: 8, title: '諸葛亮病逝五丈原', text: '諸葛亮第五次北伐,與司馬懿在渭水南岸相持百餘日,病逝軍中。蜀漢由姜維等人接續北伐。', actors: ['zhugeliang', 'simayi', 'weiyan', 'jiangwei'] },
   { id: 'h249', year: 249, month: 1, title: '高平陵之變', text: '司馬懿趁曹爽陪同皇帝謁陵之際發動政變,奪取曹魏實權。', actors: ['simayi'] },
   { id: 'h263', year: 263, month: 10, title: '蜀漢滅亡', text: '魏軍兵分三路伐蜀,鄧艾偷渡陰平直取成都,劉禪出降。姜維在劍閣苦戰,終究無力回天。', actors: ['dengai', 'zhonghui', 'jiangwei'] },

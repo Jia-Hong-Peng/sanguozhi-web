@@ -73,7 +73,7 @@ export function Story() {
         {done && (
           <div className="notice-travel small">
             <b>「{done.reward ? '任務完成' : ''}」</b> {done.epilogue}
-            <div>獲得:經驗 {done.reward.exp} · 金幣 {done.reward.gold}{done.reward.fame > 0 && ` · 名聲 ${done.reward.fame}`}{done.reward.jade > 0 && ` · 玉石 ${done.reward.jade}`}</div>
+            <div>獲得:經驗 {done.reward.exp} · 金幣 {done.reward.gold}{done.reward.fame > 0 && ` · 名聲 ${done.reward.fame}`}{done.reward.jade > 0 && ` · 玉石 ${done.reward.jade}`}{done.contribution > 0 && ` · 戰功 ${done.contribution}`}</div>
             {done.item && <ItemCard item={done.item} />}
           </div>
         )}

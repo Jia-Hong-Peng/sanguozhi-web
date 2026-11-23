@@ -275,7 +275,7 @@ export class GuildWarService {
           const lv = this.g.loadChar(pid).level as number;
           const gold = Math.round(goldPerFight(lv, cfg) * G.goldFights);
           this.g.award(pid, { gold, fame: G.fame });
-          this.g.db.prepare('UPDATE faction_members SET contribution = contribution + ? WHERE character_id = ?').run(G.contribution, pid);
+          this.g.addMerit(pid, G.contribution);
           rewards[pid] = { gold, fame: G.fame };
         }
       }

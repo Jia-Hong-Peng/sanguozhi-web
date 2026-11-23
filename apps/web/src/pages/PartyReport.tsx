@@ -2,13 +2,15 @@ import { MATERIAL_NAMES } from '@sgz/core';
 import type { PartyBattleView } from '../api3';
 import { Scene } from '../components/Art';
 import { ItemCard } from '../components/ItemCard';
+import { Replay } from '../components/Replay';
 
-function Unit({ u }: { u: PartyBattleView['allies'][number] }) {
+function Unit({ u, p }: { u: PartyBattleView['allies'][number]; p: number }) {
+  const hp = p >= 1 ? u.hpAfter : Math.round(u.hpBefore + (u.hpAfter - u.hpBefore) * p);
   return (
     <div className="party-member">
       <b>{u.name}</b> <span className="tag">{u.roleName}</span> <span className="muted small">Lv.{u.level}</span>
-      <div className="bar hp"><div style={{ width: `${(u.hpAfter / u.maxHp) * 100}%` }} /></div>
-      <span className="small">{u.hpBefore} → {u.hpAfter} / {u.maxHp}</span>
+      <div className="bar hp"><div style={{ width: `${(hp / u.maxHp) * 100}%` }} /></div>
+      <span className="small">{hp} / {u.maxHp}</span>
     </div>
   );
 }
@@ -22,29 +24,25 @@ export function PartyReport({ b, guildWar }: { b: PartyBattleView; guildWar?: { 
       <Scene kind="battle" title="戰報" />
       <section className="panel report">
         <h2>{b.title}</h2>
-        <div className="vs">
-          <div className="fighter">
-            <div className="fighter-name">{guildWar?.sides[0] ?? '我方'}</div>
-            {b.allies.map((u, i) => <Unit key={i} u={u} />)}
+        <Replay id={b.id} rounds={b.rounds}>
+          {(p) => (
+            <>
+          <div className="vs">
+            <div className="fighter">
+              <div className="fighter-name">{guildWar?.sides[0] ?? '我方'}</div>
+              {b.allies.map((u, i) => <Unit key={i} u={u} p={p} />)}
+            </div>
+            <div className="vs-mid">對</div>
+            <div className="fighter">
+              <div className="fighter-name">{guildWar?.sides[1] ?? '敵方'}</div>
+              {b.enemies.map((u, i) => <Unit key={i} u={u} p={p} />)}
+            </div>
           </div>
-          <div className="vs-mid">對</div>
-          <div className="fighter">
-            <div className="fighter-name">{guildWar?.sides[1] ?? '敵方'}</div>
-            {b.enemies.map((u, i) => <Unit key={i} u={u} />)}
-          </div>
-        </div>
+            </>
+          )}
+        </Replay>
         <h2 className={b.won ? 'good' : 'bad'}>{guildWar ? guildWar.winnerText : b.won ? (r.completed ? '通關!' : '過關!') : '落敗…'}</h2>
         {b.timedOut && <div className="muted small">回合上限已到,依剩餘生命比例判定。</div>}
-        <div className="log" aria-label="戰鬥過程">
-          <div className="log-start">戰鬥開始!</div>
-          {b.rounds.map((rd) => (
-            <div key={rd.round} className="log-round">
-              <div className="log-title">第 {rd.round} 回合</div>
-              {rd.lines.map((l, i) => <div key={i}>{l}</div>)}
-            </div>
-          ))}
-          <div className="log-start">戰鬥結束!</div>
-        </div>
         <div className="rewards">
           {guildWar ? (
             <div className="muted">{guildWar.paid > 0 ? `勝方的 ${guildWar.paid} 名出戰者領到了獎勵。` : '這場沒有獎勵(同一組對手短時間內只有第一場有獎勵,或勝方是 NPC)。'}</div>

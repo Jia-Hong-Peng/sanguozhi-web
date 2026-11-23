@@ -202,7 +202,7 @@ export const balance: BalanceConfig = {
     },
     intrigue: {
       points: 2,
-      goldBase: 300,
+      goldBase: 100,
       baseChance: 0.45,
       perInt: 0.006,
       cooldownMinutes: 30,
@@ -214,7 +214,7 @@ export const balance: BalanceConfig = {
       discord: [6, 12],
       contribution: 20,
     },
-    poach: { goldPerLevel: 150, baseChance: 0.2, chaDiv: 250, minChance: 0.1, maxChance: 0.8, points: 2, failLossFrac: 0.5, absentHours: 24, gradeCost: { C: 0.8, B: 1, A: 1.4, S: 2.2 } },
+    poach: { goldPerLevel: 50, baseChance: 0.2, chaDiv: 250, minChance: 0.1, maxChance: 0.8, points: 2, failLossFrac: 0.5, absentHours: 24, gradeCost: { C: 0.8, B: 1, A: 1.4, S: 2.2 } },
     ai: { warChance: 0.03, growthPerRound: 0.25, maxActiveWars: 3 },
   },
   npc: {
@@ -348,5 +348,5 @@ export const balance: BalanceConfig = {
   merit: { expeditionWin: 6, arenaWin: 18, dungeonStageWin: 12, dungeonClear: 60, bossKill: 12, storyQuest: 36, eraFactionMult: 1.5, rosterPerTwoRanks: 1, discountPerRank: 0.02, discountCap: 0.12 },
   care: { clinicSteps: [0.3, 0.6, 1], clinicGoldFights: 1.5, partyGoldFights: 1.5, innGoldFights: 1.2, innHealPct: 0.6, innApRestore: 3, innCooldownMinutes: 60 },
   inventory: { pages: 2, cols: 8, rows: 4 },
-  start: { gold: 100, jade: 0 },
+  start: { gold: 33, jade: 0 },
 };

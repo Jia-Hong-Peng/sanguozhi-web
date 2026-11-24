@@ -152,6 +152,25 @@ describe('特技槽', () => {
   const give = (w: World, p: Player, traitId: string, slot: number | null = null) =>
     w.built.db.prepare("INSERT INTO character_traits (character_id, trait_id, source_figure, learned_at, slot) VALUES (?, ?, 'luzhi', 0, ?)").run(p.id, traitId, slot);
 
+  it('戰報列出每個人帶的特技名稱:裝著的才列,沒裝的單位沒有這個欄位;關隘戰報讀得到', async () => {
+    const w = await world();
+    const a = await w.join('甲君');
+    set(w, a, { level: S2 });
+    expect(unitOf(w, a).traitNames).toBeUndefined();
+    give(w, a, 'tr_charge', 1);
+    give(w, a, 'tr_wall', 2);
+    give(w, a, 'tr_keen', null);
+    expect(unitOf(w, a).traitNames).toEqual(['陷陣', '堅壁']);
+    w.built.db.prepare('UPDATE characters SET hp = 99999, hp_updated_at = ? WHERE id = ?').run(w.clock.t, a.id);
+    expect((await a.call('POST', '/api/dungeons/enter', { dungeonId: 'cao_tomb', tier: 0 })).status).toBe(200);
+    const f = await a.call('POST', '/api/dungeons/fight');
+    expect(f.status).toBe(200);
+    expect(f.json.battle.allies[0].traits).toEqual(['陷陣', '堅壁']);
+    for (const e of f.json.battle.enemies) expect(e.traits).toBeUndefined();
+    const again = (await a.call('GET', `/api/battles/${f.json.battle.id}`)).json;
+    expect(again.allies[0].traits).toEqual(['陷陣', '堅壁']);
+  });
+
   it('槽位依等級開放;沒開放時學會的特技不會自動裝上,也不生效', async () => {
     const w = await world();
     const a = await w.join('甲君');

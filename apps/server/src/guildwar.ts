@@ -142,7 +142,7 @@ export class GuildWarService {
       myFaction: myFaction ? { id: myFaction, name: factionById.get(myFaction)?.name ?? '' } : null,
       standings: this.standings(),
       guild: mine ? { id: mine.id as string, name: mine.name as string, wins: mine.war_wins as number, losses: mine.war_losses as number, readyAt: (mine.war_last_at ?? 0) + this.cooldownMs(G.cooldownHours) } : null,
-      rules: { teamMax: G.teamMax, cooldownHours: G.cooldownHours, shieldHours: G.shieldHours, goldFights: G.goldFights, fame: G.fame, rewardCooldownHours: G.rewardCooldownHours },
+      rules: { teamMax: G.teamMax, cooldownHours: G.cooldownHours, shieldHours: G.shieldHours, goldFights: G.goldFights, fame: G.fame, rewardCooldownHours: G.rewardCooldownHours, rewardsPerPerson: G.rewardsPerPerson },
       team,
       candidates,
       rivals: others.map((o) => ({
@@ -266,12 +266,17 @@ export class GuildWarService {
       const prior = this.g.db
         .prepare('SELECT 1 FROM guild_wars WHERE rewarded = 1 AND created_at > ? AND ((attacker = ? AND defender = ?) OR (attacker = ? AND defender = ?))')
         .get(now - this.cooldownMs(G.rewardCooldownHours), m.guild_id, targetGuildId, targetGuildId, m.guild_id);
-      const rewarded = !prior;
+      let rewarded = !prior;
       const winners = won ? A : D;
       const winnerIds = winners.ids;
       const rewards: Record<string, { gold: number; fame: number }> = {};
       if (rewarded) {
+        // 每個人在同一段時間內最多領 rewardsPerPerson 次:擋「開很多小隊輪流挑戰同一隊、把勝場送給他」
+        const recent = this.g.db.prepare('SELECT rewards FROM guild_wars WHERE rewarded = 1 AND created_at > ?').all(now - this.cooldownMs(G.rewardCooldownHours)) as Array<{ rewards: string }>;
+        const got = new Map<string, number>();
+        for (const r of recent) for (const pid of Object.keys(JSON.parse(r.rewards) as Record<string, unknown>)) got.set(pid, (got.get(pid) ?? 0) + 1);
         for (const pid of winnerIds) {
+          if ((got.get(pid) ?? 0) >= G.rewardsPerPerson) continue;
           const lv = this.g.loadChar(pid).level as number;
           const gold = Math.round(goldPerFight(lv, cfg) * G.goldFights);
           this.g.award(pid, { gold, fame: G.fame });
@@ -279,7 +284,9 @@ export class GuildWarService {
           rewards[pid] = { gold, fame: G.fame };
         }
       }
-      const toInfo = (u: PartyUnit) => ({ name: u.name, role: u.role, roleName: ROLE_NAMES[u.role], level: u.level, maxHp: u.maxHp, hpBefore: u.hp });
+      // 沒有人實際領到(都到上限了)就不算有獎勵的一場,也不記入年表
+      if (rewarded && winnerIds.length > 0 && Object.keys(rewards).length === 0) rewarded = false;
+      const toInfo = (u: PartyUnit) => ({ name: u.name, role: u.role, roleName: ROLE_NAMES[u.role], level: u.level, maxHp: u.maxHp, hpBefore: u.hp, ...(u.traitNames?.length ? { traits: u.traitNames } : {}) });
       this.g.db
         .prepare('INSERT INTO guild_wars (id, attacker, defender, seed, attacker_won, rewarded, report, rewards, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
         .run(id, m.guild_id, targetGuildId, seed, won ? 1 : 0, rewarded ? 1 : 0, JSON.stringify({ allies: A.units.map(toInfo), enemies: D.units.map(toInfo), result }), JSON.stringify(rewards), now);

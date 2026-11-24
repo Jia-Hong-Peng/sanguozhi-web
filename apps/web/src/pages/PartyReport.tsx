@@ -11,6 +11,7 @@ function Unit({ u, p }: { u: PartyBattleView['allies'][number]; p: number }) {
       <b>{u.name}</b> <span className="tag">{u.roleName}</span> <span className="muted small">Lv.{u.level}</span>
       <div className="bar hp"><div style={{ width: `${(hp / u.maxHp) * 100}%` }} /></div>
       <span className="small">{hp} / {u.maxHp}</span>
+      {u.traits && u.traits.length > 0 && <div className="small muted">特技:{u.traits.join('、')}</div>}
     </div>
   );
 }

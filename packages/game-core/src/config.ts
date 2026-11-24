@@ -292,6 +292,8 @@ export interface BalanceConfig {
     contribution: number;
     /** 同一組對手在這段時間內只有第一場有獎勵 */
     rewardCooldownHours: number;
+    /** 同一個人在 rewardCooldownHours 內最多領幾次勢力戰獎勵(擋「開很多小隊輪流送勝場」) */
+    rewardsPerPerson: number;
     /** NPC 小隊替身的「裝備」係數(部將公式沒有裝備) */
     npcGear: { hp: number; dmg: number; armor: number };
   };

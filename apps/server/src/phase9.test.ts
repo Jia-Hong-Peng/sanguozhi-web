@@ -202,6 +202,32 @@ describe('公會戰:挑戰', () => {
     expect(Object.keys(third.json.war.rewards)).toHaveLength(1);
   });
 
+  it('同一個人在 24 小時內領獎有次數上限:第三個小隊再送勝場也沒有獎勵,戰績照記', async () => {
+    const w = await world({ ...balance, guildWar: { ...balance.guildWar, rewardsPerPerson: 1 } });
+    const { a, b, gb } = await setup(w);
+    const c = await w.join('丙會長');
+    const gc = await mkGuild(c, '丙公會');
+    hero(w, a);
+    for (const p of [a, b, c]) await p.call('POST', '/api/guild/war/team', { memberIds: [p.id] });
+    const first = await a.call('POST', '/api/guild/war/challenge', { guildId: gb });
+    expect(first.json.war.won).toBe(true);
+    expect(Object.keys(first.json.war.rewards)).toEqual([a.id]);
+    const g1 = await gold(a);
+    w.clock.t += (balance.guildWar.cooldownHours + 1) * H;
+    // 換一組對手(不受「同一組對手」的限制),但甲今天已經領過一次
+    const second = await a.call('POST', '/api/guild/war/challenge', { guildId: gc });
+    expect(second.status).toBe(200);
+    expect(second.json.war.won).toBe(true);
+    expect(Object.keys(second.json.war.rewards)).toHaveLength(0);
+    expect(await gold(a)).toBe(g1);
+    expect(second.json.view.guild.wins).toBe(2);
+    expect(second.json.view.rules.rewardsPerPerson).toBe(1);
+    // 過了一天又可以領
+    w.clock.t += (balance.guildWar.rewardCooldownHours + 1) * H;
+    const third = await a.call('POST', '/api/guild/war/challenge', { guildId: gc });
+    expect(Object.keys(third.json.war.rewards)).toEqual([a.id]);
+  });
+
   it('戰報:雙方成員看得到,外人看不到;戰報可以重複讀取而且不變', async () => {
     const w = await world();
     const { a, b, gb } = await setup(w);

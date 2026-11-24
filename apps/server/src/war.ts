@@ -337,7 +337,7 @@ export class WarService {
       this.g.events.emit({ type: 'WarFought', characterId, won });
 
       const battleId = randomUUID();
-      const toInfo = (u: PartyUnit) => ({ name: u.name, role: u.role, roleName: ROLE_NAMES[u.role], level: u.level, maxHp: u.maxHp, hpBefore: u.hp });
+      const toInfo = (u: PartyUnit) => ({ name: u.name, role: u.role, roleName: ROLE_NAMES[u.role], level: u.level, maxHp: u.maxHp, hpBefore: u.hp, ...(u.traitNames?.length ? { traits: u.traitNames } : {}) });
       const report = {
         party: true,
         title: `${cityName(w.target_city)}之戰 · ${side === 'attacker' ? '攻城' : '守城'}`,

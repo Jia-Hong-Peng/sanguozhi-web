@@ -57,7 +57,7 @@ export interface GuildWarView {
   myFaction: { id: string; name: string } | null;
   standings: Array<{ id: string; name: string; squads: number; wins: number; losses: number }>;
   guild: { id: string; name: string; wins: number; losses: number; readyAt: number } | null;
-  rules: { teamMax: number; cooldownHours: number; shieldHours: number; goldFights: number; fame: number; rewardCooldownHours: number };
+  rules: { teamMax: number; cooldownHours: number; shieldHours: number; goldFights: number; fame: number; rewardCooldownHours: number; rewardsPerPerson: number };
   team: Array<{ id: string; name: string; level: number; className: string | null; role: string; skills: number }>;
   candidates: Array<{ id: string; name: string; level: number; className: string | null; inTeam: boolean }>;
   rivals: Array<{ id: string; name: string; leader: string; members: number; wins: number; losses: number; npc: boolean; faction: { id: string; name: string } | null; canFight: boolean; team: number; shieldedUntil: number; shielded: boolean }>;

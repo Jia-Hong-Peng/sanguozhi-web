@@ -110,7 +110,7 @@ export class ClassService {
     let unit = this.decorate(base, {}, base.role, maxSpFor(base.level, base.attrs.int, this.g.cfg.skills.roleCoe[m.role], this.g.cfg), skillsNow, tactics);
     if (!ownerId) return unit;
     const t = m.traitId ? traitById.get(m.traitId) : undefined;
-    if (t) unit = applyTraits(unit, t.fx);
+    if (t) unit = { ...applyTraits(unit, t.fx), traitNames: [t.name] };
     const schools = this.schools?.mercSchools(ownerId, m);
     return schools ? { ...unit, schools } : unit;
   }

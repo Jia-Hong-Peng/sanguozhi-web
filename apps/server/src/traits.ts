@@ -60,7 +60,9 @@ export class TraitService {
 
   /** 把裝著的特技套到玩家的隊伍戰鬥單位上。 */
   apply(characterId: string, unit: PartyUnit): PartyUnit {
-    return applyTraits(unit, this.fxOf(characterId));
+    const eq = this.equipped(characterId);
+    const out = applyTraits(unit, mergeFx(eq.map((t) => t.fx)));
+    return eq.length > 0 ? { ...out, traitNames: eq.map((t) => t.name) } : out;
   }
 
   private card(t: TraitDef) {

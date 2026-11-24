@@ -293,7 +293,7 @@ export class DungeonService {
 
       // 戰報
       const battleId = randomUUID();
-      const toInfo = (u: PartyUnit, hp: number | undefined) => ({ name: u.name, role: u.role, roleName: ROLE_NAMES[u.role], level: u.level, maxHp: u.maxHp, hpBefore: hp ?? u.hp });
+      const toInfo = (u: PartyUnit, hp: number | undefined) => ({ name: u.name, role: u.role, roleName: ROLE_NAMES[u.role], level: u.level, maxHp: u.maxHp, hpBefore: hp ?? u.hp, ...(u.traitNames?.length ? { traits: u.traitNames } : {}) });
       const report = {
         party: true,
         title: `${d.name}${run.tier > 0 ? `(${tierCfg.name})` : ''} · 第 ${run.stage + 1} 關 ${stage.name}`,

@@ -78,6 +78,9 @@ const STYLES: Array<{ id: Style; name: string; share: Record<'exp' | 'dungeon' |
 const GOV_MERIT = mean(Object.values(cfg.strategy.contribution)); // 各內政指令平均
 const DUNGEON_STAGE_WIN = 0.85; // 單關勝率(npm run dungeons 的校準值大致落在這附近)
 const DUNGEON_STAGES = 5;
+const DUNGEON_STAGE_HP = 0.12; // 每關玩家損失的生命比例(五關共六成)
+const DUNGEON_START_HP = 0.8; // 出發前補到這個比例
+const DUNGEON_MIN_HP = 0.15; // 低於這個比例就不能再打下一關
 const DUNGEON_EXP_MULT = 2.2; // 關隘各關經驗與金幣約為同級出征的倍數(取各關平均)
 
 interface Result {
@@ -126,7 +129,7 @@ const ARRIVE_FIGURE_SHARE = ARRIVE_POOL.filter((d) => d.needFigure).reduce((a, d
 // 簡化:名望只算出征勝(rewards.fameBase)、擂台勝(arena.fameBase)、關隘通關(10 + 5 × 第幾座,取前三座平均 15);
 // 首領只算關隘最後一關(野外首領沒有模擬,所以首領數是下限);參戰獲勝沒有模擬,所以可造之材也是下限。
 const DUNGEON_FAME = 15;
-const CLEAR_PER_STAGE = DUNGEON_STAGE_WIN ** DUNGEON_STAGES / DUNGEON_STAGES;
+
 const MILES: Array<{ key: string; stat: 'wins' | 'bosses' | 'dungeons' | 'fame' | 'level' | 'prospects'; need: number }> = [
   { key: '第一個特技槽', stat: 'level', need: base.traits.slotLevels[0]! },
   { key: '第二個特技槽', stat: 'level', need: base.traits.slotLevels[1]! },
@@ -250,8 +253,10 @@ function play(habit: Habit, style: (typeof STYLES)[number], seed: number): Resul
       let guard = 0;
       while (ap >= 1 && guard++ < 200) {
         const tot = spent.exp + spent.dungeon + spent.gov || 1;
+        // 關隘要五關連著打:行動力不夠打完一趟就先不去(留到下次),這次改做別的
+        const canDungeon = ap >= cfg.points.dungeonStageCost * DUNGEON_STAGES;
         const want = (['exp', 'dungeon', 'gov'] as const)
-          .filter((k) => style.share[k] > 0)
+          .filter((k) => style.share[k] > 0 && (k !== 'dungeon' || canDungeon || (style.share.exp === 0 && style.share.gov === 0)))
           .sort((a, b) => spent[a] / tot / style.share[a] - spent[b] / tot / style.share[b])[0]!;
         if (want === 'gov') {
           ap -= 1;
@@ -288,29 +293,35 @@ function play(habit: Habit, style: (typeof STYLES)[number], seed: number): Resul
             life.fame += cfg.rewards.fameBase;
           }
         } else {
-          // 關隘:每關 3 點行動力,連打到輸或通關
+          // 關隘:每關 3 點行動力,連打到輸或通關。五關要連著打、生命不回復,所以出發前先在醫館補到八成(要有錢)
+          if (hp < DUNGEON_START_HP) {
+            const cost = Math.max(1, Math.round((DUNGEON_START_HP - hp) * goldPerFight(level, cfg) * cfg.care.clinicGoldFights * (1 - discount())));
+            if (gold >= cost) {
+              gold -= cost;
+              res.goldClinic += cost;
+              hp = DUNGEON_START_HP;
+            }
+          }
           let stage = 0;
           for (; stage < DUNGEON_STAGES; stage++) {
             if (ap < cfg.points.dungeonStageCost) break;
             ap -= cfg.points.dungeonStageCost;
             spent.dungeon += cfg.points.dungeonStageCost;
             res.apSpent += cfg.points.dungeonStageCost;
-            const lost = 0.2;
-            hp = Math.max(0.05, hp - lost);
-            // 里程碑用的通關數:這個模型每關固定扣血,實際上打不到最後一關,所以另外用期望值算——
-            // 每花滿一趟的行動力,以「單關勝率的關數次方」的機率通關一次。
-            life.dungeons += CLEAR_PER_STAGE;
-            life.bosses += CLEAR_PER_STAGE;
-            life.fame += DUNGEON_FAME * CLEAR_PER_STAGE;
-            life.prospects += (cfg.prospects.find.dungeon + cfg.prospects.find.boss) * CLEAR_PER_STAGE;
+            // 隊伍戰由部將分擔傷害,玩家每關損血比單挑少;生命太低(約等於遊戲裡的最低生命門檻)就不能再打
+            if (hp < DUNGEON_MIN_HP) break;
+            hp = Math.max(0.05, hp - DUNGEON_STAGE_HP);
             if (!rng.chance(DUNGEON_STAGE_WIN)) break;
             reward(DUNGEON_EXP_MULT);
             addMerit(M.dungeonStageWin, 'dungeon');
             life.wins++;
-            if (stage === DUNGEON_STAGES - 1) addMerit(M.dungeonClear + M.bossKill, 'dungeon');
-            if (hp < 0.3) {
-              stage++;
-              break;
+            if (stage === DUNGEON_STAGES - 1) {
+              // 通關:最後一關是首領
+              addMerit(M.dungeonClear + M.bossKill, 'dungeon');
+              life.dungeons++;
+              life.bosses++;
+              life.fame += DUNGEON_FAME;
+              life.prospects += cfg.prospects.find.dungeon + cfg.prospects.find.boss;
             }
           }
           if (ap < cfg.points.dungeonStageCost && ap >= 1 && style.share.exp === 0 && style.share.gov === 0) break;

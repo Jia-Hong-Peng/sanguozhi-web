@@ -86,6 +86,8 @@ export interface PartyUnitInfo {
   maxHp: number;
   hpBefore: number;
   hpAfter: number;
+  /** 這個人帶的招牌特技(沒有就不給) */
+  traits?: string[];
 }
 
 export interface PartyBattleView {

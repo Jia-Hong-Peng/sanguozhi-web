@@ -19,6 +19,8 @@ export interface PartyUnit extends Combatant {
   tactics?: readonly Tactic[];
   /** 招牌特技合併後的效果。沒有的單位行為完全不變 */
   fx?: TraitFx;
+  /** 帶的特技名稱(只給戰報顯示用,不影響戰鬥) */
+  traitNames?: readonly string[];
   /** 師門:出自哪幾位名師(人物 id),以及和這個師門的同門連鎖的機率。沒有的單位不會連鎖 */
   schools?: ReadonlyArray<{ id: string; chance: number }>;
 }

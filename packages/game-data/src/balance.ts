@@ -242,6 +242,8 @@ export const balance: BalanceConfig = {
     streakCap: 7,
     jadeEvery: 7,
     jadeAmount: 2,
+    firstWinJade: 1,
+    firstGovJade: 1,
     cooldownHours: 24,
     resetHours: 48,
   },

@@ -715,6 +715,18 @@ const MIGRATIONS: Array<{ version: number; sql: string }> = [
       );
     `,
   },
+  {
+    version: 23,
+    sql: `
+      -- 每個遊戲日的「第一次」:首勝、第一道內政指令(各給一點玉石)
+      CREATE TABLE daily_firsts (
+        character_id TEXT NOT NULL REFERENCES characters(id),
+        kind TEXT NOT NULL,
+        day_key INTEGER NOT NULL,
+        PRIMARY KEY (character_id, kind, day_key)
+      );
+    `,
+  },
 ];
 
 export type Db = DatabaseSync;

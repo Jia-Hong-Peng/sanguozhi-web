@@ -394,6 +394,12 @@ export function DailyBanner() {
           {data.available ? '簽到' : `${formatDuration(Math.max(0, remain))} 後可再簽`}
         </button>
       </div>
+      {data.firsts && (
+        <div className="small muted">
+          今日首勝(任何一場勝利)+{data.firsts.win.jade} 玉石:{data.firsts.win.done ? '已領' : '還沒'}
+          {char.faction && <> · 今日第一道內政指令 +{data.firsts.gov.jade} 玉石:{data.firsts.gov.done ? '已領' : '還沒'}</>}
+        </div>
+      )}
       {msg && <div className="good small">{msg}</div>}
       {error && <div className="error">{error}</div>}
     </section>

@@ -154,6 +154,8 @@ export interface DailyView {
   season: string;
   events: Array<{ id: string; name: string; description: string; goldMult: number; expMult: number; dropMult: number }>;
   upcoming: Array<{ id: string; name: string; months: number[]; active: boolean }>;
+  /** 今天的首勝、第一道內政指令:領過了沒、各給多少玉石 */
+  firsts?: { win: { done: boolean; jade: number }; gov: { done: boolean; jade: number } };
 }
 
 export interface JadeView {

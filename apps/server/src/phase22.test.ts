@@ -251,7 +251,7 @@ describe('師門與連鎖', () => {
   it('遷移 20:部將多了名師與特技欄位;酒館招來的部將兩欄都是空的', async () => {
     const w = await world();
     const v = w.built.db.prepare('SELECT version FROM schema_migrations ORDER BY version').all() as Array<{ version: number }>;
-    expect(v.at(-1)!.version).toBe(22);
+    expect(v.at(-1)!.version).toBe(23);
     for (const t of ['prospects', 'mentor_cooldowns']) expect(w.built.db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?").get(t)).toBeTruthy();
     const a = await w.join('甲君');
     w.built.db.prepare('UPDATE characters SET gold = 9999999 WHERE id = ?').run(a.id);
@@ -556,5 +556,45 @@ describe('玉石商人的新商品', () => {
     expect((await a.call('POST', '/api/dungeons/enter', { dungeonId: 'cao_tomb', tier: 0, assistFigureId: 'luzhi' })).status).toBe(200);
     const ach = (await a.call('GET', '/api/achievements')).json.achievements.find((x: any) => x.id === 'assist_1');
     expect(ach).toMatchObject({ progress: 1, done: true });
+  });
+});
+
+describe('每日首勝與第一道內政指令的玉石', () => {
+  const jadeOf = async (p: Player) => (await p.call('GET', '/api/character')).json.jade as number;
+  const firsts = async (p: Player) => (await p.call('GET', '/api/daily')).json.firsts;
+  const D = balance.daily;
+
+  it('每個遊戲日第一場勝利給玉石,同一天第二場不給,隔天又給;輸了不算', async () => {
+    const w = await world();
+    const a = await w.join('甲君');
+    expect(await firsts(a)).toEqual({ win: { done: false, jade: D.firstWinJade }, gov: { done: false, jade: D.firstGovJade } });
+    const emit = () => w.built.game.run(a.id, undefined, () => (w.built.game.events.emit({ type: 'BattleWon', characterId: a.id, source: 'expedition' }), {}));
+    const j0 = await jadeOf(a);
+    emit();
+    expect(await jadeOf(a)).toBe(j0 + D.firstWinJade);
+    expect((await firsts(a)).win.done).toBe(true);
+    emit();
+    emit();
+    expect(await jadeOf(a)).toBe(j0 + D.firstWinJade);
+    w.clock.t += gameHours(w, 24) + 1000;
+    expect((await firsts(a)).win.done).toBe(false);
+    emit();
+    expect(await jadeOf(a)).toBe(j0 + D.firstWinJade * 2);
+  });
+
+  it('第一道內政指令另外算一次;提示裡會提醒還沒領的', async () => {
+    const w = await world();
+    const a = await w.join('甲君');
+    await a.call('POST', '/api/daily/claim');
+    const hintIds = async () => ((await a.call('GET', '/api/hints')).json.hints as Array<{ id: string }>).map((h) => h.id);
+    expect(await hintIds()).toContain('first_win');
+    expect(await hintIds()).not.toContain('first_gov'); // 還沒仕官
+    const j0 = await jadeOf(a);
+    w.built.game.run(a.id, undefined, () => (w.built.game.events.emit({ type: 'GovCommand', characterId: a.id }), {}));
+    w.built.game.run(a.id, undefined, () => (w.built.game.events.emit({ type: 'GovCommand', characterId: a.id }), {}));
+    expect(await jadeOf(a)).toBe(j0 + D.firstGovJade);
+    w.built.game.run(a.id, undefined, () => (w.built.game.events.emit({ type: 'BattleWon', characterId: a.id, source: 'arena' }), {}));
+    expect(await jadeOf(a)).toBe(j0 + D.firstGovJade + D.firstWinJade);
+    expect(await hintIds()).not.toContain('first_win');
   });
 });

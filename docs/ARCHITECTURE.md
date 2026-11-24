@@ -407,4 +407,5 @@ function runCombat(input: CombatInput): CombatResult;
   - 每週試煉:`trials.ts`(資料)、`DungeonService.week()`(第幾週 = `dayKey ÷ trial.weekDays`,用 `worldEpoch` 算結束時間)、遷移 22(`dungeon_runs.trial`、`trial_clears`,主鍵是角色加週次,用 `INSERT OR IGNORE` 保證每週只發一次)。`dungeons.ts` 模擬支援 `TRIAL=`。設計文件候補清單的「限定挑戰」用這個方式做掉。
   - `economy.ts` 多一段玉石收入(關隘通關、首次通關、每週試煉、簽到)。
   - 玉石商人:`JadeSku` 多了 `kind: 'cooldown'`(催請帖),把 `assist_cooldowns`、`mentor_cooldowns` 的 `until` 歸零(不刪,助陣的紀錄還要算成就);另外四項用既有的 `materials`、`consumable` 種類。
-  - 測試共 544 個(以下是 519 個時的說明)(新增 `rules29.test.ts`:先攻的隨機量、增益不疊加)。
+  - 每日首勝與首次內政:`DailyService` 訂閱 `BattleWon`、`GovCommand`,用遷移 23 的 `daily_firsts`(主鍵是角色、種類、遊戲日)保證一天只給一次;`GET /api/daily` 多了 `firsts`。`economy.ts` 的玉石那一段加上這兩個來源與奇策的花費。
+  - 測試共 546 個(以下是 519 個時的說明)(新增 `rules29.test.ts`:先攻的隨機量、增益不疊加)。

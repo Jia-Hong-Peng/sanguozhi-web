@@ -396,6 +396,9 @@ export async function buildApp(opts: AppOptions): Promise<BuiltApp> {
     if (!dg.run && free.length > 0) add('assist', `${free[0]!.name}有空,闖關隘時可以請他助陣。`, '#/dungeons');
     const fresh = dg.dungeons.filter((d) => !d.locked && d.completions === 0 && d.attempts === 0);
     if (!dg.run && fresh.length > 0) add('dungeon_new', `關隘「${fresh.at(-1)!.name}」已經開放,你還沒去過。`, '#/dungeons');
+    const fs = daily.firsts(id);
+    if (!fs.win.done && fs.win.jade > 0) add('first_win', `今天第一場勝利(出征、擂台、關隘、參戰都算)會多 ${fs.win.jade} 玉石。`, '#/expedition');
+    if (me.faction && !fs.gov.done && fs.gov.jade > 0) add('first_gov', `今天第一道內政指令會多 ${fs.gov.jade} 玉石。`, '#/hall');
     if (me.points.action.current >= me.points.action.max) add('ap_full', '行動力滿了,再不用就浪費了。', '#/expedition');
     return out.slice(0, HINT_MAX);
   };

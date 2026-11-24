@@ -99,7 +99,26 @@ export class LeaderboardService {
 
 /** 簽到與季節活動。 */
 export class DailyService {
-  constructor(private readonly g: Game) {}
+  constructor(private readonly g: Game) {
+    // 每個遊戲日的第一場勝利、第一道內政指令各給一點玉石(在同一個交易裡,用唯一鍵保證一天只給一次)
+    g.events.on((e) => {
+      if (e.type === 'BattleWon') this.first(e.characterId, 'win', g.cfg.daily.firstWinJade);
+      else if (e.type === 'GovCommand') this.first(e.characterId, 'gov', g.cfg.daily.firstGovJade);
+    });
+  }
+
+  private first(characterId: string, kind: 'win' | 'gov', jade: number): void {
+    if (jade <= 0 || this.g.isNpc(characterId)) return;
+    const ins = this.g.db.prepare('INSERT OR IGNORE INTO daily_firsts (character_id, kind, day_key) VALUES (?, ?, ?)').run(characterId, kind, this.g.dayKey());
+    if (Number(ins.changes) === 1) this.g.db.prepare('UPDATE characters SET jade = jade + ? WHERE id = ?').run(jade, characterId);
+  }
+
+  /** 今天的首勝、首次內政領過了沒。 */
+  firsts(characterId: string) {
+    const rows = this.g.db.prepare('SELECT kind FROM daily_firsts WHERE character_id = ? AND day_key = ?').all(characterId, this.g.dayKey()) as Array<{ kind: string }>;
+    const D = this.g.cfg.daily;
+    return { win: { done: rows.some((r) => r.kind === 'win'), jade: D.firstWinJade }, gov: { done: rows.some((r) => r.kind === 'gov'), jade: D.firstGovJade } };
+  }
 
   /** 目前進行中的活動。 */
   events() {
@@ -125,6 +144,7 @@ export class DailyService {
       season: ev.season,
       events: ev.active.map((e) => ({ id: e.id, name: e.name, description: e.description, goldMult: e.goldMult, expMult: e.expMult, dropMult: e.dropMult })),
       upcoming: seasonalEvents.map((e) => ({ id: e.id, name: e.name, months: e.months, active: e.months.includes(ev.month) })),
+      firsts: this.firsts(characterId),
     };
   }
 

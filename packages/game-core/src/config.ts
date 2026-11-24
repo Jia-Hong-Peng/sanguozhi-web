@@ -277,6 +277,9 @@ export interface BalanceConfig {
     /** 每連續簽到這麼多天,多給玉石 */
     jadeEvery: number;
     jadeAmount: number;
+    /** 每個遊戲日第一場勝利、第一道內政指令各給多少玉石(讓不打關隘的人也有玉石) */
+    firstWinJade: number;
+    firstGovJade: number;
     /** 兩次簽到至少間隔(小時) */
     cooldownHours: number;
     /** 超過這麼久沒簽到,連續天數歸零(小時) */

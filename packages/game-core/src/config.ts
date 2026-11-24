@@ -282,6 +282,8 @@ export interface BalanceConfig {
     /** 超過這麼久沒簽到,連續天數歸零(小時) */
     resetHours: number;
   };
+  /** 每週試煉:一週幾個遊戲日;首次通關的額外獎勵(玉石、名望依第幾座關隘遞增;金幣是幾場出征) */
+  trial: { weekDays: number; jadeBase: number; jadePerDungeon: number; fameBase: number; famePerDungeon: number; goldFights: number };
   /** 助陣:請知交的名將陪闖一趟關隘 */
   assist: {
     /** 需要的交情階級 */

@@ -33,6 +33,7 @@ npm run dev
 | `GRADEW=35,40,20,5 npm run dungeons` | 部將資質照指定權重抽,比較酒館、自己帶、名師帶的差別(見 BALANCING §28) |
 | `ASSIST=dps:S:ts_lvbu npm run dungeons` | 把一名部將換成助陣的名將(職位:資質:特技),量助陣的強度(見 BALANCING §30) |
 | `PARTY=tank,dps,dps,healer npm run dungeons` | 換掉帶的四名部將的職位,比較不同配置(見 BALANCING §31) |
+| `TRIAL=iron_wall npm run dungeons` | 敵人套上每週試煉的倍率,量試煉的難度(見 BALANCING §32) |
 | `npm run guildwar` | 勢力戰模擬:玩家戰隊對 NPC 小隊替身的勝率 |
 | `npm run traits` | 招牌特技模擬:帶與不帶特技的勝率差 |
 | `npm run pvp` | 玩家對玩家模擬:帶特技與連鎖的戰隊對不帶的戰隊、換算成幾級,以及八種流派兩兩對打(第三個參數 `base`、`mix`、`team`、`more`、`class` 可以只跑其中一段;`class` 是職業的相對價值) |

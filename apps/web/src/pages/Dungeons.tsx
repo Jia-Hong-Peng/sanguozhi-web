@@ -14,6 +14,7 @@ export function Dungeons() {
   const [picked, setPicked] = useState<string[]>([]);
   const [priority, setPriority] = useState<TargetPriority>('weakest');
   const [assist, setAssist] = useState('');
+  const [trial, setTrial] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
   const [tiers, setTiers] = useState<Record<string, number>>({});
   const { run, busy, error } = useAction();
@@ -35,7 +36,7 @@ export function Dungeons() {
   }, [load, char.level]);
 
   const enter = async (dungeonId: string) => {
-    const r = await run(() => api<{ dungeons: DungeonsView; character: CharacterView }>('POST', '/api/dungeons/enter', { dungeonId, mercIds: picked, priority, tier: tiers[dungeonId] ?? 0, assistFigureId: assist || undefined }));
+    const r = await run(() => api<{ dungeons: DungeonsView; character: CharacterView }>('POST', '/api/dungeons/enter', { dungeonId, mercIds: picked, priority, tier: tiers[dungeonId] ?? 0, assistFigureId: assist || undefined, trial }));
     if (r) setAssist('');
     if (r) {
       setData(r.dungeons);
@@ -80,7 +81,7 @@ export function Dungeons() {
 
       {run_ && active && (
         <section className="panel run">
-          <h2>進行中:{active.name}</h2>
+          <h2>進行中:{active.name}{run_.trial ? `(試煉:${run_.trial})` : ''}</h2>
           <div className="stage-track">
             {active.stages.map((s, i) => (
               <div key={i} className={`stage-dot ${i < run_.stage ? 'done' : i === run_.stage ? 'now' : ''} ${s.boss ? 'boss' : ''}`} title={s.name}>
@@ -161,6 +162,21 @@ export function Dungeons() {
             </label>
             <span className="muted small">已選 {picked.length + (assist ? 1 : 0)} / {mercs.maxParty} 名部將</span>
           </div>
+          {data.trial && (
+            <div className="row">
+              <label className="inline">
+                <input type="checkbox" checked={trial} onChange={(e) => setTrial(e.target.checked)} /> 接受本週試煉「{data.trial.name}」
+              </label>
+              <span className="muted small">
+                {data.trial.description}
+                (敵人{data.trial.hp !== 1 ? ` 生命 ×${data.trial.hp}` : ''}{data.trial.dmg !== 1 ? ` 傷害 ×${data.trial.dmg}` : ''})
+                {data.trial.cleared
+                  ? ` 這一週你已經在「${data.trial.clearedDungeon ?? ''}」通過了,再打沒有額外獎勵。`
+                  : ' 這一週第一次帶著試煉通關,另外有玉石、名望與金幣;哪一座關隘都可以,越後面的關隘獎勵越多。'}
+                {' '}還有 {formatDuration(Math.max(0, data.trial.endsAt - data.serverTime))} 換下一種。
+              </span>
+            </div>
+          )}
           {data.assistRules && (
             <div className="row">
               <label className="inline">

@@ -15,3 +15,4 @@ export * from './history';
 export * from './storyquests';
 export * from './encounters';
 export * from './traits';
+export * from './trials';

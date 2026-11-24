@@ -245,7 +245,7 @@ export async function buildApp(opts: AppOptions): Promise<BuiltApp> {
     const b = body(req);
     const ids = Array.isArray(b.mercIds) ? b.mercIds.map(String) : [];
     const assist = typeof b.assistFigureId === 'string' && b.assistFigureId ? b.assistFigureId : undefined;
-    return dungeonSvc.enter(charId(req), String(b.dungeonId ?? ''), ids, String(b.priority ?? 'weakest'), Number(b.tier ?? 0), idem(req), assist);
+    return dungeonSvc.enter(charId(req), String(b.dungeonId ?? ''), ids, String(b.priority ?? 'weakest'), Number(b.tier ?? 0), idem(req), assist, b.trial === true);
   });
   app.post('/api/dungeons/fight', async (req) => dungeonSvc.fight(charId(req), idem(req)));
   app.post('/api/dungeons/abandon', async (req) => dungeonSvc.abandon(charId(req), idem(req)));

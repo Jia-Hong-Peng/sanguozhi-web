@@ -700,6 +700,21 @@ const MIGRATIONS: Array<{ version: number; sql: string }> = [
       );
     `,
   },
+  {
+    version: 22,
+    sql: `
+      -- 每週試煉:這趟關隘接受了哪個試煉(沒有就是 NULL);每人每週只有第一次通關有額外獎勵
+      ALTER TABLE dungeon_runs ADD COLUMN trial TEXT;
+      CREATE TABLE trial_clears (
+        character_id TEXT NOT NULL REFERENCES characters(id),
+        week_key INTEGER NOT NULL,
+        trial_id TEXT NOT NULL,
+        dungeon_id TEXT NOT NULL,
+        cleared_at INTEGER NOT NULL,
+        PRIMARY KEY (character_id, week_key)
+      );
+    `,
+  },
 ];
 
 export type Db = DatabaseSync;

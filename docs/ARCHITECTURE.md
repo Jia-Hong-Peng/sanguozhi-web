@@ -404,4 +404,5 @@ function runCombat(input: CombatInput): CombatResult;
   - 職業被動多了 `taken`(受到的傷害減少):`ClassService.decorate` 與模擬的 `skilledPlayer` 把它放進 `unit.fx`;`applyTraits` 改成和既有的 `fx` 合併而不是蓋掉。
   - 三國人生的成就:`AchievementMetric` 多了 `traits`、`pupils`、`close_bonds`、`assists`、`dungeon_kinds`,全部在 `AchievementService.sync` 裡由資料表算出來(不另外發事件)。`scripts/smoke.mjs` 多了 10 項(市集參考價、奇策、五座關隘與助陣、名將錄、拔擢、成就、戰報清單),共 48 項。
   - 下一步建議:`app.ts` 的 `hintsFor(characterId)` 組合各服務既有的查詢(總覽、拔擢、劇情與酒館任務、成就、兵法、名將錄、關隘),回傳 `{ id, text, link }[]`;`GET /api/hints`;前端 `Social.tsx` 的 `HintPanel` 放在總覽頁。設計文件候補清單裡的「部將提案」(引導)用這個方式做掉。
-  - 測試共 539 個(以下是 519 個時的說明)(新增 `rules29.test.ts`:先攻的隨機量、增益不疊加)。
+  - 每週試煉:`trials.ts`(資料)、`DungeonService.week()`(第幾週 = `dayKey ÷ trial.weekDays`,用 `worldEpoch` 算結束時間)、遷移 22(`dungeon_runs.trial`、`trial_clears`,主鍵是角色加週次,用 `INSERT OR IGNORE` 保證每週只發一次)。`dungeons.ts` 模擬支援 `TRIAL=`。設計文件候補清單的「限定挑戰」用這個方式做掉。
+  - 測試共 542 個(以下是 519 個時的說明)(新增 `rules29.test.ts`:先攻的隨機量、增益不疊加)。

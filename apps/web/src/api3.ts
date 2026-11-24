@@ -50,6 +50,8 @@ export interface RunView {
   level: number;
   tier: number;
   tierName: string;
+  /** 這趟接受的每週試煉的名字(沒有就是 null) */
+  trial?: string | null;
   priority: TargetPriority;
   party: Array<{ mercId: string; name: string; role: Role; roleName: string; level: number; hp: number; maxHp: number; assist?: boolean }>;
   nextEnemies: DungeonEnemyPreview[];
@@ -76,6 +78,8 @@ export interface DungeonsView {
   minHp: number;
   run: RunView | null;
   dungeons: DungeonInfo[];
+  /** 這一週的試煉:敵人帶一種強化;每週第一次通關有額外獎勵 */
+  trial?: { id: string; name: string; description: string; hp: number; dmg: number; endsAt: number; cleared: boolean; clearedDungeon: string | null };
   /** 助陣:可以請的名將(知交、還在場)與各自什麼時候有空 */
   assists?: Array<{ id: string; name: string; grade: string; gradeName: string; role: Role; roleName: string; trait: { name: string; effect: string } | null; busyUntil: number }>;
   assistRules?: { tierName: string; cooldownDays: number } | null;
@@ -115,6 +119,8 @@ export interface PartyBattleView {
     newLevel: number;
     completed: boolean;
     firstClear: { gold: number; jade: number } | null;
+    /** 每週試煉首次通關的額外獎勵 */
+    trial?: { name: string; jade: number; fame: number; gold: number };
     unique: boolean;
   };
 }

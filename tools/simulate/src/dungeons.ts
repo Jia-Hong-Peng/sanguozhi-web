@@ -30,7 +30,7 @@ import {
   type Role,
   type Slot,
 } from '@sgz/core';
-import { affixes, balance as cfg, dungeons, itemTemplates, skillById, traitById } from '@sgz/data';
+import { affixes, balance as cfg, dungeons, itemTemplates, skillById, traitById, trialById } from '@sgz/data';
 import type { Snapshot } from './lib';
 import { ARCHETYPES, skilledMerc, skilledPlayer } from './skilled';
 
@@ -59,6 +59,7 @@ function gear(level: number, rarity: 'common' | 'uncommon', seed: number): Equip
 const GRADEW = process.env.GRADEW ? process.env.GRADEW.split(',').map(Number) : null;
 /** PARTY=dps,dps,healer,support:帶哪四種職位的部將(預設四種各一)。用來看「玩家自己是坦或治療時,改帶別的部將」 */
 const PARTY_ROLES = (process.env.PARTY ? process.env.PARTY.split(',') : [...ROLES]) as Array<(typeof ROLES)[number]>;
+const TRIAL = process.env.TRIAL ? trialById.get(process.env.TRIAL)! : null;
 const ASSIST = process.env.ASSIST ? process.env.ASSIST.split(':') : null;
 const classFor = (seed: number) => (process.env.SKILLS === 'mix' ? ARCHETYPES[seed % ARCHETYPES.length]! : process.env.SKILLS!);
 
@@ -95,7 +96,9 @@ function runDungeon(dIdx: number, playerLevel: number, snap: Snapshot, mode: Mod
       const u = buildMercenaryUnit(m, eq(m), cfg, mercHp[k]);
       allies.push(SK && process.env.NO_MERC_SK !== '1' && process.env.NO_ROLE !== m.role ? skilledMerc(u, m.role) : u);
     });
-    const enemies = stage.enemies.map((x) => buildEnemyUnit({ name: x.name, role: x.role, hp: x.hp, dmg: x.dmg, armor: x.armor, attrs: x.attrs, ability: x.ability, priority: x.priority }, lv, cfg, d.power * (cfg.dungeon.tiers[Number(process.env.TIER ?? 0)]?.power ?? 1)));
+    const baseEnemies = stage.enemies.map((x) => buildEnemyUnit({ name: x.name, role: x.role, hp: x.hp, dmg: x.dmg, armor: x.armor, attrs: x.attrs, ability: x.ability, priority: x.priority }, lv, cfg, d.power * (cfg.dungeon.tiers[Number(process.env.TIER ?? 0)]?.power ?? 1)));
+    // TRIAL=<試煉 id>:敵人套上每週試煉的倍率
+    const enemies = TRIAL ? baseEnemies.map((u) => ({ ...u, maxHp: Math.round(u.maxHp * TRIAL.hp), hp: Math.round(u.maxHp * TRIAL.hp), minDamage: Math.max(1, Math.round(u.minDamage * TRIAL.dmg)), maxDamage: Math.max(1, Math.round(u.maxDamage * TRIAL.dmg)) })) : baseEnemies;
     // PTRAITS=<特技 id,…>:玩家裝這些招牌特技;MTRAITS=<id,…>:部將依序各帶一個(- 代表沒有,不夠就輪流)
     if (process.env.PTRAITS) allies[0] = applyTraits(allies[0]!, mergeFx(process.env.PTRAITS.split(',').map((id) => traitById.get(id)!.fx)));
     if (process.env.MTRAITS) {

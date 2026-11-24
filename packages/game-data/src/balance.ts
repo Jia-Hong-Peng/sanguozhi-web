@@ -245,6 +245,7 @@ export const balance: BalanceConfig = {
     cooldownHours: 24,
     resetHours: 48,
   },
+  trial: { weekDays: 7, jadeBase: 4, jadePerDungeon: 2, fameBase: 20, famePerDungeon: 10, goldFights: 10 },
   assist: { tier: 3, cooldownDays: 3, gear: { hp: 1.35, dmg: 1.35, armor: 1.9 } },
   guildWar: { teamMax: 5, cooldownHours: 4, shieldHours: 1, goldFights: 4, fame: 3, contribution: 24, rewardCooldownHours: 24, rewardsPerPerson: 3, npcGear: { hp: 1.05, dmg: 1.05, armor: 1.2 } },
   skills: {

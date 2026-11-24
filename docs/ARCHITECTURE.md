@@ -408,4 +408,5 @@ function runCombat(input: CombatInput): CombatResult;
   - `economy.ts` 多一段玉石收入(關隘通關、首次通關、每週試煉、簽到)。
   - 玉石商人:`JadeSku` 多了 `kind: 'cooldown'`(催請帖),把 `assist_cooldowns`、`mentor_cooldowns` 的 `until` 歸零(不刪,助陣的紀錄還要算成就);另外四項用既有的 `materials`、`consumable` 種類。
   - 每日首勝與首次內政:`DailyService` 訂閱 `BattleWon`、`GovCommand`,用遷移 23 的 `daily_firsts`(主鍵是角色、種類、遊戲日)保證一天只給一次;`GET /api/daily` 多了 `firsts`。`economy.ts` 的玉石那一段加上這兩個來源與奇策的花費。
+  - 存檔相容性檢查(遷移 21–23 之後):把試玩伺服器的存檔**複製一份**,在複本裡加一個登入憑證,用暫用伺服器把 35 個查詢介面、最近 30 份戰報、30 個頁面全部打開一遍——全部正常,沒有 4xx/5xx。原本的存檔沒有動,複本與憑證檢查完就刪掉。
   - 測試共 546 個(以下是 519 個時的說明)(新增 `rules29.test.ts`:先攻的隨機量、增益不疊加)。

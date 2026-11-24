@@ -30,6 +30,10 @@ export interface Mercenary {
   level: number;
   exp: number;
   priority: TargetPriority;
+  /** 名師(歷史人物 id)。拔擢時請名將帶出來的門生才有 */
+  mentor?: string | null;
+  /** 從名師繼承的招牌特技 */
+  traitId?: string | null;
 }
 
 /** 部將的基礎能力(不含裝備):取敵人的成長曲線,乘上整體倍率與職位係數。 */

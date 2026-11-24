@@ -2,6 +2,7 @@ import {
   MAX_TACTICS,
   TACTIC_CONDS,
   TACTIC_INFO,
+  applyTraits,
   defaultTactics,
   maxSpFor,
   normalizeTactic,
@@ -12,7 +13,7 @@ import {
   type Role,
   type Tactic,
 } from '@sgz/core';
-import { classAccess, classById, classes, mercSkillOrder, skillById, skillTree, skills } from '@sgz/data';
+import { classAccess, classById, classes, mercSkillOrder, skillById, skillTree, skills, traitById } from '@sgz/data';
 import { GameError } from './errors';
 import type { Game } from './game';
 import type { MercenaryService } from './mercenaries';
@@ -23,6 +24,8 @@ type Row = Record<string, any>;
 export class ClassService {
   /** 招牌特技(由 app 接上;沒接就沒有特技) */
   traits: { apply(characterId: string, unit: PartyUnit): PartyUnit } | null = null;
+  /** 師門(由 app 接上;沒接就沒有同門連鎖) */
+  schools: { playerSchools(characterId: string): PartyUnit['schools']; mercSchools(ownerId: string, m: Mercenary): PartyUnit['schools'] } | null = null;
 
   constructor(
     private readonly g: Game,
@@ -87,7 +90,9 @@ export class ClassService {
   /** 玩家的戰鬥單位:套上職業定位、被動、氣力、技能與戰術。沒有職業就維持原樣。 */
   playerUnit(characterId: string, base: PartyUnit): PartyUnit {
     const unit = this.classUnit(characterId, base);
-    return this.traits ? this.traits.apply(characterId, unit) : unit;
+    const out = this.traits ? this.traits.apply(characterId, unit) : unit;
+    const schools = this.schools?.playerSchools(characterId);
+    return schools ? { ...out, schools } : out;
   }
 
   private classUnit(characterId: string, base: PartyUnit): PartyUnit {
@@ -98,10 +103,16 @@ export class ClassService {
     return this.decorate(base, c.passive, c.role, maxSpFor(base.level, base.attrs.int, c.coe, this.g.cfg), this.usableSkills(characterId), tactics);
   }
 
-  mercUnit(m: Mercenary, base: PartyUnit): PartyUnit {
+  /** 部將的戰鬥單位。ownerId 是帶他的玩家:有給才會套上師承的特技與師門(NPC 替身不給)。 */
+  mercUnit(m: Mercenary, base: PartyUnit, ownerId?: string): PartyUnit {
     const skillsNow = this.mercSkills(m);
     const { tactics } = this.mercTactics(m);
-    return this.decorate(base, {}, base.role, maxSpFor(base.level, base.attrs.int, this.g.cfg.skills.roleCoe[m.role], this.g.cfg), skillsNow, tactics);
+    let unit = this.decorate(base, {}, base.role, maxSpFor(base.level, base.attrs.int, this.g.cfg.skills.roleCoe[m.role], this.g.cfg), skillsNow, tactics);
+    if (!ownerId) return unit;
+    const t = m.traitId ? traitById.get(m.traitId) : undefined;
+    if (t) unit = applyTraits(unit, t.fx);
+    const schools = this.schools?.mercSchools(ownerId, m);
+    return schools ? { ...unit, schools } : unit;
   }
 
   private decorate(base: PartyUnit, passive: { dmg?: number; armor?: number }, role: Role, maxSp: number, skillIds: string[], tactics: Tactic[]): PartyUnit {

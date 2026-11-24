@@ -45,6 +45,8 @@ for (const L of [10, 14, 18, 22, 26, 30]) {
       const rng = createRng(777 + L * 31 + t * 7 + size);
       const picks = Array.from({ length: 5 }, (_, k) => snaps[(t + k * 3) % snaps.length]!);
       const team = picks.map((s, k) => skilledPlayer(toPartyUnit(buildPlayerCombatant({ name: `p${k}`, level: L, trained: s.trained, equipped: s.equipped }, cfg), 'dps', 'weakest'), L, ARCHETYPES[k % ARCHETYPES.length]!));
+      // CHAIN=<機率>:全隊同門,用來量連鎖對勝率的影響
+      if (process.env.CHAIN) for (let k = 0; k < team.length; k++) team[k] = { ...team[k]!, schools: [{ id: 'sim', chance: Number(process.env.CHAIN) }] };
       const r = runPartyCombat({ seed: rng.int(1, 2 ** 31 - 1), allies: team, enemies: npcTeam(L, size), config: cfg, skillTable: skillById });
       wins.push(r.winner === 'a' ? 1 : 0);
     }

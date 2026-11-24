@@ -76,6 +76,8 @@ function runDungeon(dIdx: number, playerLevel: number, snap: Snapshot, mode: Mod
       allies.push(SK && process.env.NO_MERC_SK !== '1' && process.env.NO_ROLE !== m.role ? skilledMerc(u, m.role) : u);
     });
     const enemies = stage.enemies.map((x) => buildEnemyUnit({ name: x.name, role: x.role, hp: x.hp, dmg: x.dmg, armor: x.armor, attrs: x.attrs, ability: x.ability, priority: x.priority }, lv, cfg, d.power * (cfg.dungeon.tiers[Number(process.env.TIER ?? 0)]?.power ?? 1)));
+    // CHAIN=<機率>:全隊同門(最有利於連鎖的情況),用來量連鎖對通關率的影響
+    if (process.env.CHAIN) for (let k = 0; k < allies.length; k++) allies[k] = { ...allies[k]!, schools: [{ id: 'sim', chance: Number(process.env.CHAIN) }] };
     const res = runPartyCombat({ seed: rng.int(1, 2 ** 31 - 1), allies, enemies, config: cfg, skillTable: skillById });
     if (res.winner !== 'a') break;
     cleared++;

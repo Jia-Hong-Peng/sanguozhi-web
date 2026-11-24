@@ -491,6 +491,29 @@ export interface BalanceConfig {
     /** 「追擊」效果:敵人生命低於這個比例時生效 */
     executeBelow: number;
   };
+  /** 拔擢:發現可造之材、請名師培養成部將 */
+  prospects: {
+    /** 發現的機率:打贏首領、通關關隘、參戰獲勝 */
+    find: { boss: number; dungeon: number; war: number };
+    /** 同時最多保留幾名(含培養中的) */
+    maxHeld: number;
+    /** 同時最多培養幾名 */
+    maxTraining: number;
+    /** 培養要幾個遊戲小時 */
+    trainHours: number;
+    /** 請名將當名師需要的交情階級(2 = 相熟) */
+    mentorTier: number;
+    /** 同一位名師帶完一名門生後,要隔幾個遊戲日(24 遊戲小時)才能再帶 */
+    mentorCooldownDays: number;
+    /** 出師時的等級比玩家低幾級 */
+    levelGap: number;
+    /** 資質權重 [庸才, 良才, 英才, 奇才] */
+    grades: { self: number[]; low: number[]; high: number[] };
+    /** 師承:學到名師招牌特技的機率 */
+    inherit: { teachable: number; signature: number; closeMult: number };
+  };
+  /** 同門連鎖(隊伍戰鬥)。power 設為 0 就整個關閉 */
+  chain: { chance: number; closeChance: number; power: number };
   /** 醫館與客棧:花金幣補血 */
   care: {
     /** 醫館:治療到「最大生命的幾成」可選的檔位 */

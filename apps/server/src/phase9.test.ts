@@ -299,6 +299,6 @@ describe('資料庫', () => {
   it('migration 到第 9 版', async () => {
     const w = await world();
     const v = w.built.db.prepare('SELECT version FROM schema_migrations ORDER BY version').all() as Array<{ version: number }>;
-    expect(v.at(-1)!.version).toBe(19);
+    expect(v.at(-1)!.version).toBe(20);
   });
 });

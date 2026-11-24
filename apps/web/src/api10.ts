@@ -38,6 +38,8 @@ export interface TraitsView {
 
 export interface BondEntry extends BondState {
   trait: FigureTrait | null;
+  /** 我有幾名門生出自這位名師 */
+  pupils: number;
   id: string;
   name: string;
   courtesy: string;
@@ -101,3 +103,43 @@ export const encounterRewardText = (r: EncounterView['reward']): string => {
   if (r.bond) out.push(`與${r.bond.name}的交情 +${r.bond.gained}`);
   return out.join(' · ');
 };
+
+/** 拔擢(第三期):可造之材、名師、出師結果。 */
+export interface ProspectsView {
+  serverTime: number;
+  prospects: Array<{ id: string; name: string; foundText: string; status: 'found' | 'training'; role: string | null; roleName: string | null; mentorName: string | null; readyAt: number | null; ready: boolean }>;
+  mentors: Array<{
+    id: string;
+    name: string;
+    grade: string;
+    gradeName: string;
+    kind: 'low' | 'high';
+    close: boolean;
+    trait: { name: string; effect: string; teachable: boolean; chance: number } | null;
+    chain: number;
+    busyUntil: number;
+  }>;
+  roles: Array<{ id: string; name: string }>;
+  rules: {
+    maxHeld: number;
+    maxTraining: number;
+    trainHours: number;
+    mentorTierName: string;
+    mentorCooldownDays: number;
+    levelGap: number;
+    find: { boss: number; dungeon: number; war: number };
+    grades: { names: string[]; self: number[]; low: number[]; high: number[] };
+    inherit: { teachable: number; signature: number; closeMult: number };
+    chain: { chance: number; closeChance: number; power: number };
+  };
+}
+
+export interface ProspectResult {
+  name: string;
+  roleName: string;
+  level: number;
+  grade: string;
+  gradeName: string;
+  mentorName: string | null;
+  trait: { name: string; effect: string } | null;
+}

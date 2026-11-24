@@ -1,5 +1,7 @@
 import type { BalanceConfig } from './config';
+import { GRADES, type Grade } from './mercenary';
 import type { PartyUnit } from './party';
+import type { Rng } from './rng';
 
 /**
  * 招牌特技:歷史人物各有一個,玩家可以向交情夠深的人物拜師學會「可傳授」的那些。
@@ -115,4 +117,27 @@ export function describeFx(fx: TraitFx, cfg: BalanceConfig): string {
   if (fx.heal) out.push(`治療量 +${pct(fx.heal)}`);
   if (fx.stunImmune) out.push('不會被震懾');
   return out.join(',');
+}
+
+// ---------------------------------------------------------------- 拔擢、名師、師承、連鎖
+
+/** 名師的種類:自己帶、良才以下的名師、英才以上的名師。 */
+export type MentorKind = 'self' | 'low' | 'high';
+export const mentorKind = (grade: string | null | undefined): MentorKind => (!grade ? 'self' : grade === 'A' || grade === 'S' ? 'high' : 'low');
+
+/** 門生出師時的資質。權重依序是庸才、良才、英才、奇才。 */
+export function rollProspectGrade(rng: Rng, kind: MentorKind, cfg: BalanceConfig): Grade {
+  const w = cfg.prospects.grades[kind];
+  return rng.weighted(GRADES, (g) => w[GRADES.indexOf(g)] ?? 0);
+}
+
+/** 門生學到名師招牌特技的機率。close = 我和名師的交情達到知交。 */
+export function inheritChance(teachable: boolean, close: boolean, cfg: BalanceConfig): number {
+  const I = cfg.prospects.inherit;
+  return Math.min(1, (teachable ? I.teachable : I.signature) * (close ? I.closeMult : 1));
+}
+
+/** 同門連鎖的機率。close = 我和這位名師的交情達到知交。 */
+export function chainChance(close: boolean, cfg: BalanceConfig): number {
+  return close ? cfg.chain.closeChance : cfg.chain.chance;
 }

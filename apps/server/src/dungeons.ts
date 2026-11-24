@@ -200,7 +200,7 @@ export class DungeonService {
       for (const p of run.party) {
         const m = roster.get(p.mercId);
         if (!m) continue;
-        allies.push(this.classes.mercUnit(m, buildMercenaryUnit(m, equipment.get(m.id) ?? {}, cfg, p.hp)));
+        allies.push(this.classes.mercUnit(m, buildMercenaryUnit(m, equipment.get(m.id) ?? {}, cfg, p.hp), characterId));
       }
       const stageLevel = this.stageLevel(d, run.level, stage.levelOffset);
       const enemies = stage.enemies.map((x) => buildEnemyUnit({ name: x.name, role: x.role, hp: x.hp, dmg: x.dmg, armor: x.armor, attrs: x.attrs, ability: x.ability, priority: x.priority }, stageLevel, cfg, d.power * tierCfg.power));

@@ -1,0 +1,264 @@
+import { afterEach, describe, expect, it } from 'vitest';
+import { buildEnemyUnit, type BalanceConfig, type Mercenary, type PartyUnit } from '@sgz/core';
+import { balance, traitOfFigure } from '@sgz/data';
+import { buildApp, type BuiltApp } from './app';
+
+interface Player {
+  token: string;
+  id: string;
+  name: string;
+  call: (method: 'GET' | 'POST', url: string, body?: unknown) => Promise<{ status: number; json: any }>;
+}
+interface World {
+  built: BuiltApp;
+  cfg: BalanceConfig;
+  clock: { t: number };
+  join: (name: string) => Promise<Player>;
+}
+
+const open: BuiltApp[] = [];
+afterEach(async () => {
+  while (open.length) await open.pop()!.close().catch(() => {});
+});
+
+const H = 3_600_000;
+
+async function world(over: Partial<BalanceConfig> = {}): Promise<World> {
+  const cfg = { ...balance, ...over } as BalanceConfig;
+  const clock = { t: 1_700_000_000_000 };
+  let seed = 6600;
+  const built = await buildApp({ dbPath: ':memory:', config: cfg, clock: () => clock.t, seedSource: () => ++seed, npc: false });
+  open.push(built);
+  let n = 0;
+  const join = async (name: string): Promise<Player> => {
+    n++;
+    const p = { token: '', id: '', name } as Player;
+    p.call = async (method, url, body) => {
+      const res = await built.app.inject({ method, url, payload: body as never, headers: p.token ? { authorization: `Bearer ${p.token}` } : {} });
+      return { status: res.statusCode, json: res.body ? JSON.parse(res.body) : null };
+    };
+    const reg = await p.call('POST', '/api/auth/register', { username: `user${n}`, password: 'secret123' });
+    p.token = reg.json.token;
+    p.id = (await p.call('POST', '/api/character', { name, gender: 'male', avatar: n % 12 })).json.id;
+    built.db.prepare('UPDATE characters SET level = 30 WHERE id = ?').run(p.id);
+    return p;
+  };
+  return { built, cfg, clock, join };
+}
+
+const goto = (w: World, year: number, month: number) => {
+  const epoch = Number((w.built.db.prepare("SELECT value FROM meta WHERE key = 'world_epoch'").get() as any).value);
+  const day = (w.cfg.calendar.realHoursPerGameDay * H) / w.cfg.gameSpeed;
+  w.clock.t = epoch + ((year - w.cfg.calendar.startYear) * 360 + (month - 1) * 30) * day + day / 2;
+};
+const setBond = (w: World, p: Player, fig: string, points: number) =>
+  w.built.db.prepare('INSERT INTO bonds (character_id, figure_id, points, day_key, day_gain, met_at) VALUES (?, ?, ?, -1, 0, 0) ON CONFLICT(character_id, figure_id) DO UPDATE SET points = excluded.points').run(p.id, fig, points);
+const gameHours = (w: World, h: number) => (h * H) / w.cfg.gameSpeed;
+const view = async (p: Player) => (await p.call('GET', '/api/prospects')).json;
+const train = (p: Player, id: string, role: string, mentorId: string | null) => p.call('POST', `/api/prospects/${id}/train`, { role, mentorId });
+const finish = (p: Player, id: string) => p.call('POST', `/api/prospects/${id}/finish`);
+const mercs = (w: World, p: Player) => w.built.db.prepare('SELECT * FROM mercenaries WHERE character_id = ? ORDER BY recruited_at, id').all(p.id) as any[];
+const P = balance.prospects;
+const TIER2 = balance.bonds.tiers[1]!;
+const TIER3 = balance.bonds.tiers[2]!;
+
+describe('發現可造之材', () => {
+  it('打贏首領、通關關隘、參戰獲勝時依機率發現;機率 0 不會、機率 1 一定會;最多保留 2 名', async () => {
+    const never = await world({ prospects: { ...P, find: { boss: 0, dungeon: 0, war: 0 } } });
+    const a = await never.join('甲君');
+    never.built.game.run(a.id, undefined, () => {
+      never.built.game.events.emit({ type: 'DungeonCompleted', characterId: a.id, dungeonId: 'cao_tomb' });
+      return {};
+    });
+    expect((await view(a)).prospects).toHaveLength(0);
+
+    const w = await world({ prospects: { ...P, find: { boss: 1, dungeon: 1, war: 1 } } });
+    const b = await w.join('乙君');
+    const emit = (e: any) => w.built.game.run(b.id, undefined, () => (w.built.game.events.emit(e), {}));
+    emit({ type: 'MonsterDefeated', characterId: b.id, enemyId: 'x', boss: false });
+    expect((await view(b)).prospects).toHaveLength(0);
+    emit({ type: 'MonsterDefeated', characterId: b.id, enemyId: 'x', boss: true });
+    emit({ type: 'BattleWon', characterId: b.id, source: 'expedition' });
+    expect((await view(b)).prospects).toHaveLength(1);
+    emit({ type: 'BattleWon', characterId: b.id, source: 'war' });
+    emit({ type: 'DungeonCompleted', characterId: b.id, dungeonId: 'cao_tomb' });
+    const v = await view(b);
+    expect(v.prospects).toHaveLength(P.maxHeld);
+    expect(v.prospects.map((x: any) => x.status)).toEqual(['found', 'found']);
+    expect(v.prospects.map((x: any) => x.foundText).sort()).toEqual(['參戰獲勝後', '擊敗首領後']);
+  });
+
+  it('還不能帶部將的等級不會發現', async () => {
+    const w = await world({ prospects: { ...P, find: { boss: 1, dungeon: 1, war: 1 } } });
+    const a = await w.join('甲君');
+    w.built.db.prepare('UPDATE characters SET level = ? WHERE id = ?').run(w.cfg.mercenary.minLevel - 1, a.id);
+    w.built.game.run(a.id, undefined, () => (w.built.game.events.emit({ type: 'DungeonCompleted', characterId: a.id, dungeonId: 'cao_tomb' }), {}));
+    expect((await view(a)).prospects).toHaveLength(0);
+  });
+});
+
+describe('培養與出師', () => {
+  it('自己帶:選職位、等 24 遊戲小時、出師成為部將;沒有名師也沒有特技', async () => {
+    const w = await world();
+    const a = await w.join('甲君');
+    const id = w.built.prospects.grant(a.id)!;
+    expect((await train(a, id, 'wizard', null)).status).toBe(400);
+    const t = await train(a, id, 'tank', null);
+    expect(t.status).toBe(200);
+    expect(t.json.prospects.prospects[0]).toMatchObject({ status: 'training', roleName: '盾兵', mentorName: null, ready: false });
+    expect((await finish(a, id)).json.error.code).toBe('NOT_READY');
+    w.clock.t += gameHours(w, P.trainHours) + 1000;
+    expect((await view(a)).prospects[0].ready).toBe(true);
+    const f = await finish(a, id);
+    expect(f.status).toBe(200);
+    expect(f.json.result).toMatchObject({ roleName: '盾兵', level: 30 - P.levelGap, mentorName: null, trait: null });
+    expect(['C', 'B', 'A', 'S']).toContain(f.json.result.grade);
+    const ms = mercs(w, a);
+    expect(ms).toHaveLength(1);
+    expect(ms[0]).toMatchObject({ role: 'tank', mentor: null, trait_id: null, grade: f.json.result.grade });
+    expect(f.json.prospects.prospects).toHaveLength(0);
+    expect(f.json.mercenaries.roster).toHaveLength(1);
+    expect((await finish(a, id)).status).toBe(404);
+  });
+
+  it('同時只能培養 1 名;可以放棄', async () => {
+    const w = await world();
+    const a = await w.join('甲君');
+    const x = w.built.prospects.grant(a.id)!;
+    const y = w.built.prospects.grant(a.id)!;
+    expect(w.built.prospects.grant(a.id)).toBeNull();
+    expect((await train(a, x, 'dps', null)).status).toBe(200);
+    expect((await train(a, y, 'dps', null)).json.error.code).toBe('BUSY');
+    expect((await train(a, x, 'dps', null)).json.error.code).toBe('ALREADY');
+    expect((await a.call('POST', `/api/prospects/${x}/dismiss`)).status).toBe(200);
+    expect((await train(a, y, 'dps', null)).status).toBe(200);
+    expect((await a.call('POST', `/api/prospects/${x}/dismiss`)).status).toBe(404);
+  });
+
+  it('名師:交情要到相熟、他還在場;同一位名師同時只帶 1 名,帶完有冷卻', async () => {
+    const w = await world({ prospects: { ...P, maxTraining: 2 } });
+    const a = await w.join('甲君');
+    goto(w, 185, 1);
+    const x = w.built.prospects.grant(a.id)!;
+    const y = w.built.prospects.grant(a.id)!;
+    setBond(w, a, 'luzhi', TIER2 - 1);
+    expect((await train(a, x, 'support', 'luzhi')).json.error.code).toBe('BOND_LOW');
+    expect((await view(a)).mentors).toHaveLength(0);
+    setBond(w, a, 'luzhi', TIER2);
+    const v = await view(a);
+    expect(v.mentors).toHaveLength(1);
+    expect(v.mentors[0]).toMatchObject({ id: 'luzhi', kind: 'low', close: false, busyUntil: 0 });
+    expect(v.mentors[0].trait.chance).toBe(P.inherit.teachable);
+    expect((await train(a, x, 'support', 'nobody')).status).toBe(404);
+    expect((await train(a, x, 'support', 'luzhi')).status).toBe(200);
+    expect((await train(a, y, 'support', 'luzhi')).json.error.code).toBe('MENTOR_BUSY');
+
+    w.clock.t += gameHours(w, P.trainHours) + 1000;
+    const f = await finish(a, x);
+    expect(f.json.result.mentorName).toBe('盧植');
+    expect(mercs(w, a)[0].mentor).toBe('luzhi');
+    // 冷卻中
+    expect((await train(a, y, 'support', 'luzhi')).json.error.code).toBe('MENTOR_BUSY');
+    expect((await view(a)).mentors[0].busyUntil).toBeGreaterThan(w.clock.t);
+    w.clock.t += gameHours(w, P.mentorCooldownDays * 24) + 1000;
+    expect((await train(a, y, 'support', 'luzhi')).status).toBe(200);
+    expect((w.built.db.prepare("SELECT COUNT(*) AS n FROM chronicle WHERE kind = 'pupil'").get() as any).n).toBe(1);
+  });
+
+  it('退場的人不能當名師', async () => {
+    const w = await world();
+    const a = await w.join('甲君');
+    goto(w, 197, 1);
+    setBond(w, a, 'luzhi', 100);
+    const x = w.built.prospects.grant(a.id)!;
+    expect((await train(a, x, 'support', 'luzhi')).json.error.code).toBe('GONE');
+  });
+
+  it('師承:機率是 1 時一定學到名師的招牌特技,是 0 時學不到;獨門的也能繼承', async () => {
+    const run = async (chance: number, fig: string, year: number) => {
+      const w = await world({ prospects: { ...P, inherit: { teachable: chance, signature: chance, closeMult: 1 } } });
+      const a = await w.join('甲君');
+      goto(w, year, 1);
+      w.built.db.prepare('UPDATE characters SET fame = 99999 WHERE id = ?').run(a.id);
+      setBond(w, a, fig, TIER3);
+      const x = w.built.prospects.grant(a.id)!;
+      expect((await train(a, x, 'dps', fig)).status).toBe(200);
+      w.clock.t += gameHours(w, P.trainHours) + 1000;
+      const f = await finish(a, x);
+      return { f, row: mercs(w, a)[0], w, a };
+    };
+    const yes = await run(1, 'luzhi', 185);
+    expect(yes.row.trait_id).toBe(traitOfFigure('luzhi')!.id);
+    expect(yes.f.json.result.trait.name).toBe(traitOfFigure('luzhi')!.name);
+    expect(yes.f.json.mercenaries.roster[0]).toMatchObject({ mentorName: '盧植', trait: { name: traitOfFigure('luzhi')!.name } });
+    const no = await run(0, 'luzhi', 185);
+    expect(no.row.trait_id).toBeNull();
+    const sig = await run(1, 'caocao', 197);
+    expect(sig.row.trait_id).toBe('ts_caocao');
+    expect(traitOfFigure('caocao')!.teachable).toBe(false);
+  });
+
+  it('部將已滿時不能出師,門生會留著', async () => {
+    const w = await world();
+    const a = await w.join('甲君');
+    const x = w.built.prospects.grant(a.id)!;
+    await train(a, x, 'dps', null);
+    w.clock.t += gameHours(w, P.trainHours) + 1000;
+    const ins = w.built.db.prepare("INSERT INTO mercenaries (id, character_id, name, role, level, exp, priority, recruited_at, grade) VALUES (?, ?, 'x', 'dps', 1, 0, 'weakest', 0, 'B')");
+    for (let i = 0; i < w.cfg.mercenary.maxRoster; i++) ins.run(`m${i}`, a.id);
+    expect((await finish(a, x)).json.error.code).toBe('ROSTER_FULL');
+    expect((await view(a)).prospects).toHaveLength(1);
+  });
+});
+
+describe('師門與連鎖', () => {
+  const base = (w: World): PartyUnit => buildEnemyUnit({ name: 'x', role: 'dps', hp: 1, dmg: 1, armor: 1 }, 20, w.cfg);
+  const merc = (over: Partial<Mercenary>): Mercenary => ({ id: 'm', name: '門生', role: 'dps', level: 20, exp: 0, priority: 'weakest', grade: 'B', ...over });
+
+  it('玩家向誰拜過師就屬於誰的師門;門生屬於名師的師門;知交時連鎖機率較高', async () => {
+    const w = await world();
+    const a = await w.join('甲君');
+    expect(w.built.classes.playerUnit(a.id, base(w)).schools).toBeUndefined();
+    w.built.db.prepare("INSERT INTO character_traits (character_id, trait_id, source_figure, learned_at, slot) VALUES (?, 'tr_plan', 'luzhi', 0, NULL)").run(a.id);
+    setBond(w, a, 'luzhi', TIER2);
+    expect(w.built.classes.playerUnit(a.id, base(w)).schools).toEqual([{ id: 'luzhi', chance: w.cfg.chain.chance }]);
+    setBond(w, a, 'luzhi', TIER3);
+    expect(w.built.classes.playerUnit(a.id, base(w)).schools).toEqual([{ id: 'luzhi', chance: w.cfg.chain.closeChance }]);
+    expect(w.built.classes.mercUnit(merc({ mentor: 'luzhi' }), base(w), a.id).schools).toEqual([{ id: 'luzhi', chance: w.cfg.chain.closeChance }]);
+    expect(w.built.classes.mercUnit(merc({}), base(w), a.id).schools).toBeUndefined();
+  });
+
+  it('門生繼承的特技會套在戰鬥單位上;NPC 替身(沒有主人)不套', async () => {
+    const w = await world();
+    const a = await w.join('甲君');
+    const m = merc({ mentor: 'xuhuang', traitId: 'tr_keen' });
+    expect(w.built.classes.mercUnit(m, base(w), a.id).fx).toEqual({ dmg: 0.05 });
+    const npc = w.built.classes.mercUnit(m, base(w));
+    expect(npc.fx).toBeUndefined();
+    expect(npc.schools).toBeUndefined();
+  });
+
+  it('名將錄顯示每位名師名下有幾名門生', async () => {
+    const w = await world();
+    const a = await w.join('甲君');
+    goto(w, 185, 1);
+    setBond(w, a, 'luzhi', TIER2);
+    w.built.db.prepare("INSERT INTO mercenaries (id, character_id, name, role, level, exp, priority, recruited_at, grade, mentor) VALUES ('m1', ?, '門生', 'dps', 1, 0, 'weakest', 0, 'B', 'luzhi')").run(a.id);
+    const row = (await a.call('GET', '/api/bonds')).json.figures.find((f: any) => f.id === 'luzhi');
+    expect(row.pupils).toBe(1);
+  });
+
+  it('遷移 20:部將多了名師與特技欄位;酒館招來的部將兩欄都是空的', async () => {
+    const w = await world();
+    const v = w.built.db.prepare('SELECT version FROM schema_migrations ORDER BY version').all() as Array<{ version: number }>;
+    expect(v.at(-1)!.version).toBe(20);
+    for (const t of ['prospects', 'mentor_cooldowns']) expect(w.built.db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?").get(t)).toBeTruthy();
+    const a = await w.join('甲君');
+    w.built.db.prepare('UPDATE characters SET gold = 9999999 WHERE id = ?').run(a.id);
+    const list = (await a.call('GET', '/api/mercenaries')).json;
+    const h = await a.call('POST', '/api/mercenaries/hire', { candidateId: list.candidates[0].id });
+    expect(h.status).toBe(200);
+    expect(mercs(w, a)[0]).toMatchObject({ mentor: null, trait_id: null });
+    expect(h.json.mercenaries.roster[0]).toMatchObject({ mentorName: null, trait: null });
+  });
+});

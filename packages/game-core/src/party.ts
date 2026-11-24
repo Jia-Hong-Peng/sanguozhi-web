@@ -19,6 +19,8 @@ export interface PartyUnit extends Combatant {
   tactics?: readonly Tactic[];
   /** 招牌特技合併後的效果。沒有的單位行為完全不變 */
   fx?: TraitFx;
+  /** 師門:出自哪幾位名師(人物 id),以及和這個師門的同門連鎖的機率。沒有的單位不會連鎖 */
+  schools?: ReadonlyArray<{ id: string; chance: number }>;
 }
 
 export interface UnitRef {
@@ -40,6 +42,8 @@ export interface PartyEvent {
   targetHp: number;
   /** 這個事件是用哪個技能造成的 */
   skill?: string;
+  /** 連鎖:這一下是接在哪位同門的招式後面 */
+  chainOf?: UnitRef;
 }
 
 export interface PartyResult {
@@ -382,6 +386,31 @@ export function runPartyCombat(input: PartyInput): PartyResult {
     }
   };
 
+  /**
+   * 連鎖:u 用了一招之後,一名同門隊友有機會接一下(威力打折、不耗氣力、不會連擊)。
+   * 沒有同門在場就不擲亂數,所以沒有師門的隊伍結果完全不變。一次行動最多接 1 人。
+   */
+  const chain = (u: Live, round: number) => {
+    if (!u.schools || u.schools.length === 0 || cfg.chain.power <= 0) return;
+    const foes = foesOf(u).filter(alive);
+    if (foes.length === 0) return;
+    let best = 0;
+    const mates: Live[] = [];
+    for (const m of matesOf(u)) {
+      if (m === u || !alive(m) || !m.schools || m.st.stunUntil >= round) continue;
+      let p = 0;
+      for (const a of u.schools) for (const b of m.schools) if (a.id === b.id) p = Math.max(p, Math.min(a.chance, b.chance));
+      if (p <= 0) continue;
+      mates.push(m);
+      best = Math.max(best, p);
+    }
+    if (mates.length === 0 || !rng.chance(best)) return;
+    const m = rng.pick(mates);
+    const before = events.length;
+    strike(m, pickTarget(m, foes, round), round, cfg.chain.power, false);
+    for (let i = before; i < events.length; i++) events[i]!.chainOf = u.ref;
+  };
+
   /** 依戰術挑一招來用。回傳是否用掉了這回合。 */
   const actWithTactics = (u: Live, round: number): boolean => {
     for (const t of u.tactics ?? []) {
@@ -392,6 +421,7 @@ export function runPartyCombat(input: PartyInput): PartyResult {
       const targets = usable(u, sk, round);
       if (!targets) continue;
       cast(u, sk, targets, round);
+      chain(u, round);
       return true;
     }
     return false;
@@ -509,7 +539,7 @@ export function describePartyRounds(result: PartyResult, names: PartyNames, skil
     }
     const who = nm(e.actor);
     const t = e.target ? nm(e.target) : '';
-    const pre = e.double ? '趁勢再攻,' : '';
+    const pre = e.chainOf ? `接著${nm(e.chainOf)}的招式,` : e.double ? '趁勢再攻,' : '';
     const sk = e.skill ? skillTable?.get(e.skill) : undefined;
     const via = sk ? `使出「${sk.name}」,` : '';
     let line: string;

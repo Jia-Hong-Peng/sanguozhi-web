@@ -32,6 +32,7 @@ import { BondService } from './bonds';
 import { EncounterService } from './encounters';
 import { ChronicleService } from './chronicle';
 import { TraitService } from './traits';
+import { ProspectService } from './prospects';
 import { IntrigueService } from './intrigue';
 import { StrategyService } from './strategy';
 import { WarService } from './war';
@@ -63,6 +64,8 @@ export interface BuiltApp {
   db: Db;
   /** 兵法與招牌特技:把玩家變成隊伍戰鬥單位(測試用) */
   classes: ClassService;
+  /** 拔擢(測試用) */
+  prospects: ProspectService;
   close: () => Promise<void>;
 }
 
@@ -96,6 +99,8 @@ export async function buildApp(opts: AppOptions): Promise<BuiltApp> {
   const bonds = new BondService(game, history);
   const traitSvc = new TraitService(game, bonds);
   classSvc.traits = traitSvc;
+  const prospectSvc = new ProspectService(game, bonds);
+  classSvc.schools = prospectSvc;
   const encounterSvc = new EncounterService(game, history, bonds, opts.encounters === true);
   const citySocial = new CitySocialService(game, history, bonds, encounterSvc);
   const cityLife = new CityLifeService(game, strategy, citySocial, travel, history, story, bonds, encounterSvc, chronicle);
@@ -346,9 +351,21 @@ export async function buildApp(opts: AppOptions): Promise<BuiltApp> {
   });
   const bondsView = (id: string) => {
     const v = bonds.list(id);
-    return { ...v, figures: v.figures.map((f) => ({ ...f, trait: traitSvc.ofFigure(id, f.id) })), traits: traitSvc.view(id) };
+    const pupils = prospectSvc.pupilCounts(id);
+    return { ...v, figures: v.figures.map((f) => ({ ...f, trait: traitSvc.ofFigure(id, f.id), pupils: pupils.get(f.id) ?? 0 })), traits: traitSvc.view(id) };
   };
   app.get('/api/bonds', async (req) => bondsView(charId(req)));
+  app.get('/api/prospects', async (req) => prospectSvc.view(charId(req)));
+  app.post('/api/prospects/:id/train', async (req) => {
+    const b = body(req);
+    const mentor = b.mentorId === null || b.mentorId === undefined || b.mentorId === '' ? null : String(b.mentorId);
+    return prospectSvc.train(charId(req), (req.params as { id: string }).id, String(b.role ?? ''), mentor, idem(req));
+  });
+  app.post('/api/prospects/:id/finish', async (req) => {
+    const r = prospectSvc.finish(charId(req), (req.params as { id: string }).id, idem(req));
+    return { ...r, mercenaries: mercSvc.list(charId(req)) };
+  });
+  app.post('/api/prospects/:id/dismiss', async (req) => prospectSvc.dismiss(charId(req), (req.params as { id: string }).id, idem(req)));
   app.post('/api/traits/learn', async (req) => {
     const r = traitSvc.learn(charId(req), String(body(req).figureId ?? ''), idem(req));
     return { ...r, bonds: bondsView(charId(req)) };
@@ -439,6 +456,7 @@ export async function buildApp(opts: AppOptions): Promise<BuiltApp> {
     game,
     db,
     classes: classSvc,
+    prospects: prospectSvc,
     close: async () => {
       await app.close();
       db.close();

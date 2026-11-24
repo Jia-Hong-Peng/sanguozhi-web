@@ -346,7 +346,7 @@ function runCombat(input: CombatInput): CombatResult;
 - **服務(`apps/server/src`)**:`citylife.ts`(城內名冊與行程)、`citysocial.ts`(聊天、結伴、切磋)、`travel.ts`(行程日誌、家)、`history.ts`(史書、人物、大事播報)、`storyquests.ts`(劇情任務、分支、任務鏈)、`care.ts`(醫館與客棧)、`merit.ts`(戰功:訂閱戰鬥事件累積官階貢獻)。劇情任務的進度沿用事件匯流排(`EventBus`)與 `quests.ts` 的 `delta()`,抵達類任務在列表、接受、領獎時才檢查位置。
 - **一致性**:行程、劇情任務領獎、醫館與客棧的扣款全部用條件更新(例如 `WHERE status = 'ready'`、`WHERE gold >= ?`),並在 `Game.run` 的交易與冪等鍵內執行。領獎先檢查背包空位再寫入。
 - **前端**:`pages/City.tsx`(含 `components/Care.tsx`)、`WorldMap.tsx`、`History.tsx`、`Story.tsx`;`components/Replay.tsx` 是單挑與隊伍戰報共用的回放元件;選單 `Layout.tsx` 分組、可收合。
-- **測試**:`phase10`(城內,8)、`phase11`(互動,7)、`phase12`(地圖與家,5)、`phase13`(歷史,9)、`phase14`(劇情任務,14)、`phase15`(醫館與客棧,3)、`phase16`(行動力,3)、`phase17`(戰功與特權,3)、`phase18`(小隊與勢力戰,4)、`phase19`(歷史接戰功,4)、`phase20`(交情、見聞、年表,15)、`phase21`(招牌特技與拜師,10);核心另有 `bonds.test.ts`(5)、`traits.test.ts`(12);全部共 485 個測試。見聞比照 NPC:`buildApp({ encounters })` 測試預設關閉(機率獎勵會干擾其他測試的精確數值),伺服器入口預設開啟(`ENCOUNTERS=0` 可關)。早期測試裡的遷移版本斷言會隨新遷移更新。
+- **測試**:`phase10`(城內,8)、`phase11`(互動,7)、`phase12`(地圖與家,5)、`phase13`(歷史,9)、`phase14`(劇情任務,14)、`phase15`(醫館與客棧,3)、`phase16`(行動力,3)、`phase17`(戰功與特權,3)、`phase18`(小隊與勢力戰,4)、`phase19`(歷史接戰功,4)、`phase20`(交情、見聞、年表,15)、`phase21`(招牌特技與拜師,10)、`phase22`(拔擢、名師、連鎖,12);核心另有 `bonds.test.ts`(5)、`traits.test.ts`(12)、`chain.test.ts`(10);全部共 507 個測試。見聞比照 NPC:`buildApp({ encounters })` 測試預設關閉(機率獎勵會干擾其他測試的精確數值),伺服器入口預設開啟(`ENCOUNTERS=0` 可關)。早期測試裡的遷移版本斷言會隨新遷移更新。
 - **已知限制**:冒煙測試未涵蓋階段 8 以後的功能;前端沒有自動化測試,畫面靠手動在瀏覽器檢查。
 
 ### 階段 18:交情、見聞、年表(三國人生第一期)
@@ -372,3 +372,18 @@ function runCombat(input: CombatInput): CombatResult;
 - **API**:`GET /api/bonds` 的每位人物多了 `trait`,另外多了 `traits`;`POST /api/traits/learn { figureId }`、`POST /api/traits/equip { slot, traitId }`(都回傳更新後的名將錄);`GET /api/history/figures/:id` 多了 `trait`。
 - **前端**:`pages/Bonds.tsx` 加上特技槽、可傳授總表、人物表的招牌特技欄與拜師按鈕;`History.tsx` 的人物詳情顯示招牌特技。
 - **模擬**:`npm run traits`(`tools/simulate/src/traits.ts`)。
+
+### 階段 20:拔擢、名師與連鎖(三國人生第三期)
+
+- **純邏輯**(`packages/game-core/src/traits.ts` 的後半):`mentorKind`、`rollProspectGrade`、`inheritChance`、`chainChance`。`Mercenary` 多了選用欄位 `mentor`、`traitId`。
+- **引擎**(`party.ts`):`PartyUnit.schools`(`[{ id, chance }]`)是選用欄位。`chain(u, round)` 在 `actWithTactics` 成功施放招式後呼叫:找出和 `u` 有共同師門、還活著、沒被震懾的隊友;**沒有人選就直接返回、不擲亂數**(所以沒有師門的隊伍結果與以前相同,`chain.test.ts` 有斷言);有人選才用其中最高的機率擲一次,中了隨機挑一人,以 `strike(..., cfg.chain.power, false)` 打一下,並在產生的事件標上 `chainOf`。`describePartyRounds` 看到 `chainOf` 就寫「接著某某的招式」。
+- **服務**(`apps/server/src/prospects.ts`,`ProspectService`):
+  - 訂閱 `MonsterDefeated`(首領)、`DungeonCompleted`、`BattleWon`(參戰)擲發現。種子是 `seedOf(角色|prospect|來源|時間|勝場)`,不呼叫 `seedSource()`,所以不影響其他地方的亂數。
+  - `train` 用條件更新把 `found` 變成 `training`;`finish` 先刪掉 `prospects` 那一筆(條件是還在 `training`)再新增部將,所以不會重複出師。資質與師承的種子是 `seedOf(門生|名師|職位|出師時間)`。
+  - `playerSchools`(`character_traits.source_figure` 的相異值)、`mercSchools`、`pupilCounts`。
+  - `grant()` 給測試用。
+- **接線**:`ClassService.schools` 由 `app.ts` 接上;`playerUnit` 加上玩家的師門;`mercUnit(m, base, ownerId?)` 只有在給了 `ownerId` 時才套門生的特技與師門——關隘與參戰會給,勢力戰的 NPC 替身不給。
+- **遷移 20**:`mercenaries` 加 `mentor`、`trait_id`;新表 `prospects`(`status` 為 `found` 或 `training`)、`mentor_cooldowns`。
+- **API**:`GET /api/prospects`;`POST /api/prospects/:id/train { role, mentorId }`、`/finish`、`/dismiss`;`GET /api/mercenaries` 的部將多了 `mentorName`、`trait`;`GET /api/bonds` 的人物多了 `pupils`。
+- **前端**:`pages/Mercenaries.tsx` 加上 `ProspectPanel` 與部將卡片上的師承;`Bonds.tsx` 顯示門生數。
+- **模擬**:`dungeons.ts`、`guildwar.ts` 支援 `CHAIN=<機率>`。

@@ -302,7 +302,7 @@ export class WarService {
       for (const id of ids) {
         const mc = roster.get(id);
         if (!mc) throw new GameError('NOT_FOUND', '找不到這名部將', 404);
-        allies.push(this.classes.mercUnit(mc, buildMercenaryUnit(mc, equipment.get(id) ?? {}, cfg)));
+        allies.push(this.classes.mercUnit(mc, buildMercenaryUnit(mc, equipment.get(id) ?? {}, cfg), characterId));
       }
       // 對手:另一方的小隊。等級取城池出征區域的下限與玩家等級之間,不會比玩家高太多
       const regionLv = cityById.get(w.target_city)!.regions[0]?.unlockLevel ?? 1;

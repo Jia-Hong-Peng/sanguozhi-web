@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import {
   GRADE_NAMES,
+  describeFx,
   rollGrade,
   type Grade,
   PRIORITIES,
@@ -21,7 +22,7 @@ import {
   type TargetPriority,
   SLOTS,
 } from '@sgz/core';
-import { mercenaryNames } from '@sgz/data';
+import { figureById, mercenaryNames, traitById } from '@sgz/data';
 import { GameError } from './errors';
 import type { Game } from './game';
 
@@ -41,7 +42,7 @@ export class MercenaryService {
 
   loadMercs(characterId: string): Mercenary[] {
     const rows = this.g.db.prepare('SELECT * FROM mercenaries WHERE character_id = ? ORDER BY recruited_at, id').all(characterId) as Row[];
-    return rows.map((r) => ({ id: r.id, name: r.name, role: r.role, level: r.level, exp: r.exp, priority: r.priority, grade: r.grade as Grade }));
+    return rows.map((r) => ({ id: r.id, name: r.name, role: r.role, level: r.level, exp: r.exp, priority: r.priority, grade: r.grade as Grade, mentor: (r.mentor as string | null) ?? null, traitId: (r.trait_id as string | null) ?? null }));
   }
 
   /** 每名部將身上的裝備。 */
@@ -97,6 +98,8 @@ export class MercenaryService {
           exp: m.exp,
           expToNext: mercExpToNext(m.level, cfg),
           priority: m.priority,
+          mentorName: m.mentor ? (figureById.get(m.mentor)?.name ?? null) : null,
+          trait: m.traitId && traitById.get(m.traitId) ? { name: traitById.get(m.traitId)!.name, effect: describeFx(traitById.get(m.traitId)!.fx, cfg) } : null,
           equipped: eq,
           stats: { maxHp: u.maxHp, minDamage: u.minDamage, maxDamage: u.maxDamage, armor: u.armor, block: u.block, crit: u.crit, attrs: u.attrs },
           trainCost: m.level < r.level ? trainCostForMerc(m.level, cfg) : null,

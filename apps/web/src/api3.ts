@@ -13,6 +13,10 @@ export interface MercView {
   priority: TargetPriority;
   grade: string;
   gradeName: string;
+  /** 名師(拔擢時請名將帶出來的門生才有) */
+  mentorName?: string | null;
+  /** 從名師繼承的招牌特技 */
+  trait?: { name: string; effect: string } | null;
   equipped: Equipped;
   stats: { maxHp: number; minDamage: number; maxDamage: number; armor: number; block: number; crit: number; attrs: Record<string, number> };
   trainCost: number | null;

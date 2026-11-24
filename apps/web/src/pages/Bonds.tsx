@@ -67,8 +67,8 @@ export function Bonds() {
             <li key={t.name}>
               <b>{t.name}</b>(交情 {t.need}):
               {i === 0 && `請教——在他所在的城閉關練武、或和他切磋,經驗 +${R.consultPct}%。`}
-              {i === 1 && '可以向他拜師,學他的招牌特技(獨門的除外);之後還能請他當名師(尚未開放)。'}
-              {i === 2 && '之後門生更容易學到他的招牌特技(尚未開放)。'}
+              {i === 1 && '可以向他拜師,學他的招牌特技(獨門的除外);也可以請他當名師,替你帶出門生(在「部將」頁)。'}
+              {i === 2 && '門生更容易學到他的招牌特技,和他的門生之間也更容易連鎖。'}
             </li>
           ))}
         </ul>
@@ -90,6 +90,7 @@ export function Bonds() {
                   {f.here && <span className="tag">同城</span>}
                   {f.status === 'gone' && <span className="tag">故交</span>}
                   {f.sameFaction && f.status === 'active' && <span className="tag boss">同勢力</span>}
+                  {f.pupils > 0 && <span className="tag">門生 {f.pupils}</span>}
                   <div className="small muted">{f.roleName} · Lv.{f.level}</div>
                 </td>
                 <td>{f.gradeName}</td>

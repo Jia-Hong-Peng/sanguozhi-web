@@ -244,7 +244,7 @@ describe('顯示與遷移', () => {
     const w = await world();
     const a = await w.join('甲君');
     const v = w.built.db.prepare('SELECT version FROM schema_migrations ORDER BY version').all() as Array<{ version: number }>;
-    expect(v.at(-1)!.version).toBe(19);
+    expect(v.at(-1)!.version).toBe(20);
     const ins = w.built.db.prepare("INSERT INTO character_traits (character_id, trait_id, source_figure, learned_at, slot) VALUES (?, ?, 'luzhi', 0, ?)");
     ins.run(a.id, 'tr_keen', 1);
     expect(() => ins.run(a.id, 'tr_wall', 1)).toThrow();

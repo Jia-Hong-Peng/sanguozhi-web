@@ -659,6 +659,35 @@ const MIGRATIONS: Array<{ version: number; sql: string }> = [
       CREATE UNIQUE INDEX character_traits_slot ON character_traits(character_id, slot) WHERE slot IS NOT NULL;
     `,
   },
+  {
+    version: 20,
+    sql: `
+      -- 三國人生第三期:拔擢、名師、師承
+      -- 部將多了名師(歷史人物 id)與繼承到的招牌特技;酒館招來的兩欄都是空的
+      ALTER TABLE mercenaries ADD COLUMN mentor TEXT;
+      ALTER TABLE mercenaries ADD COLUMN trait_id TEXT;
+      -- 可造之材:found = 還沒開始培養;training = 培養中(role、mentor、ready_at 有值)。出師後這一筆會刪掉
+      CREATE TABLE prospects (
+        id TEXT PRIMARY KEY,
+        character_id TEXT NOT NULL REFERENCES characters(id),
+        name TEXT NOT NULL,
+        source TEXT NOT NULL,
+        found_at INTEGER NOT NULL,
+        status TEXT NOT NULL CHECK (status IN ('found', 'training')),
+        role TEXT CHECK (role IS NULL OR role IN ('tank', 'dps', 'healer', 'support')),
+        mentor TEXT,
+        ready_at INTEGER
+      );
+      CREATE INDEX prospects_character ON prospects(character_id);
+      -- 名師帶完一名門生後的冷卻
+      CREATE TABLE mentor_cooldowns (
+        character_id TEXT NOT NULL REFERENCES characters(id),
+        figure_id TEXT NOT NULL,
+        until INTEGER NOT NULL,
+        PRIMARY KEY (character_id, figure_id)
+      );
+    `,
+  },
 ];
 
 export type Db = DatabaseSync;

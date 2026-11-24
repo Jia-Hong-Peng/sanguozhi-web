@@ -248,7 +248,7 @@ export const balance: BalanceConfig = {
   skills: {
     sp: { base: 10, perLevel: 1.2, perInt: 0.2 },
     points: { startLevel: 5, perLevel: 1 },
-    respecGoldPerLevel: 150,
+    respecGoldPerLevel: 50,
     chooseLevel: 8,
     roleCoe: { tank: 0.8, dps: 0.7, healer: 1.4, support: 1.3 },
     mercUnlockEvery: 5,

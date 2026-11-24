@@ -48,14 +48,14 @@ function team(L: number, t: number, kit: Kit, side: string): PartyUnit[] | null 
 }
 
 /** A 隊(帶 kit)對 B 隊(不帶,等級高 gap 級)的平均勝率。兩邊輪流當先手方,抵消座位的差別。 */
-function winRate(kit: Kit, gap = 0): number {
+function winRate(kit: Kit, gap = 0, other: Kit = {}): number {
   const rates: number[] = [];
   for (const L of LEVELS) {
     let wins = 0;
     let n = 0;
     for (let t = 0; t < TRIALS; t++) {
       const a = team(L, t, kit, 'a');
-      const b = team(L + gap, t, {}, 'b');
+      const b = team(L + gap, t, other, 'b');
       if (!a || !b) continue;
       const seed = createRng(9090 + L * 31 + t * 7 + gap).int(1, 2 ** 31 - 1);
       const swap = t % 2 === 1;
@@ -76,16 +76,52 @@ const KITS: Array<[string, Kit]> = [
   ['只有連鎖 20%', { chain: 0.2 }],
   ['每人一個特技 + 連鎖 15%', { traits: ['tr_keen'], chain: 0.15 }],
   ['每人兩個最強的特技 + 連鎖 20%(全疊)', { traits: ['tr_wall', 'tr_charge'], chain: 0.2 }],
+  ['每人一個特技(輕捷)', { traits: ['tr_swift'] }],
+  ['每人兩個特技(輕捷、陷陣)', { traits: ['tr_swift', 'tr_charge'] }],
+  ['每人兩個特技(輕捷、陷陣)+ 連鎖 20%', { traits: ['tr_swift', 'tr_charge'], chain: 0.2 }],
   ['5 人裡只有 2 人全疊', { traits: ['tr_wall', 'tr_charge'], chain: 0.2, members: 2 }],
   ['5 人裡只有 1 人帶兩個特技', { traits: ['tr_wall', 'tr_charge'], members: 1 }],
 ];
 
-console.log(`玩家對玩家模擬:兩支組成相同的 5 人戰隊,等級 ${LEVELS.join('、')},每格 ${TRIALS} 次`);
-console.log('\nA 隊帶的東西 | A 隊勝率(對同等級、什麼都不帶的 B 隊)');
-for (const [name, kit] of KITS) console.log(`${name} | ${pct(winRate(kit))}`);
+/** 流派:全隊每人裝同樣的兩個可傳授特技。用來量「兩隊都有特技但選的不同」。 */
+const BUILDS: Array<[string, string[]]> = [
+  ['全攻(陷陣、驍銳)', ['tr_charge', 'tr_keen']],
+  ['全守(堅壁、持重)', ['tr_wall', 'tr_steady']],
+  ['攻守(堅壁、陷陣)', ['tr_wall', 'tr_charge']],
+  ['收割(破竹、死戰)', ['tr_pursue', 'tr_stand']],
+  ['快攻(輕捷、陷陣)', ['tr_swift', 'tr_charge']],
+  ['續戰(調息、岐黃)', ['tr_breath', 'tr_medic']],
+  ['光環(鼓行、撫循)', ['tr_drum', 'tr_soothe']],
+  ['謀略(運籌、養銳)', ['tr_plan', 'tr_rest']],
+];
 
-console.log('\n等級換算:A 隊全疊,B 隊什麼都不帶但等級比較高');
-const full: Kit = { traits: ['tr_wall', 'tr_charge'], chain: 0.2 };
-for (const gap of [0, 1, 2, 3]) console.log(`B 隊高 ${gap} 級 | A 隊勝率 ${pct(winRate(full, gap))}`);
-console.log('\n對照:兩隊都不帶,B 隊等級比較高');
-for (const gap of [1, 2]) console.log(`B 隊高 ${gap} 級 | A 隊勝率 ${pct(winRate({}, gap))}`);
+const MODE = process.argv[4] ?? 'all';
+console.log(`玩家對玩家模擬:兩支組成相同的 5 人戰隊,等級 ${LEVELS.join('、')},每格 ${TRIALS} 次`);
+
+if (MODE !== 'mix') {
+  console.log('\nA 隊帶的東西 | A 隊勝率(對同等級、什麼都不帶的 B 隊)');
+  for (const [name, kit] of KITS) console.log(`${name} | ${pct(winRate(kit))}`);
+
+  console.log('\n等級換算:A 隊全疊,B 隊什麼都不帶但等級比較高');
+  const full: Kit = { traits: ['tr_wall', 'tr_charge'], chain: 0.2 };
+  for (const gap of [0, 1, 2, 3]) console.log(`B 隊高 ${gap} 級 | A 隊勝率 ${pct(winRate(full, gap))}`);
+  console.log('\n對照:兩隊都不帶,B 隊等級比較高');
+  for (const gap of [1, 2]) console.log(`B 隊高 ${gap} 級 | A 隊勝率 ${pct(winRate({}, gap))}`);
+}
+
+if (MODE !== 'base') {
+  // 只算上三角與對角線;下三角用 1 − x(兩邊輪流先手,所以近似對稱)。對角線是同流派對打,應該接近 50%。
+  const n = BUILDS.length;
+  const m: number[][] = Array.from({ length: n }, () => Array<number>(n).fill(0));
+  for (let i = 0; i < n; i++)
+    for (let j = i; j < n; j++) {
+      m[i]![j] = winRate({ traits: BUILDS[i]![1] }, 0, { traits: BUILDS[j]![1] });
+      if (j > i) m[j]![i] = 1 - m[i]![j]!;
+    }
+  console.log('\n流派對流派(同等級,不含連鎖):列是 A 隊,欄是 B 隊,數字是 A 隊勝率');
+  console.log(`A \\ B | ${BUILDS.map(([name]) => name.slice(0, 2)).join(' | ')} | 對其他流派平均 | 對不帶的`);
+  for (let i = 0; i < n; i++) {
+    const others = m[i]!.filter((_, j) => j !== i);
+    console.log(`${BUILDS[i]![0]} | ${m[i]!.map(pct).join(' | ')} | ${pct(mean(others))} | ${pct(winRate({ traits: BUILDS[i]![1] }))}`);
+  }
+}

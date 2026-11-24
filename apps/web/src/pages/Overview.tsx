@@ -3,7 +3,7 @@ import { ATTRS, ATTR_HINTS, ATTR_NAMES, SLOTS, SLOT_NAMES, type Item, type Slot 
 import { api, type CharacterView, type InventoryView, type ItemsView } from '../api';
 import { Avatar, Scene, SlotIcon } from '../components/Art';
 import { ItemCard } from '../components/ItemCard';
-import { DailyBanner, FeedPanel } from './Social';
+import { DailyBanner, FeedPanel, HintPanel } from './Social';
 import { formatDuration, useAction, useGame, useTick } from '../game';
 
 const BOON_TEXT: Record<string, string> = { boon_exp: '經驗', boon_gold: '金幣', boon_drop: '掉寶' };
@@ -57,6 +57,7 @@ export function Overview() {
     <div>
       <Scene kind="gate" title={`${char.city.name}城門`} />
       <DailyBanner />
+      <HintPanel />
       <FeedPanel />
       <div className="profile">
         <section className="panel info">

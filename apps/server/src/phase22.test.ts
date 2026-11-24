@@ -373,3 +373,70 @@ describe('三國人生的成就', () => {
     expect(claim.status).toBe(200);
   });
 });
+
+describe('下一步建議', () => {
+  const hints = async (p: Player) => ((await p.call('GET', '/api/hints')).json.hints as Array<{ id: string; text: string; link: string }>);
+  const ids = async (p: Player) => (await hints(p)).map((h) => h.id);
+
+  it('新角色:提醒簽到;每一條都有文字與連結;最多六條', async () => {
+    const w = await world();
+    const a = await w.join('甲君');
+    const hs = await hints(a);
+    expect(hs.map((h) => h.id)).toContain('daily');
+    for (const h of hs) {
+      expect(h.text.length).toBeGreaterThan(0);
+      expect(h.link).toMatch(/^#\//);
+    }
+    expect(hs.length).toBeLessThanOrEqual(6);
+    await a.call('POST', '/api/daily/claim');
+    expect(await ids(a)).not.toContain('daily');
+  });
+
+  it('可以選職業、可以拜師、有空的特技槽、名將可助陣、門生可出師時各有一條;做完就消失', async () => {
+    const w = await world();
+    const a = await w.join('甲君');
+    goto(w, 185, 1);
+    await a.call('POST', '/api/daily/claim');
+    w.built.db.prepare('UPDATE characters SET level = 30, exp = 0, hp = 99999, hp_updated_at = ?, exp_points = 0, exp_points_updated_at = ? WHERE id = ?').run(w.clock.t, w.clock.t, a.id);
+    expect(await ids(a)).toContain('class');
+    await a.call('POST', '/api/skills/class', { classId: 'wu' });
+    const afterClass = await ids(a);
+    expect(afterClass).not.toContain('class');
+    expect(afterClass).toContain('skill_points');
+
+    // 盧植教「運籌」,條件是 30 級;交情到相熟就能拜師
+    setBond(w, a, 'luzhi', TIER2);
+    expect(await ids(a)).toContain('learn');
+    expect((await a.call('POST', '/api/traits/learn', { figureId: 'luzhi' })).status).toBe(200);
+    expect(await ids(a)).not.toContain('learn');
+
+    // 知交可以助陣;進了關隘(請了他)就不再提醒
+    setBond(w, a, 'luzhi', TIER3);
+    const withAssist = await hints(a);
+    expect(withAssist.find((h) => h.id === 'assist')?.text).toContain('盧植');
+    expect((await a.call('POST', '/api/dungeons/enter', { dungeonId: 'cao_tomb', tier: 0, assistFigureId: 'luzhi' })).status).toBe(200);
+    expect(await ids(a)).not.toContain('assist');
+    await a.call('POST', '/api/dungeons/abandon');
+
+    // 門生學成
+    const pid = w.built.prospects.grant(a.id)!;
+    expect(await ids(a)).toContain('prospect_found');
+    await train(a, pid, 'dps', null);
+    expect(await ids(a)).not.toContain('prospect_found');
+    w.clock.t += gameHours(w, P.trainHours) + 1000;
+    expect(await ids(a)).toContain('prospect_ready');
+    await finish(a, pid);
+    expect(await ids(a)).not.toContain('prospect_ready');
+  });
+
+  it('學過但沒裝上的特技加上空槽:提醒去裝', async () => {
+    const w = await world();
+    const a = await w.join('甲君');
+    w.built.db.prepare('UPDATE characters SET level = 20 WHERE id = ?').run(a.id);
+    expect(await ids(a)).not.toContain('trait_slot');
+    w.built.db.prepare("INSERT INTO character_traits (character_id, trait_id, source_figure, learned_at, slot) VALUES (?, 'tr_plan', 'luzhi', 0, NULL)").run(a.id);
+    expect(await ids(a)).toContain('trait_slot');
+    expect((await a.call('POST', '/api/traits/equip', { slot: 1, traitId: 'tr_plan' })).status).toBe(200);
+    expect(await ids(a)).not.toContain('trait_slot');
+  });
+});

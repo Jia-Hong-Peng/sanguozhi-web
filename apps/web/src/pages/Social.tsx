@@ -401,6 +401,26 @@ export function DailyBanner() {
 }
 
 /* ───────── 江湖傳聞(總覽) ───────── */
+/** 下一步建議:各系統現在可以做、但容易漏掉的事。沒有建議時不顯示。 */
+export function HintPanel() {
+  const { data, load } = useLoad<{ hints: Array<{ id: string; text: string; link: string }> }>('/api/hints');
+  useEffect(() => {
+    const t = setInterval(() => void load(), 60_000);
+    return () => clearInterval(t);
+  }, [load]);
+  if (!data || data.hints.length === 0) return null;
+  return (
+    <section className="panel">
+      <h3 style={{ marginTop: 0 }}>接下來可以做的事</h3>
+      <ul className="small feed">
+        {data.hints.map((h) => (
+          <li key={h.id}>{h.text} <a href={h.link}>前往</a></li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 export function FeedPanel() {
   const { data, load } = useLoad<FeedView>('/api/feed?limit=8');
   useTick(30_000);

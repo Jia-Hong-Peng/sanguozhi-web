@@ -403,4 +403,5 @@ function runCombat(input: CombatInput): CombatResult;
   - 第三批完善(BALANCING §31):兩座新關隘與兩把神器(資料在 `dungeons.ts`、`items.ts`、`recipes.ts`);`mercenary.roles.support` 與 `mercSkillOrder.support` 調整;`dungeons.ts` 模擬多了 `PARTY=<四個職位>`,預設 `MAX_LEVEL` 改成 44。
   - 職業被動多了 `taken`(受到的傷害減少):`ClassService.decorate` 與模擬的 `skilledPlayer` 把它放進 `unit.fx`;`applyTraits` 改成和既有的 `fx` 合併而不是蓋掉。
   - 三國人生的成就:`AchievementMetric` 多了 `traits`、`pupils`、`close_bonds`、`assists`、`dungeon_kinds`,全部在 `AchievementService.sync` 裡由資料表算出來(不另外發事件)。`scripts/smoke.mjs` 多了 10 項(市集參考價、奇策、五座關隘與助陣、名將錄、拔擢、成就、戰報清單),共 48 項。
-  - 測試共 536 個(以下是 519 個時的說明)(新增 `rules29.test.ts`:先攻的隨機量、增益不疊加)。
+  - 下一步建議:`app.ts` 的 `hintsFor(characterId)` 組合各服務既有的查詢(總覽、拔擢、劇情與酒館任務、成就、兵法、名將錄、關隘),回傳 `{ id, text, link }[]`;`GET /api/hints`;前端 `Social.tsx` 的 `HintPanel` 放在總覽頁。設計文件候補清單裡的「部將提案」(引導)用這個方式做掉。
+  - 測試共 539 個(以下是 519 個時的說明)(新增 `rules29.test.ts`:先攻的隨機量、增益不疊加)。

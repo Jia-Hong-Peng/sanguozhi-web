@@ -359,6 +359,47 @@ export async function buildApp(opts: AppOptions): Promise<BuiltApp> {
     return { ...v, figures: v.figures.map((f) => ({ ...f, trait: traitSvc.ofFigure(id, f.id), pupils: pupils.get(f.id) ?? 0 })), traits: traitSvc.view(id) };
   };
   app.get('/api/bonds', async (req) => bondsView(charId(req)));
+
+  /**
+   * 下一步建議:把各系統「現在可以做、但容易漏掉」的事整理成一張清單,給總覽頁顯示。
+   * 只讀資料、不改任何東西;每一條附上要去的頁面。最多回傳 HINT_MAX 條,前面的比較急。
+   */
+  const HINT_MAX = 6;
+  const hintsFor = (id: string): Array<{ id: string; text: string; link: string }> => {
+    const out: Array<{ id: string; text: string; link: string }> = [];
+    const add = (hid: string, text: string, link: string) => out.push({ id: hid, text, link });
+    const me = game.getOverview(id);
+    if (me.dailyAvailable) add('daily', '今天還沒簽到。', '#/overview');
+    const pros = prospectSvc.view(id);
+    const ready = pros.prospects.filter((x) => x.status === 'training' && x.ready);
+    if (ready.length > 0) add('prospect_ready', `門生「${ready[0]!.name}」學成了,可以出師。`, '#/mercenaries');
+    const waiting = pros.prospects.filter((x) => x.status === 'found');
+    if (waiting.length > 0 && !pros.prospects.some((x) => x.status === 'training')) add('prospect_found', `有 ${waiting.length} 名可造之材還沒開始培養。`, '#/mercenaries');
+    const sq = story.list(id).quests.filter((q) => q.state === 'ready');
+    if (sq.length > 0) add('story_ready', `劇情任務「${sq[0]!.title}」可以回報領獎。`, '#/story');
+    const tq = questSvc.list(id).quests.filter((q) => q.state === 'ready');
+    if (tq.length > 0) add('quest_ready', `酒館任務「${tq[0]!.title}」可以回去領獎。`, '#/tavern');
+    const un = achieve.list(id).unclaimed;
+    if (un > 0) add('achievements', `有 ${un} 個成就可以領獎。`, '#/achievements');
+    if (me.mailCount > 0) add('mail', `郵箱有 ${me.mailCount} 封信還沒領。`, '#/mailbox');
+    const cls = classSvc.view(id);
+    if (!cls.class && cls.classes.some((c) => c.tier === 0 && c.canChoose)) add('class', '你可以選擇本職了,選了才能學技能。', '#/skills');
+    else if (cls.class && cls.classes.some((c) => c.tier === 1 && c.canChoose)) add('class_up', '你可以轉職成進階職業了。', '#/skills');
+    if (cls.class && cls.points.left > 0) add('skill_points', `還有 ${cls.points.left} 點技能點沒有用。`, '#/skills');
+    const bv = bondsView(id);
+    const teach = bv.figures.filter((f) => f.trait?.canLearn);
+    if (teach.length > 0) add('learn', `可以向${teach[0]!.name}拜師,學「${teach[0]!.trait!.name}」。`, '#/bonds');
+    const emptySlot = bv.traits.slots.some((x) => x.open && !x.traitId);
+    if (emptySlot && bv.traits.learned.some((t) => t.slot === null)) add('trait_slot', '有空的特技槽,而且你有學過但沒裝上的特技。', '#/bonds');
+    const dg = dungeonSvc.list(id);
+    const free = dg.assists.filter((x) => x.busyUntil === 0);
+    if (!dg.run && free.length > 0) add('assist', `${free[0]!.name}有空,闖關隘時可以請他助陣。`, '#/dungeons');
+    const fresh = dg.dungeons.filter((d) => !d.locked && d.completions === 0 && d.attempts === 0);
+    if (!dg.run && fresh.length > 0) add('dungeon_new', `關隘「${fresh.at(-1)!.name}」已經開放,你還沒去過。`, '#/dungeons');
+    if (me.points.action.current >= me.points.action.max) add('ap_full', '行動力滿了,再不用就浪費了。', '#/expedition');
+    return out.slice(0, HINT_MAX);
+  };
+  app.get('/api/hints', async (req) => ({ hints: hintsFor(charId(req)) }));
   app.get('/api/prospects', async (req) => prospectSvc.view(charId(req)));
   app.post('/api/prospects/:id/train', async (req) => {
     const b = body(req);

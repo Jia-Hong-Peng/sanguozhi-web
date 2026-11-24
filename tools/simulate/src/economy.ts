@@ -25,7 +25,7 @@ import {
   hpPerHour,
   type BalanceConfig,
 } from '@sgz/core';
-import { balance as base, encounters as encounterDefs, traits as traitDefs } from '@sgz/data';
+import { balance as base, dungeons as dungeonDefs, encounters as encounterDefs, traits as traitDefs } from '@sgz/data';
 import { growth, mean, std, winStats } from './lib';
 
 const DAYS = Number(process.argv[2] ?? 60);
@@ -79,6 +79,8 @@ const GOV_MERIT = mean(Object.values(cfg.strategy.contribution)); // 各內政�
 const DUNGEON_STAGE_WIN = 0.85; // 單關勝率(npm run dungeons 的校準值大致落在這附近)
 const DUNGEON_STAGES = 5;
 const DUNGEON_STAGE_HP = 0.12; // 每關玩家損失的生命比例(五關共六成)
+// 接受試煉時通關的機率相對於平常的比例(BALANCING §32:最低等級 18–26% 對 56%,高 4 級 71–79% 對 91%,取中間)
+const TRIAL_CLEAR = 0.6;
 const DUNGEON_START_HP = 0.8; // 出發前補到這個比例
 const DUNGEON_MIN_HP = 0.15; // 低於這個比例就不能再打下一關
 const DUNGEON_EXP_MULT = 2.2; // 關隘各關經驗與金幣約為同級出征的倍數(取各關平均)
@@ -100,6 +102,8 @@ interface Result {
   mile: Record<string, number | null>;
   /** 累計:勝場、首領、通關關隘、名望、期望發現的可造之材 */
   life: { wins: number; bosses: number; dungeons: number; fame: number; prospects: number };
+  /** 玉石收入(整段期間):關隘通關、關隘首次通關、每週試煉、簽到 */
+  jade: { clear: number; first: number; trial: number; daily: number };
   /** 交情:各種情況下第幾天到相識、拜師與名師(第 2 階)、知交 */
   bond: Record<string, Array<number | null>>;
 }
@@ -167,7 +171,10 @@ function play(habit: Habit, style: (typeof STYLES)[number], seed: number): Resul
     mile: Object.fromEntries(MILES.map((m) => [m.key, null])),
     life: { wins: 0, bosses: 0, dungeons: 0, fame: 0, prospects: 0 },
     bond: Object.fromEntries(BOND_TRACKS.map((t) => [t.key, [null, null, null]])),
+    jade: { clear: 0, first: 0, trial: 0, daily: 0 },
   };
+  const firstCleared = new Set<string>();
+  let trialWeek = -1;
   const life = res.life;
   const bonds = BOND_TRACKS.map((t) => ({ t, figs: Array.from({ length: t.split }, () => ({ points: 0, day: -1, gain: 0 })), turn: 0 }));
   let sparDay = -1;
@@ -210,6 +217,8 @@ function play(habit: Habit, style: (typeof STYLES)[number], seed: number): Resul
 
     if (h % Math.max(1, Math.round(sessionEvery)) !== 0) continue;
     // ---- 一次上線
+    // 簽到的玉石:連續簽到每 jadeEvery 天給一次(假設每天都簽)
+    if (h % 24 === 0 && (Math.floor(h / 24) + 1) % cfg.daily.jadeEvery === 0) res.jade.daily += cfg.daily.jadeAmount;
     // 0) 交情:和目標人物切磋一次
     {
       const gday = Math.floor((h * SPEED) / 24);
@@ -320,6 +329,21 @@ function play(habit: Habit, style: (typeof STYLES)[number], seed: number): Resul
               addMerit(M.dungeonClear + M.bossKill, 'dungeon');
               life.dungeons++;
               life.bosses++;
+              // 玉石:打等級到得了的最後一座關隘。每週試煉:這一週還沒過的話,以 TRIAL_CLEAR 的機率算通過(試煉比平常難)
+              const open = dungeonDefs.filter((d) => level >= d.minLevel);
+              const dd = open.at(-1);
+              if (dd) {
+                res.jade.clear += dd.reward.jade;
+                if (!firstCleared.has(dd.id)) {
+                  firstCleared.add(dd.id);
+                  res.jade.first += dd.firstClear.jade;
+                }
+                const wk = Math.floor((h * SPEED) / 24 / cfg.trial.weekDays);
+                if (wk !== trialWeek && rng.chance(TRIAL_CLEAR)) {
+                  trialWeek = wk;
+                  res.jade.trial += cfg.trial.jadeBase + cfg.trial.jadePerDungeon * dungeonDefs.indexOf(dd);
+                }
+              }
               life.fame += DUNGEON_FAME;
               life.prospects += cfg.prospects.find.dungeon + cfg.prospects.find.boss;
             }
@@ -429,4 +453,16 @@ console.log('\n=== 結論用的對照:每點行動力的產出 ===');
   console.log(`每次上線切磋一次(勝負各半);每位人物每個遊戲日最多 +${B.dailyCap}。理論最快:${Math.ceil(B.tiers[1]! / B.dailyCap)} 個遊戲日到第 2 階、${Math.ceil(B.tiers[2]! / B.dailyCap)} 個遊戲日到知交(一個遊戲日 = ${(24 / SPEED).toFixed(1)} 小時)。`);
   console.log(`情況 | ${cols.map(({ st, h }) => `${st.name}·每天 ${h.sessions} 次`).join(' | ')}`);
   for (const t of BOND_TRACKS) console.log(`${t.key} | ${all.map((rs) => [0, 1, 2].map((i) => med(rs.map((r) => r.bond[t.key]![i]!))).join(' / ')).join(' | ')}`);
+}
+
+// ---------------------------------------------------------------- 玉石
+{
+  console.log('\n=== 玉石收入:每 7 天平均(關隘通關 / 首次通關 / 每週試煉 / 簽到 = 合計;試煉佔比)===');
+  console.log('沒有算:任務、成就、劇情任務的玉石。試煉假設每週都接、通關機率是平常的六成。');
+  for (const st of STYLES) for (const hb of HABITS) {
+    const rs = Array.from({ length: SEEDS }, (_, i) => play(hb, st, i + 1));
+    const wk = (k: keyof Result['jade']) => (mean(rs.map((r) => r.jade[k])) / DAYS) * 7;
+    const tot = wk('clear') + wk('first') + wk('trial') + wk('daily');
+    console.log(`${st.name}·每天 ${hb.sessions} 次 | ${wk('clear').toFixed(1)} / ${wk('first').toFixed(1)} / ${wk('trial').toFixed(1)} / ${wk('daily').toFixed(1)} = ${tot.toFixed(1)} | ${tot > 0 ? Math.round((wk('trial') / tot) * 100) : 0}%`);
+  }
 }

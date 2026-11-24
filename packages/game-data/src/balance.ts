@@ -93,6 +93,7 @@ export const balance: BalanceConfig = {
       large: { pct: 1, priceMult: 1.6 },
     },
     buff: { minutes: 60, amountBase: 3, amountPerLevel: 0.6, priceMult: 1.2 },
+    boon: { minutes: 60, pct: { exp: 10, gold: 10, drop: 15 }, priceMult: 2 },
     stackMax: 99,
   },
   travel: { goldPerHop: 8, goldPerLevel: 1, minutesPerHop: 10 },
@@ -244,6 +245,7 @@ export const balance: BalanceConfig = {
     cooldownHours: 24,
     resetHours: 48,
   },
+  assist: { tier: 3, cooldownDays: 3, gear: { hp: 1.5, dmg: 1.45, armor: 2.2 } },
   guildWar: { teamMax: 5, cooldownHours: 4, shieldHours: 1, goldFights: 4, fame: 3, contribution: 24, rewardCooldownHours: 24, rewardsPerPerson: 3, npcGear: { hp: 1.05, dmg: 1.05, armor: 1.2 } },
   skills: {
     sp: { base: 10, perLevel: 1.2, perInt: 0.2 },
@@ -263,6 +265,7 @@ export const balance: BalanceConfig = {
     healPct: 0.1,
     initiativeJitter: 0.2,
     stackBuffs: false,
+    healRepeat: 0.7,
     buffEvery: 3,
     buffRounds: 3,
     buffPct: 0.15,

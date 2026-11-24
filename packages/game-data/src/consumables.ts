@@ -19,6 +19,9 @@ export const consumables: ConsumableDef[] = [
   buff('buff_con', '固元丹', 'con', '固本培元,筋骨更結實。'),
   buff('buff_cha', '醉月酒', 'cha', '酒酣耳熱,氣勢逼人。'),
   buff('buff_int', '安神茶', 'int', '心神安定,思慮清明。'),
+  { kind: 'boon_exp', name: '兵書摘要', description: '出戰前翻一遍前人的心得,打完記得比較牢。', type: 'boon', boon: 'exp' },
+  { kind: 'boon_gold', name: '行商路引', description: '有了路引,戰利品能賣到比較好的價錢。', type: 'boon', boon: 'gold' },
+  { kind: 'boon_drop', name: '尋寶圖', description: '照著圖上的記號找,比較容易翻到好東西。', type: 'boon', boon: 'drop' },
 ];
 
 export const consumableByKind = new Map(consumables.map((c) => [c.kind, c]));

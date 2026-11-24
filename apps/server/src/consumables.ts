@@ -1,4 +1,4 @@
-import { buffAmount, consumablePrice, healAmount, type Attr } from '@sgz/core';
+import { BOON_NAMES, boonKey, buffAmount, consumablePrice, healAmount, type Attr } from '@sgz/core';
 import { consumableByKind, consumables } from '@sgz/data';
 import { GameError } from './errors';
 import type { Game } from './game';
@@ -29,7 +29,9 @@ export class ConsumableService {
         effectText:
           c.type === 'heal'
             ? `回復 ${healAmount(c, live.max, this.g.cfg)} 點生命`
-            : `${buffAmount(r.level, this.g.cfg)} 點,持續 ${this.g.cfg.consumables.buff.minutes} 分鐘`,
+            : c.type === 'boon'
+              ? `出征、擂台、關隘的${BOON_NAMES[c.boon]} +${this.g.cfg.consumables.boon.pct[c.boon]}%,持續 ${this.g.cfg.consumables.boon.minutes} 分鐘`
+              : `${buffAmount(r.level, this.g.cfg)} 點,持續 ${this.g.cfg.consumables.buff.minutes} 分鐘`,
       })),
       effects: live.effects.map((e) => ({ attr: e.attr, amount: e.amount, expiresAt: e.expiresAt })),
     };
@@ -60,6 +62,12 @@ export class ConsumableService {
         const hp = Math.min(live.max, live.hp.hp + healAmount(def, live.max, this.g.cfg));
         this.g.db.prepare('UPDATE characters SET hp = ?, hp_updated_at = ?, exp_points = ?, exp_points_updated_at = ? WHERE id = ?')
           .run(hp, now, live.ap.points, live.ap.updatedAt, characterId);
+      } else if (def.type === 'boon') {
+        const B = this.g.cfg.consumables.boon;
+        const expires = now + Math.round((B.minutes * 60_000) / Math.max(0.0001, this.g.cfg.gameSpeed));
+        this.g.db
+          .prepare('INSERT INTO effects (character_id, attr, amount, expires_at) VALUES (?, ?, ?, ?) ON CONFLICT(character_id, attr) DO UPDATE SET amount = excluded.amount, expires_at = excluded.expires_at')
+          .run(characterId, boonKey(def.boon), B.pct[def.boon], expires);
       } else {
         this.g.settleVitals(characterId);
         const expires = now + Math.round((this.g.cfg.consumables.buff.minutes * 60_000) / Math.max(0.0001, this.g.cfg.gameSpeed));

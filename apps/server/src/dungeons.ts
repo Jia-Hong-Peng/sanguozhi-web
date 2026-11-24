@@ -24,6 +24,7 @@ import { GameError } from './errors';
 import type { Game } from './game';
 import type { MercenaryService } from './mercenaries';
 import type { ClassService } from './classes';
+import { ASSIST_PREFIX, isAssist, type AssistService } from './assist';
 
 type Row = Record<string, any>;
 
@@ -45,6 +46,9 @@ export class DungeonService {
     private readonly mercs: MercenaryService,
     private readonly classes: ClassService,
   ) {}
+
+  /** 助陣:請知交的名將陪闖一趟關隘。由 app 接上;沒接就不能請 */
+  assist: AssistService | null = null;
 
   private loadRun(characterId: string): RunRow | null {
     const r = this.g.db.prepare('SELECT * FROM dungeon_runs WHERE character_id = ?').get(characterId) as Row | undefined;
@@ -76,9 +80,14 @@ export class DungeonService {
       tierName: this.g.cfg.dungeon.tiers[run.tier]?.name ?? '普通',
       priority: run.priority,
       party: run.party.map((p) => {
+        if (isAssist(p.mercId)) {
+          const u = this.assist?.unit(characterId, p.mercId.slice(ASSIST_PREFIX.length), this.g.loadChar(characterId).level as number, p.hp);
+          const role = u?.role ?? 'dps';
+          return { mercId: p.mercId, name: u?.name ?? '?', role, roleName: ROLE_NAMES[role], level: u?.level ?? 0, hp: p.hp, maxHp: u?.maxHp ?? p.hp, assist: true };
+        }
         const m = roster.get(p.mercId)!;
         const u = buildMercenaryUnit(m, equipment.get(m.id) ?? {}, this.g.cfg);
-        return { mercId: m.id, name: m.name, role: m.role, roleName: ROLE_NAMES[m.role], level: m.level, hp: p.hp, maxHp: u.maxHp };
+        return { mercId: m.id, name: m.name, role: m.role, roleName: ROLE_NAMES[m.role], level: m.level, hp: p.hp, maxHp: u.maxHp, assist: false };
       }),
       nextEnemies: stage.enemies.map((x) => ({ name: x.name, art: x.art, role: x.role, roleName: ROLE_NAMES[x.role], ability: x.ability ?? null })),
     };
@@ -94,6 +103,8 @@ export class DungeonService {
       points: { current: live.ap.points, max: this.g.cfg.points.action.max, cost: this.g.cfg.points.dungeonStageCost },
       minHp: Math.ceil(live.max * this.g.cfg.hp.minFightPct),
       run: run ? this.runView(dungeonById.get(run.dungeon_id)!, run, characterId) : null,
+      assists: this.assist ? this.assist.list(characterId) : [],
+      assistRules: this.assist ? this.assist.rules() : null,
       dungeons: dungeons.map((d) => {
         const p = this.progress(characterId, d.id);
         return {
@@ -118,7 +129,7 @@ export class DungeonService {
     };
   }
 
-  enter(characterId: string, dungeonId: string, mercIds: string[], priority: string, tierRaw: number, key?: string) {
+  enter(characterId: string, dungeonId: string, mercIds: string[], priority: string, tierRaw: number, key?: string, assistId?: string) {
     const tier = Math.floor(Number(tierRaw) || 0);
     if (tier < 0 || tier >= this.g.cfg.dungeon.tiers.length) throw new GameError('BAD_TIER', '未知的難度');
     const d = dungeonById.get(dungeonId);
@@ -134,7 +145,8 @@ export class DungeonService {
       if (this.loadRun(characterId)) throw new GameError('RUN_ACTIVE', '你已經在一個關隘裡了,先打完或放棄');
       const ids = [...new Set(mercIds)];
       if (ids.length !== mercIds.length) throw new GameError('DUPLICATE', '同一名部將不能重複');
-      if (ids.length > cfg.mercenary.maxParty) throw new GameError('PARTY_FULL', `最多帶 ${cfg.mercenary.maxParty} 名部將`);
+      // 助陣的名將佔一個部將的位置
+      if (ids.length + (assistId ? 1 : 0) > cfg.mercenary.maxParty) throw new GameError('PARTY_FULL', `最多帶 ${cfg.mercenary.maxParty} 名部將(助陣的名將也算一名)`);
       const roster = new Map(this.mercs.loadMercs(characterId).map((m) => [m.id, m]));
       const equipment = this.mercs.mercEquipment(characterId);
       const party = ids.map((id) => {
@@ -142,6 +154,11 @@ export class DungeonService {
         if (!m) throw new GameError('NOT_FOUND', '找不到這名部將', 404);
         return { mercId: id, hp: buildMercenaryUnit(m, equipment.get(id) ?? {}, cfg).maxHp };
       });
+      if (assistId) {
+        if (!this.assist) throw new GameError('NOT_FOUND', '找不到這位人物', 404);
+        this.assist.take(characterId, assistId);
+        party.push({ mercId: `${ASSIST_PREFIX}${assistId}`, hp: this.assist.unit(characterId, assistId, r.level as number)!.maxHp });
+      }
       const level = clamp(r.level, d.minLevel, d.minLevel + cfg.dungeon.levelSpan);
       this.g.db
         .prepare('INSERT INTO dungeon_runs (character_id, dungeon_id, stage, level, priority, party, started_at, tier) VALUES (?, ?, 0, ?, ?, ?, ?, ?)')
@@ -198,6 +215,11 @@ export class DungeonService {
       const hpBefore = playerCombatant.hp!;
       const allies: PartyUnit[] = [this.classes.playerUnit(characterId, toPartyUnit(playerCombatant, 'dps', run.priority, hpBefore))];
       for (const p of run.party) {
+        if (isAssist(p.mercId)) {
+          const u = this.assist?.unit(characterId, p.mercId.slice(ASSIST_PREFIX.length), r.level as number, p.hp);
+          if (u) allies.push(u);
+          continue;
+        }
         const m = roster.get(p.mercId);
         if (!m) continue;
         allies.push(this.classes.mercUnit(m, buildMercenaryUnit(m, equipment.get(m.id) ?? {}, cfg, p.hp), characterId));
@@ -263,7 +285,7 @@ export class DungeonService {
         const g = this.g.award(characterId, { exp, gold, fame, jade });
         Object.assign(rewards, { exp, gold, fame, jade, levelsGained: g.levelsGained, newLevel: g.level });
         // 部將分得經驗
-        for (const p of run.party) this.mercs.grantExp(characterId, p.mercId, Math.round(exp * cfg.mercenary.expShare), this.g.loadChar(characterId).level);
+        for (const p of run.party.filter((x) => !isAssist(x.mercId))) this.mercs.grantExp(characterId, p.mercId, Math.round(exp * cfg.mercenary.expShare), this.g.loadChar(characterId).level);
         this.g.events.emit({ type: 'BattleWon', characterId, source: 'dungeon' });
         if (stage.boss) this.g.events.emit({ type: 'MonsterDefeated', characterId, enemyId: `${d.id}:boss`, boss: true });
         nextStage = run.stage + 1;

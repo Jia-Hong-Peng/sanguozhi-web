@@ -51,7 +51,7 @@ export interface RunView {
   tier: number;
   tierName: string;
   priority: TargetPriority;
-  party: Array<{ mercId: string; name: string; role: Role; roleName: string; level: number; hp: number; maxHp: number }>;
+  party: Array<{ mercId: string; name: string; role: Role; roleName: string; level: number; hp: number; maxHp: number; assist?: boolean }>;
   nextEnemies: DungeonEnemyPreview[];
 }
 
@@ -76,6 +76,9 @@ export interface DungeonsView {
   minHp: number;
   run: RunView | null;
   dungeons: DungeonInfo[];
+  /** 助陣:可以請的名將(知交、還在場)與各自什麼時候有空 */
+  assists?: Array<{ id: string; name: string; grade: string; gradeName: string; role: Role; roleName: string; trait: { name: string; effect: string } | null; busyUntil: number }>;
+  assistRules?: { tierName: string; cooldownDays: number } | null;
 }
 
 export interface PartyUnitInfo {

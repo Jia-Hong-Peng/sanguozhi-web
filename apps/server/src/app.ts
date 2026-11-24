@@ -33,6 +33,7 @@ import { EncounterService } from './encounters';
 import { ChronicleService } from './chronicle';
 import { TraitService } from './traits';
 import { ProspectService } from './prospects';
+import { AssistService } from './assist';
 import { IntrigueService } from './intrigue';
 import { StrategyService } from './strategy';
 import { WarService } from './war';
@@ -98,6 +99,7 @@ export async function buildApp(opts: AppOptions): Promise<BuiltApp> {
   const chronicle = new ChronicleService(game);
   const bonds = new BondService(game, history);
   const traitSvc = new TraitService(game, bonds);
+  dungeonSvc.assist = new AssistService(game, bonds, classSvc);
   classSvc.traits = traitSvc;
   const prospectSvc = new ProspectService(game, bonds);
   classSvc.schools = prospectSvc;
@@ -242,7 +244,8 @@ export async function buildApp(opts: AppOptions): Promise<BuiltApp> {
   app.post('/api/dungeons/enter', async (req) => {
     const b = body(req);
     const ids = Array.isArray(b.mercIds) ? b.mercIds.map(String) : [];
-    return dungeonSvc.enter(charId(req), String(b.dungeonId ?? ''), ids, String(b.priority ?? 'weakest'), Number(b.tier ?? 0), idem(req));
+    const assist = typeof b.assistFigureId === 'string' && b.assistFigureId ? b.assistFigureId : undefined;
+    return dungeonSvc.enter(charId(req), String(b.dungeonId ?? ''), ids, String(b.priority ?? 'weakest'), Number(b.tier ?? 0), idem(req), assist);
   });
   app.post('/api/dungeons/fight', async (req) => dungeonSvc.fight(charId(req), idem(req)));
   app.post('/api/dungeons/abandon', async (req) => dungeonSvc.abandon(charId(req), idem(req)));

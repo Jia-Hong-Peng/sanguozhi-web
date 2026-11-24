@@ -22,6 +22,8 @@ interface Browse {
   listings: Listing[];
   maxListings: number;
   feePct: number;
+  /** 每種材料的參考價:公道單價、最近成交的平均單價、目前最低的上架單價 */
+  reference?: Record<MaterialKind, { fair: number; recent: number | null; recentCount: number; lowest: number | null }>;
 }
 interface Mine {
   listings: Listing[];
@@ -84,6 +86,17 @@ export function Market() {
         {loadError && <div className="error">{loadError}</div>}
         {note && <div className="notice-travel">{note}</div>}
 
+        {data?.reference && (
+          <table className="table">
+            <thead><tr><th>參考單價</th>{MATERIALS.map((m) => <th key={m}>{MATERIAL_NAMES[m]}</th>)}</tr></thead>
+            <tbody>
+              <tr><td>公道價(NPC 商人的基準)</td>{MATERIALS.map((m) => <td key={m}>{data.reference![m].fair}</td>)}</tr>
+              <tr><td>最近成交的平均</td>{MATERIALS.map((m) => <td key={m}>{data.reference![m].recent ?? '還沒有成交'}</td>)}</tr>
+              <tr><td>目前最低的上架</td>{MATERIALS.map((m) => <td key={m}>{data.reference![m].lowest ?? '沒有人在賣'}</td>)}</tr>
+            </tbody>
+          </table>
+        )}
+
         <h3>上架材料</h3>
         <div className="row">
           <label className="inline">材料<select value={sellKind} onChange={(e) => setSellKind(e.target.value as MaterialKind)}>
@@ -92,7 +105,7 @@ export function Market() {
           <label className="inline">數量<input className="num" value={qty} onChange={(e) => setQty(e.target.value)} /></label>
           <label className="inline">總價<input className="num" value={price} onChange={(e) => setPrice(e.target.value)} placeholder="金幣" /></label>
           <button className="btn primary" disabled={busy || !(qtyN >= 1) || qtyN > owned || !(priceN >= 1)} onClick={() => void run(() => api<{ character: CharacterView }>('POST', '/api/market', { kind: sellKind, qty: qtyN, price: priceN })).then((r) => after(r, '上架成功。'))}>上架</button>
-          <span className="muted small">持有 {owned}</span>
+          <span className="muted small">持有 {owned}{qtyN >= 1 && priceN >= 1 ? ` · 單價 ${Math.round((priceN / qtyN) * 100) / 100}` : ''}{data?.reference ? `(公道價 ${data.reference[sellKind].fair})` : ''}</span>
         </div>
 
         <h3>我的上架({mine?.listings.length ?? 0} / {mine?.maxListings ?? 10})</h3>

@@ -108,6 +108,8 @@ export interface BalanceConfig {
     /** 藥品價格 = (goldBase + goldPerLevel × 玩家等級) × priceMult */
     heal: Record<'small' | 'medium' | 'large', { pct: number; priceMult: number }>;
     buff: { minutes: number; amountBase: number; amountPerLevel: number; priceMult: number };
+    /** 奇策:持續時間、各種效果的百分比、價格倍率 */
+    boon: { minutes: number; pct: Record<'exp' | 'gold' | 'drop', number>; priceMult: number };
     stackMax: number;
   };
   travel: { goldPerHop: number; goldPerLevel: number; minutesPerHop: number };
@@ -280,6 +282,15 @@ export interface BalanceConfig {
     /** 超過這麼久沒簽到,連續天數歸零(小時) */
     resetHours: number;
   };
+  /** 助陣:請知交的名將陪闖一趟關隘 */
+  assist: {
+    /** 需要的交情階級 */
+    tier: number;
+    /** 同一位名將幫完一趟後,隔幾個遊戲日才能再請 */
+    cooldownDays: number;
+    /** 名將沒有玩家給的裝備,用這組係數代替 */
+    gear: { hp: number; dmg: number; armor: number };
+  };
   /** 勢力戰:小隊之間的隊伍戰 */
   guildWar: {
     teamMax: number;
@@ -329,6 +340,8 @@ export interface BalanceConfig {
     initiativeJitter: number;
     /** 同一種屬性的增益(減益)是否相乘疊加。false = 只取最強的一個 */
     stackBuffs: boolean;
+    /** 同一回合內,同一個人第二次以後被技能治療的效果倍率(1 = 不打折) */
+    healRepeat: number;
     buffEvery: number;
     buffRounds: number;
     buffPct: number;

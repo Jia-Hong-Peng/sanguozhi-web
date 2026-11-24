@@ -253,6 +253,31 @@ describe('藥鋪與道具', () => {
     expect((await ctx.call('POST', '/api/shops/alchemist/buy', { kind: 'heal_large', count: 1 })).json.error.code).toBe('NOT_ENOUGH_GOLD');
   });
 
+  it('奇策:藥鋪買得到;用了之後總覽列出效果,獎勵倍率提高,不影響屬性;過期就失效', async () => {
+    const ctx = await setup();
+    setChar(ctx, { gold: 1_000_000 });
+    const shop = (await ctx.call('GET', '/api/shops/alchemist')).json;
+    for (const k of ['boon_exp', 'boon_gold', 'boon_drop']) expect(shop.consumables.some((c: any) => c.kind === k), k).toBe(true);
+    const id = (await ctx.call('GET', '/api/character')).json.id as string;
+    const base = ctx.built.game.rewardMult(id);
+    const attrs0 = (await ctx.call('GET', '/api/character')).json.attributes;
+    await ctx.call('POST', '/api/shops/alchemist/buy', { kind: 'boon_exp', count: 1 });
+    await ctx.call('POST', '/api/shops/alchemist/buy', { kind: 'boon_drop', count: 1 });
+    const used = await ctx.call('POST', '/api/items/use', { kind: 'boon_exp' });
+    expect(used.status).toBe(200);
+    expect(used.json.character.effects).toEqual([{ attr: 'boon_exp', amount: balance.consumables.boon.pct.exp, expiresAt: expect.any(Number) }]);
+    expect(used.json.character.attributes).toEqual(attrs0);
+    await ctx.call('POST', '/api/items/use', { kind: 'boon_drop' });
+    const now = ctx.built.game.rewardMult(id);
+    expect(now.exp).toBeCloseTo(base.exp * (1 + balance.consumables.boon.pct.exp / 100));
+    expect(now.drop).toBeCloseTo(base.drop * (1 + balance.consumables.boon.pct.drop / 100));
+    expect(now.gold).toBeCloseTo(base.gold);
+    const text = (await ctx.call('GET', '/api/items')).json.items.find((i: any) => i.kind === 'boon_gold').effectText as string;
+    expect(text).toContain(`金幣 +${balance.consumables.boon.pct.gold}%`);
+    ctx.clock.t += (balance.consumables.boon.minutes + 1) * 60_000;
+    expect(ctx.built.game.rewardMult(id).exp).toBeCloseTo(base.exp);
+  });
+
   it('回復藥回復生命並消耗一個', async () => {
     const ctx = await setup();
     setChar(ctx, { gold: 100000, hp: 5 });

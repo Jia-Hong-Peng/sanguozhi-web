@@ -80,6 +80,8 @@ interface Status {
   dots: Timed[];
   hots: Timed[];
   stunUntil: number;
+  /** 這一回合已經被技能治療過(同一回合再被治療會打折) */
+  healedRound: number;
   tauntUntil: number;
 }
 
@@ -97,6 +99,7 @@ const newStatus = (): Status => ({
   dots: [],
   hots: [],
   stunUntil: 0,
+  healedRound: 0,
   tauntUntil: 0,
 });
 
@@ -367,8 +370,11 @@ export function runPartyCombat(input: PartyInput): PartyResult {
     if (friendly) {
       if (sk.heal) {
         for (const t of targets) {
-          const healed = Math.min(healAmount(u, t, sk.heal.pct), t.maxHp - t.hp);
+          // 同一回合第二次以後的技能治療打折:兩個治療同時補同一個人,不會是兩倍的效果
+          const again = t.st.healedRound === round && u.ref !== t.ref ? P.healRepeat : 1;
+          const healed = Math.min(Math.max(1, Math.round(healAmount(u, t, sk.heal.pct) * again)), t.maxHp - t.hp);
           t.hp += healed;
+          t.st.healedRound = round;
           push({ round, actor: u.ref, target: t.ref, kind: 'heal', heal: healed, targetHp: t.hp, skill: sk.id });
         }
       }
@@ -593,7 +599,7 @@ export function describePartyRounds(result: PartyResult, names: PartyNames, skil
         line = sk ? `${who}使出「${sk.name}」,${t}回復 ${e.heal} 點生命。` : e.actor.idx === e.target?.idx && e.actor.side === e.target?.side ? `${who}回復了 ${e.heal} 點生命。` : `${who}為${t}療傷,回復 ${e.heal} 點生命。`;
         break;
       case 'buff':
-        line = sk ? `${who}使出「${sk.name}」${t ? `,${t}` : ''}${sk.effect ? `的${statName(sk.effect.stat)}提高了` : sk.taunt ? ',吸引了敵人的注意' : ''}。` : `${who}鼓舞全軍士氣,傷害提高!`;
+        line = sk ? `${who}使出「${sk.name}」${sk.effect || t ? `,${t || '全隊'}` : ''}${sk.effect ? `的${statName(sk.effect.stat)}提高了` : sk.taunt ? ',吸引了敵人的注意' : ''}。` : `${who}鼓舞全軍士氣,傷害提高!`;
         break;
       case 'debuff':
         line = sk ? `${who}使出「${sk.name}」,${t}${sk.dot ? '身上開始持續受傷' : sk.effect ? `的${statName(sk.effect.stat)}下降了` : '受到影響'}。` : `${who}削弱了${t}。`;

@@ -57,6 +57,7 @@ function gear(level: number, rarity: 'common' | 'uncommon', seed: number): Equip
  *  SKILLS=<職業 id> 指定職業;SKILLS=mix 輪流用幾種代表性職業。 */
 /** GRADEW=55,33,10,2:部將資質照這組權重抽(庸才、良才、英才、奇才),用來比較酒館、自己帶、名師帶 */
 const GRADEW = process.env.GRADEW ? process.env.GRADEW.split(',').map(Number) : null;
+const ASSIST = process.env.ASSIST ? process.env.ASSIST.split(':') : null;
 const classFor = (seed: number) => (process.env.SKILLS === 'mix' ? ARCHETYPES[seed % ARCHETYPES.length]! : process.env.SKILLS!);
 
 function runDungeon(dIdx: number, playerLevel: number, snap: Snapshot, mode: Mode, seed: number) {
@@ -76,6 +77,19 @@ function runDungeon(dIdx: number, playerLevel: number, snap: Snapshot, mode: Mod
     const SK = !!process.env.SKILLS;
     const allies: PartyUnit[] = [SK && process.env.NO_PLAYER_SK !== '1' ? skilledPlayer(toPartyUnit(player, 'dps', 'weakest', playerHp), playerLevel, classFor(seed)) : toPartyUnit(player, 'dps', 'weakest', playerHp)];
     mercs.forEach((m, k) => {
+      // ASSIST=<職位>[:<資質>[:<特技 id>]]:把這個職位的部將換成助陣的名將——等級和玩家相同、沒有裝備但乘上 assist.gear、帶指定的特技
+      if (ASSIST && ASSIST[0] === m.role) {
+        const fig: Mercenary = { ...m, level: playerLevel, grade: (ASSIST[1] ?? 'S') as Mercenary['grade'] };
+        const b = buildMercenaryUnit(fig, {}, cfg);
+        const G = cfg.assist.gear;
+        const maxHp = Math.round(b.maxHp * G.hp);
+        if (i === 0) mercHp[k] = maxHp;
+        let u: PartyUnit = { ...b, maxHp, hp: Math.min(maxHp, mercHp[k]!), minDamage: Math.round(b.minDamage * G.dmg), maxDamage: Math.round(b.maxDamage * G.dmg), armor: Math.round(b.armor * G.armor) };
+        u = SK ? skilledMerc(u, m.role) : u;
+        const t = ASSIST[2] ? traitById.get(ASSIST[2]) : undefined;
+        allies.push(t ? applyTraits(u, t.fx) : u);
+        return;
+      }
       const u = buildMercenaryUnit(m, eq(m), cfg, mercHp[k]);
       allies.push(SK && process.env.NO_MERC_SK !== '1' && process.env.NO_ROLE !== m.role ? skilledMerc(u, m.role) : u);
     });

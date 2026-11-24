@@ -13,6 +13,7 @@ export function Dungeons() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [picked, setPicked] = useState<string[]>([]);
   const [priority, setPriority] = useState<TargetPriority>('weakest');
+  const [assist, setAssist] = useState('');
   const [open, setOpen] = useState<string | null>(null);
   const [tiers, setTiers] = useState<Record<string, number>>({});
   const { run, busy, error } = useAction();
@@ -34,7 +35,8 @@ export function Dungeons() {
   }, [load, char.level]);
 
   const enter = async (dungeonId: string) => {
-    const r = await run(() => api<{ dungeons: DungeonsView; character: CharacterView }>('POST', '/api/dungeons/enter', { dungeonId, mercIds: picked, priority, tier: tiers[dungeonId] ?? 0 }));
+    const r = await run(() => api<{ dungeons: DungeonsView; character: CharacterView }>('POST', '/api/dungeons/enter', { dungeonId, mercIds: picked, priority, tier: tiers[dungeonId] ?? 0, assistFigureId: assist || undefined }));
+    if (r) setAssist('');
     if (r) {
       setData(r.dungeons);
       setChar(r.character);
@@ -105,7 +107,7 @@ export function Dungeons() {
             </div>
             {run_.party.map((p) => (
               <div key={p.mercId} className="party-member">
-                <b>{p.name}</b> <span className="tag">{p.roleName}</span> <span className="muted small">Lv.{p.level}</span>
+                <b>{p.name}</b> <span className="tag">{p.roleName}</span>{p.assist && <span className="tag boss">助陣</span>} <span className="muted small">Lv.{p.level}</span>
                 <div className="bar hp"><div style={{ width: `${(p.hp / p.maxHp) * 100}%` }} /></div>
                 <span className="small">{p.hp} / {p.maxHp}</span>
               </div>
@@ -140,7 +142,7 @@ export function Dungeons() {
                     <input
                       type="checkbox"
                       checked={on}
-                      disabled={!on && picked.length >= mercs.maxParty}
+                      disabled={!on && picked.length + (assist ? 1 : 0) >= mercs.maxParty}
                       onChange={() => setPicked(on ? picked.filter((x) => x !== m.id) : [...picked, m.id])}
                     />
                     <b>{m.name}</b> <span className="tag">{m.roleName}</span> Lv.{m.level}
@@ -157,8 +159,31 @@ export function Dungeons() {
                 {PRIORITIES.map((p) => <option key={p} value={p}>{PRIORITY_NAMES[p]}</option>)}
               </select>
             </label>
-            <span className="muted small">已選 {picked.length} / {mercs.maxParty} 名部將</span>
+            <span className="muted small">已選 {picked.length + (assist ? 1 : 0)} / {mercs.maxParty} 名部將</span>
           </div>
+          {data.assistRules && (
+            <div className="row">
+              <label className="inline">
+                助陣
+                <select value={assist} onChange={(e) => setAssist(e.target.value)} disabled={(data.assists ?? []).length === 0}>
+                  <option value="">不請人</option>
+                  {(data.assists ?? []).map((x) => {
+                    const wait = x.busyUntil - data.serverTime;
+                    return <option key={x.id} value={x.id} disabled={wait > 0}>{x.name}({x.gradeName} · {x.roleName}){wait > 0 ? ` 沒空,${formatDuration(wait)}後` : ''}</option>;
+                  })}
+                </select>
+              </label>
+              <span className="muted small">
+                {(data.assists ?? []).length === 0
+                  ? `和歷史人物結為${data.assistRules.tierName}之後,可以請他陪你闖一趟關隘。`
+                  : `${data.assistRules.tierName}的名將可以陪你闖一趟:佔一個部將的位置、等級和你相同、帶著他的招牌特技;同一位要隔 ${data.assistRules.cooldownDays} 天才能再請。`}
+                {(() => {
+                  const x = (data.assists ?? []).find((y) => y.id === assist);
+                  return x?.trait ? ` ${x.name}的特技「${x.trait.name}」:${x.trait.effect}` : '';
+                })()}
+              </span>
+            </div>
+          )}
         </section>
       )}
 

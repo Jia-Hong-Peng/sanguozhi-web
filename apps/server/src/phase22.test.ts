@@ -251,7 +251,7 @@ describe('師門與連鎖', () => {
   it('遷移 20:部將多了名師與特技欄位;酒館招來的部將兩欄都是空的', async () => {
     const w = await world();
     const v = w.built.db.prepare('SELECT version FROM schema_migrations ORDER BY version').all() as Array<{ version: number }>;
-    expect(v.at(-1)!.version).toBe(20);
+    expect(v.at(-1)!.version).toBe(21);
     for (const t of ['prospects', 'mentor_cooldowns']) expect(w.built.db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?").get(t)).toBeTruthy();
     const a = await w.join('甲君');
     w.built.db.prepare('UPDATE characters SET gold = 9999999 WHERE id = ?').run(a.id);
@@ -260,5 +260,83 @@ describe('師門與連鎖', () => {
     expect(h.status).toBe(200);
     expect(mercs(w, a)[0]).toMatchObject({ mentor: null, trait_id: null });
     expect(h.json.mercenaries.roster[0]).toMatchObject({ mentorName: null, trait: null });
+  });
+});
+
+describe('助陣', () => {
+  const A = balance.assist;
+  const ready = (w: World, p: Player, level = 20) => w.built.db.prepare('UPDATE characters SET level = ?, exp = 0, hp = 99999, hp_updated_at = ? WHERE id = ?').run(level, w.clock.t, p.id);
+  const enter = (p: Player, body: Record<string, unknown>) => p.call('POST', '/api/dungeons/enter', { dungeonId: 'cao_tomb', tier: 0, ...body });
+  const dungeons = async (p: Player) => (await p.call('GET', '/api/dungeons')).json;
+
+  it('要是知交才請得動;名單列出特技與職位;不認識的人、交情不夠都會被擋', async () => {
+    const w = await world();
+    const a = await w.join('甲君');
+    goto(w, 185, 1);
+    ready(w, a);
+    setBond(w, a, 'luzhi', TIER2);
+    expect((await dungeons(a)).assists).toEqual([]);
+    expect((await enter(a, { assistFigureId: 'luzhi' })).json.error.code).toBe('BOND_TOO_LOW');
+    expect((await enter(a, { assistFigureId: 'nobody' })).status).toBe(404);
+    setBond(w, a, 'luzhi', TIER3);
+    const v = await dungeons(a);
+    expect(v.assists).toHaveLength(1);
+    expect(v.assists[0]).toMatchObject({ id: 'luzhi', name: '盧植', busyUntil: 0, trait: { name: traitOfFigure('luzhi')!.name } });
+    expect(v.assistRules).toEqual({ tierName: '知交', cooldownDays: A.cooldownDays });
+  });
+
+  it('助陣的名將佔一個部將的位置、等級和我相同、帶著他的特技上場;闖完要隔幾天才能再請', async () => {
+    const w = await world();
+    const a = await w.join('甲君');
+    goto(w, 185, 1);
+    ready(w, a, 22);
+    setBond(w, a, 'luzhi', TIER3);
+    const e = await enter(a, { assistFigureId: 'luzhi' });
+    expect(e.status).toBe(200);
+    const run = e.json.dungeons.run;
+    expect(run.party).toHaveLength(1);
+    expect(run.party[0]).toMatchObject({ mercId: 'fig:luzhi', name: '盧植', level: 22, assist: true });
+    expect(run.party[0].hp).toBe(run.party[0].maxHp);
+    expect(e.json.dungeons.assists[0].busyUntil).toBeGreaterThan(w.clock.t);
+
+    const f = await a.call('POST', '/api/dungeons/fight');
+    expect(f.status).toBe(200);
+    expect(f.json.battle.allies).toHaveLength(2);
+    expect(f.json.battle.allies[1]).toMatchObject({ name: '盧植', level: 22, traits: [traitOfFigure('luzhi')!.name] });
+    // 沒有真的部將,所以部將名冊不變、也沒有人領到經驗
+    expect(mercs(w, a)).toHaveLength(0);
+
+    await a.call('POST', '/api/dungeons/abandon');
+    ready(w, a, 22);
+    expect((await enter(a, { assistFigureId: 'luzhi' })).json.error.code).toBe('ASSIST_BUSY');
+    expect((await enter(a, {})).status).toBe(200);
+    await a.call('POST', '/api/dungeons/abandon');
+    w.clock.t += gameHours(w, A.cooldownDays * 24) + 1000;
+    ready(w, a, 22);
+    expect((await enter(a, { assistFigureId: 'luzhi' })).status).toBe(200);
+  });
+
+  it('部將已經帶滿時不能再請人助陣;請人失敗不會留下冷卻', async () => {
+    const w = await world();
+    const a = await w.join('甲君');
+    goto(w, 185, 1);
+    ready(w, a);
+    setBond(w, a, 'luzhi', TIER3);
+    const ins = w.built.db.prepare("INSERT INTO mercenaries (id, character_id, name, role, level, exp, priority, recruited_at, grade) VALUES (?, ?, ?, 'dps', 10, 0, 'weakest', 0, 'B')");
+    const ids = Array.from({ length: w.cfg.mercenary.maxParty }, (_, i) => `m${i}`);
+    for (const id of ids) ins.run(id, a.id, `部將${id}`);
+    expect((await enter(a, { mercIds: ids, assistFigureId: 'luzhi' })).json.error.code).toBe('PARTY_FULL');
+    expect((await dungeons(a)).assists[0].busyUntil).toBe(0);
+    const ok = await enter(a, { mercIds: ids.slice(1), assistFigureId: 'luzhi' });
+    expect(ok.status).toBe(200);
+    expect(ok.json.dungeons.run.party.map((p: any) => p.assist)).toEqual([false, false, false, true]);
+    const f = await a.call('POST', '/api/dungeons/fight');
+    expect(f.status).toBe(200);
+    expect(f.json.battle.allies).toHaveLength(w.cfg.mercenary.maxParty + 1);
+  });
+
+  it('遷移 21:助陣的冷卻表', async () => {
+    const w = await world();
+    expect((w.built.db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'assist_cooldowns'").get() as any)?.name).toBe('assist_cooldowns');
   });
 });

@@ -1,6 +1,7 @@
 import { randomBytes, randomInt, randomUUID, scryptSync, timingSafeEqual } from 'node:crypto';
 import {
   ATTRS,
+  activeBoons,
   activeTemporary,
   describePartyRounds,
   activeEvents,
@@ -377,7 +378,9 @@ export class Game {
       .prepare('SELECT g.donated_total AS d FROM guild_members m JOIN guilds g ON g.id = m.guild_id WHERE m.character_id = ?')
       .get(characterId) as { d: number } | undefined;
     const gb = row ? guildBonus(guildLevel(row.d, this.cfg), this.cfg) : { gold: 0, exp: 0 };
-    return { gold: ev.gold * (1 + gb.gold), exp: ev.exp * (1 + gb.exp), drop: ev.drop, month };
+    // 奇策(道具):一段時間內經驗、金幣、掉寶提高
+    const boon = activeBoons(this.loadEffects(characterId), this.now());
+    return { gold: ev.gold * (1 + gb.gold) * (1 + boon.gold), exp: ev.exp * (1 + gb.exp) * (1 + boon.exp), drop: ev.drop * (1 + boon.drop), month };
   }
 
   /** 時代對戰功的加成:所屬勢力是目前某個時代的主角勢力時,戰功乘上倍率(多個時代不疊加)。 */

@@ -6,6 +6,8 @@ import { ItemCard } from '../components/ItemCard';
 import { DailyBanner, FeedPanel } from './Social';
 import { formatDuration, useAction, useGame, useTick } from '../game';
 
+const BOON_TEXT: Record<string, string> = { boon_exp: '經驗', boon_gold: '金幣', boon_drop: '掉寶' };
+
 export function Overview() {
   const { char, setChar } = useGame();
   const [inv, setInv] = useState<InventoryView | null>(null);
@@ -222,7 +224,7 @@ function ItemsPanel() {
         <div className="effects">
           {data.effects.map((e) => (
             <span key={e.attr} className="effect-chip">
-              {ATTR_NAMES[e.attr as keyof typeof ATTR_NAMES]} +{e.amount}({formatDuration(Math.max(0, e.expiresAt - now))})
+              {e.attr.startsWith('boon_') ? `${BOON_TEXT[e.attr] ?? e.attr} +${e.amount}%` : `${ATTR_NAMES[e.attr as keyof typeof ATTR_NAMES]} +${e.amount}`}({formatDuration(Math.max(0, e.expiresAt - now))})
             </span>
           ))}
         </div>

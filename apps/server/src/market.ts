@@ -7,6 +7,8 @@ import type { TradeGuard } from './trade';
 
 type Row = Record<string, any>;
 const PAGE = 30;
+/** 參考價看最近幾筆成交 */
+const RECENT = 10;
 
 /**
  * 材料市集:玩家之間以固定價格買賣整批材料。
@@ -47,7 +49,23 @@ export class MarketService {
     const rows = this.g.db
       .prepare(`SELECT m.*, c.name AS seller_name FROM market_listings m JOIN characters c ON c.id = m.seller_id WHERE ${where.join(' AND ')} ORDER BY ${order} LIMIT ${PAGE} OFFSET ${off}`)
       .all(...args) as Row[];
-    return { serverTime: this.g.now(), total, pageSize: PAGE, offset: off, listings: rows.map((r) => this.view(r, characterId)), maxListings: this.g.cfg.market.maxListings, feePct: this.g.cfg.market.saleFeePct };
+    return { serverTime: this.g.now(), total, pageSize: PAGE, offset: off, listings: rows.map((r) => this.view(r, characterId)), maxListings: this.g.cfg.market.maxListings, feePct: this.g.cfg.market.saleFeePct, reference: this.reference() };
+  }
+
+  /**
+   * 參考價:每種材料的公道單價(NPC 商人用的那個)、最近成交的平均單價、目前最低的上架單價。
+   * 只是給定價的人參考,不限制價格。
+   */
+  reference() {
+    const round = (v: number) => Math.round(v * 100) / 100;
+    const out = {} as Record<MaterialKind, { fair: number; recent: number | null; recentCount: number; lowest: number | null }>;
+    for (const kind of MATERIALS) {
+      const sold = this.g.db.prepare("SELECT qty, price FROM market_listings WHERE status = 'sold' AND kind = ? ORDER BY settled_at DESC LIMIT ?").all(kind, RECENT) as Array<{ qty: number; price: number }>;
+      const qty = sold.reduce((a, r) => a + r.qty, 0);
+      const low = this.g.db.prepare("SELECT MIN(1.0 * price / qty) AS v FROM market_listings WHERE status = 'active' AND kind = ?").get(kind) as { v: number | null };
+      out[kind] = { fair: this.g.cfg.npc.materialPrice[kind], recent: qty > 0 ? round(sold.reduce((a, r) => a + r.price, 0) / qty) : null, recentCount: sold.length, lowest: low.v === null ? null : round(low.v) };
+    }
+    return out;
   }
 
   mine(characterId: string) {

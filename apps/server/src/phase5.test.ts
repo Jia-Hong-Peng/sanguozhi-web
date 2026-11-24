@@ -55,6 +55,26 @@ const mats = (w: World, p: Player, m: Record<string, number>) => {
 const char = async (p: Player) => (await p.call('GET', '/api/character')).json;
 
 describe('市集', () => {
+  it('參考價:公道價一定有;沒有成交與上架時是空的;成交後算最近成交的平均單價,上架中的算最低單價', async () => {
+    const w = await world();
+    const a = await w.join('賣家');
+    const b = await w.join('買家');
+    mats(w, a, { iron: 50 });
+    const ref0 = (await b.call('GET', '/api/market')).json.reference;
+    expect(ref0.iron).toEqual({ fair: balance.npc.materialPrice.iron, recent: null, recentCount: 0, lowest: null });
+    expect(Object.keys(ref0).sort()).toEqual(['essence', 'iron', 'jade', 'leather']);
+    await a.call('POST', '/api/market', { kind: 'iron', qty: 10, price: 150 });
+    await a.call('POST', '/api/market', { kind: 'iron', qty: 10, price: 200 });
+    const ref1 = (await b.call('GET', '/api/market')).json.reference;
+    expect(ref1.iron).toMatchObject({ recent: null, lowest: 15 });
+    const cheap = (await b.call('GET', '/api/market')).json.listings.find((l: any) => l.price === 150);
+    w.built.db.prepare('UPDATE characters SET gold = 100000 WHERE id = ?').run(b.id);
+    expect((await b.call('POST', `/api/market/${cheap.id}/buy`)).status).toBe(200);
+    const ref2 = (await b.call('GET', '/api/market')).json.reference;
+    expect(ref2.iron).toMatchObject({ recent: 15, recentCount: 1, lowest: 20 });
+    expect(ref2.leather.recent).toBeNull();
+  });
+
   it('上架:材料離開背包被託管;價格、數量、材料不足都會被擋', async () => {
     const w = await world();
     const a = await w.join('賣家');
@@ -318,7 +338,7 @@ describe('資料庫版本', () => {
   it('migration 到第 5 版,舊資料保留', async () => {
     const w = await world();
     const v = w.built.db.prepare('SELECT version FROM schema_migrations ORDER BY version').all() as Array<{ version: number }>;
-    expect(v.map((x) => x.version)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]);
+    expect(v.map((x) => x.version)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21]);
   });
 });
 

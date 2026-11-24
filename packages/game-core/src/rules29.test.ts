@@ -74,3 +74,27 @@ describe('同一種屬性的增益只取最強的一個', () => {
     expect(balance.party.stackBuffs).toBe(false);
   });
 });
+
+describe('同一回合重複治療打折', () => {
+  const table = new Map<string, SkillDef>([['mend', { id: 'mend', name: '試療', desc: '', sp: 0, school: 'magic', target: 'ally', heal: { pct: 0.2 } }]]);
+  const healer = (n: string): PartyUnit => ({ ...unit(n), role: 'healer', maxSp: 10, skills: ['mend'], tactics: [{ cond: 'always', value: 0, skill: 'mend' }] });
+  const victim = (): PartyUnit => ({ ...unit('傷者'), maxHp: 100000, hp: 1000 });
+  // 兩名治療每回合都補同一個傷者:看每回合第二次治療和第一次的比例
+  const ratio = (cfg: BalanceConfig) => {
+    const r = runPartyCombat({ seed: 3, allies: [victim(), healer('醫甲'), healer('醫乙')], enemies: [{ ...unit('靶'), maxHp: 999999, hp: 999999, minDamage: 1, maxDamage: 1 }], config: cfg, skillTable: table });
+    const byRound = new Map<number, number[]>();
+    for (const e of r.events) if (e.kind === 'heal' && e.skill === 'mend' && e.target?.idx === 0) byRound.set(e.round, [...(byRound.get(e.round) ?? []), e.heal]);
+    const pairs = [...byRound.values()].filter((x) => x.length === 2);
+    expect(pairs.length).toBeGreaterThan(0);
+    return pairs.reduce((a, [x, y]) => a + y! / x!, 0) / pairs.length;
+  };
+
+  it('倍率是 1 時兩次一樣多;0.5 時第二次只有一半', () => {
+    expect(ratio(withParty({ healRepeat: 1 }))).toBeCloseTo(1, 1);
+    expect(ratio(withParty({ healRepeat: 0.5 }))).toBeCloseTo(0.5, 1);
+  });
+
+  it('設定的值:目前是七折', () => {
+    expect(balance.party.healRepeat).toBe(0.7);
+  });
+});

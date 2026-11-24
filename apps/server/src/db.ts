@@ -688,6 +688,18 @@ const MIGRATIONS: Array<{ version: number; sql: string }> = [
       );
     `,
   },
+  {
+    version: 21,
+    sql: `
+      -- 助陣:名將陪闖一趟關隘之後的冷卻
+      CREATE TABLE assist_cooldowns (
+        character_id TEXT NOT NULL REFERENCES characters(id),
+        figure_id TEXT NOT NULL,
+        until INTEGER NOT NULL,
+        PRIMARY KEY (character_id, figure_id)
+      );
+    `,
+  },
 ];
 
 export type Db = DatabaseSync;

@@ -2,7 +2,7 @@ import Fastify, { type FastifyInstance, type FastifyRequest } from 'fastify';
 import fastifyStatic from '@fastify/static';
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { balance } from '@sgz/data';
+import { balance, figureById } from '@sgz/data';
 import type { BalanceConfig } from '@sgz/core';
 import { openDb, type Db } from './db';
 import { GameError } from './errors';
@@ -28,6 +28,9 @@ import { HistoryService } from './history';
 import { StoryQuestService } from './storyquests';
 import { CareService } from './care';
 import { MeritService } from './merit';
+import { BondService } from './bonds';
+import { EncounterService } from './encounters';
+import { ChronicleService } from './chronicle';
 import { IntrigueService } from './intrigue';
 import { StrategyService } from './strategy';
 import { WarService } from './war';
@@ -46,6 +49,8 @@ export interface AppOptions {
   /** 對外開放時開啟:登入與註冊依來源 IP 限流。測試預設關閉。 */
   /** 開啟 NPC(江湖客)。伺服器入口預設開啟;測試預設關閉。 */
   npc?: boolean;
+  /** 開啟見聞(行程、切磋、抵達時的機率小事)。伺服器入口預設開啟;測試預設關閉,免得機率獎勵干擾其他測試的精確數值。 */
+  encounters?: boolean;
   authRateLimit?: { loginPerMinute: number; registerPerHour: number };
   /** 放在反向代理後面時設為 true,才會用 X-Forwarded-For 取得真實來源 IP */
   trustProxy?: boolean;
@@ -84,8 +89,11 @@ export async function buildApp(opts: AppOptions): Promise<BuiltApp> {
   const story = new StoryQuestService(game);
   const care = new CareService(game, mercSvc);
   new MeritService(game);
-  const citySocial = new CitySocialService(game, history);
-  const cityLife = new CityLifeService(game, strategy, citySocial, travel, history, story);
+  const chronicle = new ChronicleService(game);
+  const bonds = new BondService(game, history);
+  const encounterSvc = new EncounterService(game, history, bonds, opts.encounters === true);
+  const citySocial = new CitySocialService(game, history, bonds, encounterSvc);
+  const cityLife = new CityLifeService(game, strategy, citySocial, travel, history, story, bonds, encounterSvc, chronicle);
   const npc = opts.npc ? new NpcService(game, mail, strategy, war) : null;
   npc?.seed();
   const auction = new AuctionService(game, mail, guard);
@@ -321,12 +329,16 @@ export async function buildApp(opts: AppOptions): Promise<BuiltApp> {
   app.post('/api/story/:id/claim', async (req) => story.claim(charId(req), (req.params as { id: string }).id, ((req.body ?? {}) as { choice?: string }).choice, idem(req)));
   app.get('/api/history', async (req) => {
     charId(req);
-    return history.view();
+    return { ...history.view(), chronicle: chronicle.list() };
   });
   app.get('/api/history/figures/:id', async (req) => {
-    charId(req);
-    return history.figure((req.params as { id: string }).id);
+    const id = charId(req);
+    const f = history.figure((req.params as { id: string }).id);
+    const def = figureById.get(f.id);
+    // 還沒登場的人不顯示交情(也不會有)
+    return { ...f, bond: def && f.status !== 'unborn' ? bonds.state(id, def) : null };
   });
+  app.get('/api/bonds', async (req) => bonds.list(charId(req)));
   app.get('/api/intrigue', async (req) => intrigue.view(charId(req)));
   app.post('/api/intrigue/intel', async (req) => intrigue.intel(charId(req), String(body(req).cityId ?? ''), idem(req)));
   app.post('/api/intrigue/scheme', async (req) => intrigue.scheme(charId(req), String(body(req).kind ?? ''), String(body(req).cityId ?? ''), idem(req)));

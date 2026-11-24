@@ -57,7 +57,7 @@ export function Arena() {
               {onCd ? <span className="bad">冷卻中:{formatDuration(cd)}</span> : <span className="good">可以挑戰</span>}
             </div>
             <p className="muted small">
-              對手都是 NPC 武將,不是其他玩家。贏了可以取代他的名次、拿到金幣經驗與名聲;一次最多只能挑戰名次高你 5 名的對手。勝利後冷卻較短,落敗則要等更久。
+              對手都是 NPC 武將,不是其他玩家。贏了可以取代他的名次、拿到金幣經驗與名望;一次最多只能挑戰名次高你 5 名的對手。勝利後冷卻較短,落敗則要等更久。
             </p>
             {lowHp && <div className="bad">生命過低(至少需要 {data.minHp}),先回復一下。</div>}
             {error && <div className="error">{error}</div>}

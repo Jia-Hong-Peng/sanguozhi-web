@@ -29,6 +29,8 @@ export interface CityRosterEntry {
   figure: boolean;
   courtesy: string | null;
   camp: string | null;
+  /** 我和這位歷史人物的交情(只有歷史人物有) */
+  bond?: import('./api10').BondState | null;
 }
 
 export interface CityView {
@@ -51,6 +53,11 @@ export interface CityView {
   spar: SparView | null;
   heading: number;
   storyOffers: import('./api9').StoryOffer[];
+  /** 請教:這座城有已相識的人物時,閉關練武的經驗加成 */
+  consult: { bonus: number; name: string } | null;
+  encounters: { recent: import('./api10').EncounterView[]; left: number } | null;
+  /** 這座城最近的年表 */
+  chronicle: import('./api10').ChronicleEntry[];
   isHome: boolean;
   traffic: Array<import('./api').TravelLogEntry & { who: string }>;
   officers: Array<{ id: string; name: string; roleName: string; level: number; grade: string; note: string }>;
@@ -76,6 +83,10 @@ export interface ClaimedReward {
   intel?: string;
   companion?: number;
   home?: number;
+  /** 請教了誰(閉關練武的經驗加成) */
+  consult?: string;
+  bondName?: string;
+  bondGain?: number;
 }
 
 export interface CityChatMessage {

@@ -127,7 +127,7 @@ export class NpcService {
     return this.g.db.prepare('SELECT id, name, level FROM characters WHERE is_npc = 1').all() as Row[];
   }
 
-  /** 等級、名聲、勝場隨時間成長;小隊的累計捐獻跟著增加。 */
+  /** 等級、名望、勝場隨時間成長;小隊的累計捐獻跟著增加。 */
   private syncStats(now: number): void {
     const cfg = this.g.cfg;
     const hours = (now - this.g.worldEpoch()) / 3_600_000;

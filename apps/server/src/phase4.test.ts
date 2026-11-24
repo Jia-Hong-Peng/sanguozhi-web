@@ -513,7 +513,7 @@ describe('排行榜', () => {
     const b = await w.join('乙士');
     w.set(a, { fame: 600, wins: 3, level: 10, gold: 100000 });
     w.set(b, { fame: 100, wins: 30 });
-    expect((await a.call('GET', '/api/leaderboard/fame')).json.entries[0]).toMatchObject({ name: '甲士', title: '校尉', value: 600 });
+    expect((await a.call('GET', '/api/leaderboard/fame')).json.entries[0]).toMatchObject({ name: '甲士', title: '郡中名士', value: 600 });
     expect((await a.call('GET', '/api/leaderboard/wins')).json.entries[0]).toMatchObject({ name: '乙士', value: 30 });
     w.built.db.prepare("INSERT INTO dungeon_progress (character_id, dungeon_id, completions, attempts, best_stage) VALUES (?, 'cao_tomb', 4, 5, 5)").run(b.id);
     expect((await a.call('GET', '/api/leaderboard/dungeons')).json.entries[0]).toMatchObject({ name: '乙士', value: 4 });

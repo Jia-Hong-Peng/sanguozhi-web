@@ -72,7 +72,7 @@ export function GuildWar() {
         </div>
         <p className="muted small">
           雙方各派最多 {data.rules.teamMax} 人的戰隊打一場隊伍戰,成員用<b>現在的裝備、職業、技能與戰術</b>出戰,不需要在線。
-          勝方的真人出戰者得到 {data.rules.goldFights} 場出征的金幣與 {data.rules.fame} 點名聲(同一組對手 {data.rules.rewardCooldownHours} 小時內只有第一場有獎勵)。
+          勝方的真人出戰者得到 {data.rules.goldFights} 場出征的金幣與 {data.rules.fame} 點名望(同一組對手 {data.rules.rewardCooldownHours} 小時內只有第一場有獎勵)。
           被挑戰的小隊有 {data.rules.shieldHours} 小時保護期。
           小隊代表<b>隊長仕官的勢力</b>出戰,只能挑戰效力於別的勢力的小隊;勝方出戰者另外替自己的勢力累積戰功。
         </p>

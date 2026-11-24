@@ -13,7 +13,7 @@ export function npcLevelAt(startLevel: number, cap: number, elapsedRealHours: nu
   return Math.max(startLevel, Math.min(cap, Math.floor(lv)));
 }
 
-/** NPC 的名聲與勝場由等級推出,讓排行榜看起來合理。 */
+/** NPC 的名望與勝場由等級推出,讓排行榜看起來合理。 */
 export function npcFame(level: number): number {
   return Math.round(level * level * 2);
 }

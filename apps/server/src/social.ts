@@ -8,7 +8,7 @@ type Row = Record<string, any>;
 
 export const BOARDS = {
   level: { name: '等級', unit: '級' },
-  fame: { name: '名聲', unit: '' },
+  fame: { name: '名望', unit: '' },
   wins: { name: '勝場', unit: '場' },
   dungeons: { name: '關隘通關', unit: '次' },
   achievements: { name: '成就', unit: '個' },

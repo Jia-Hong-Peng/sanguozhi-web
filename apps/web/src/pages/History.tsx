@@ -96,6 +96,13 @@ export function History() {
             </div>
           )}
           {fig.status === 'unborn' && <div className="muted small">這個人還沒有登場,時候到了自然會出現在天下。</div>}
+          {fig.bond && (
+            <div className="small">
+              交情:<b>{fig.bond.tierName}</b> {fig.bond.points}{fig.bond.nextAt !== null && ` / ${fig.bond.nextAt}`}
+              {fig.bond.gate && <span className="bad"> · 名望要 {fig.bond.gate.need.toLocaleString()} 才會開始累積</span>}
+              {' · '}<a href="#/bonds">名將錄</a>
+            </div>
+          )}
           <h3>參與過的大事</h3>
           <ul className="small trail-list">
             {fig.events.map((e) => <li key={e.id}>{e.year} 年 {e.month} 月 · {e.title}</li>)}
@@ -129,6 +136,15 @@ export function History() {
           </tbody>
         </table>
         <div className="muted small">到人物所在的城,在「城內」就能看到他們、聽他們說話,也可以請他們切磋。</div>
+      </section>
+
+      <section className="panel">
+        <h2 style={{ marginTop: 0 }}>年表</h2>
+        <div className="muted small">這個天下的人做過的事:誰拿下了哪座城、哪支小隊贏了勢力戰、誰是第一個。</div>
+        <ul className="small trail-list">
+          {data.chronicle.map((c) => <li key={c.id}><span className="muted">{c.year} 年 {c.month} 月</span> · {c.text}</li>)}
+          {data.chronicle.length === 0 && <li className="muted">還沒有人留下紀錄。</li>}
+        </ul>
       </section>
 
       <section className="panel">

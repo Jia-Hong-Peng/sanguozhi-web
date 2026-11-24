@@ -36,6 +36,8 @@ export interface HistoryView {
   camps: Array<{ id: string; name: string; color: string; members: number }>;
   figures: HistoryFigureCard[];
   factions: Array<{ id: string; name: string; lord: string; color: string }>;
+  /** 年表:玩家做過的事 */
+  chronicle: import('./api10').ChronicleEntry[];
 }
 
 export interface HistoryFigureView {
@@ -54,4 +56,5 @@ export interface HistoryFigureView {
   card: HistoryFigureCard | null;
   says: string | null;
   events: Array<{ id: string; year: number; month: number; title: string }>;
+  bond: import('./api10').BondState | null;
 }

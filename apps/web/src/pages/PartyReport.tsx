@@ -50,7 +50,7 @@ export function PartyReport({ b, guildWar }: { b: PartyBattleView; guildWar?: { 
             <>
               <div>獲得經驗:<b>{r.exp}</b></div>
               <div>獲得金幣:<b>{r.gold}</b></div>
-              {r.fame > 0 && <div>名聲:<b>+{r.fame}</b></div>}
+              {r.fame > 0 && <div>名望:<b>+{r.fame}</b></div>}
               {r.jade > 0 && <div>玉石:<b>+{r.jade}</b></div>}
               {r.firstClear && <div className="good">首次通關獎勵:{r.firstClear.gold} 金幣、{r.firstClear.jade} 玉石</div>}
               {mats.length > 0 && <div>材料:{mats.map(([k, v]) => `${MATERIAL_NAMES[k as keyof typeof MATERIAL_NAMES]} ${v}`).join('、')}</div>}

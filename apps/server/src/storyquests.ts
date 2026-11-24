@@ -242,6 +242,7 @@ export class StoryQuestService {
       const rw = this.rewardsFor(q, r.level, picked?.id);
       this.g.award(characterId, { exp: rw.exp, gold: rw.gold, fame: rw.fame, jade: rw.jade });
       const contribution = this.g.addMerit(characterId, this.g.cfg.merit.storyQuest);
+      this.g.events.emit({ type: 'StoryClaimed', characterId, questId, giver: q.giver });
       let item: Item | null = null;
       if (q.rewards.item && cell) {
         const lvl = this.g.loadChar(characterId).level;

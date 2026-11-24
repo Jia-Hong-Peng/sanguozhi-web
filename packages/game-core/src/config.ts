@@ -443,6 +443,41 @@ export interface BalanceConfig {
     discountPerRank: number;
     discountCap: number;
   };
+  /** 交情:玩家與歷史人物的關係(三國人生第一期) */
+  bonds: {
+    /** 相識、相熟、知交的交情門檻 */
+    tiers: [number, number, number];
+    max: number;
+    /** 同一位人物每 24 遊戲小時最多增加多少(劇情任務不受限) */
+    dailyCap: number;
+    spar: number;
+    sparWin: number;
+    story: number;
+    /** 在他所在的城領取行程獎勵:每遊戲小時 */
+    activityPerHour: number;
+    encounter: number;
+    /** 和他同勢力時的倍率 */
+    sameFactionMult: number;
+    /** 請教:相識以上,在他所在的城閉關練武、或和他切磋,經驗加成 */
+    consultExpBonus: number;
+    /** 品級 A、S 的人物要有這麼多名望才開始累積交情 */
+    fameGate: { A: number; S: number };
+    /** 第一位和某人物成為知交的玩家記入年表 */
+    chronicleTier: number;
+  };
+  /** 見聞:行程、切磋、抵達時有機率遇到的小事 */
+  encounters: {
+    activityPerHour: number;
+    activityMax: number;
+    arrive: number;
+    spar: number;
+    /** 每 24 遊戲小時最多幾件 */
+    dailyMax: number;
+    /** 城內頁顯示最近幾件 */
+    show: number;
+  };
+  /** 年表:玩家做過的事 */
+  chronicle: { cityShow: number; pageSize: number; fameFirstFrom: number };
   /** 醫館與客棧:花金幣補血 */
   care: {
     /** 醫館:治療到「最大生命的幾成」可選的檔位 */

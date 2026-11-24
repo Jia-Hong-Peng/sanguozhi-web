@@ -543,7 +543,7 @@ describe('敵人等級與首領', () => {
     const ctx = await setup();
     expect((await ctx.call('GET', '/api/character')).json.rank).toBe('布衣');
     setChar(ctx, { fame: 600 });
-    expect((await ctx.call('GET', '/api/character')).json.rank).toBe('校尉');
+    expect((await ctx.call('GET', '/api/character')).json.rank).toBe('郡中名士');
   });
 });
 

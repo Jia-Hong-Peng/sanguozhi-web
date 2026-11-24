@@ -19,6 +19,9 @@ import type { StrategyService } from './strategy';
 import type { HistoryService } from './history';
 import type { StoryQuestService } from './storyquests';
 import type { TravelService } from './travel';
+import type { BondService } from './bonds';
+import type { EncounterService, EncounterView } from './encounters';
+import type { ChronicleService } from './chronicle';
 
 type Row = Record<string, any>;
 const cityById = new Map(cities.map((c) => [c.id, c]));
@@ -37,6 +40,9 @@ export class CityLifeService {
     private readonly travel?: TravelService,
     private readonly history?: HistoryService,
     private readonly story?: StoryQuestService,
+    private readonly bonds?: BondService,
+    private readonly enc?: EncounterService,
+    private readonly chron?: ChronicleService,
   ) {}
 
   private playable = [...playableCityIds];
@@ -142,6 +148,7 @@ export class CityLifeService {
         figure: true,
         courtesy: (d.courtesy || null) as string | null,
         camp: card.camp as string | null,
+        bond: this.bonds ? this.bonds.state(selfId, d) : null,
       };
     });
     return [...legends, ...players, ...wanderers].sort((a, b) => b.level - a.level);
@@ -210,6 +217,9 @@ export class CityLifeService {
         spar: this.social ? { left: this.social.sparsLeft(characterId), history: this.social.history(characterId), cooldowns: this.sparCooldowns(characterId, cityId, now) } : null,
         heading,
         storyOffers: this.story && !cs.traveling ? this.story.offersAt(characterId, cityId) : [],
+        consult: this.bonds && !cs.traveling ? this.bonds.consultBonus(characterId, cityId) : null,
+        encounters: this.enc ? { recent: this.enc.recent(characterId), left: this.enc.left(characterId) } : null,
+        chronicle: this.chron ? this.chron.forCity(cityId) : [],
         isHome: (r.home_city ?? startCityId) === cityId,
         traffic: this.travel ? this.travel.cityTraffic(cityId) : [],
         officers: this.strat.officersAt(cityId, now),
@@ -266,7 +276,7 @@ export class CityLifeService {
 
   /** 時間到了,回報領獎。 */
   claim(characterId: string, key?: string) {
-    const reward = this.g.run(characterId, key, () => {
+    const res = this.g.run(characterId, key, () => {
       const cfg = this.g.cfg;
       this.g.settleTravel(characterId);
       const r = this.g.loadChar(characterId);
@@ -292,7 +302,11 @@ export class CityLifeService {
       if (homeBonus > 0) {
         rw.heal = Math.round(rw.heal * (1 + homeBonus));
       }
+      // 請教:這座城有已相識的歷史人物時,閉關練武的經驗加成
+      const consult = kind === 'drill' && this.bonds ? this.bonds.consultBonus(characterId, cityId) : null;
+      if (consult && rw.exp > 0) rw.exp = Math.max(rw.exp + 1, Math.round(rw.exp * (1 + consult.bonus)));
       const out: Record<string, number | string | boolean> = { kind, name: ACTIVITY_NAMES[kind] };
+      if (consult && rw.exp > 0) out.consult = consult.name;
       if (bonus > 0) out.companion = Math.round(bonus * 100);
       if (homeBonus > 0) out.home = Math.round(homeBonus * 100);
       if (rw.heal > 0) {
@@ -331,9 +345,17 @@ export class CityLifeService {
         }
         out.intel = names.join('、');
       }
-      return out;
+      // 交情:在同城交情最高的那位(已相識)身邊做事
+      const bond = this.bonds ? this.bonds.onActivity(characterId, cityId, r.act_hours as number) : null;
+      if (bond) {
+        out.bondName = bond.name;
+        out.bondGain = bond.gained;
+      }
+      // 見聞:戳記用行程的結束時間,同一件行程只會擲一次
+      const encounter: EncounterView | null = this.enc ? this.enc.roll(characterId, 'activity', cityId, String(r.act_ends_at), { hours: r.act_hours as number, activity: kind }) : null;
+      return { out, encounter };
     });
-    return { reward, city: this.view(characterId), character: this.g.getOverview(characterId) };
+    return { reward: res.out, encounter: res.encounter, city: this.view(characterId), character: this.g.getOverview(characterId) };
   }
 
   /** 取消行程,沒有獎勵。 */

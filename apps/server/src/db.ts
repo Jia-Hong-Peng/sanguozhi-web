@@ -598,6 +598,52 @@ const MIGRATIONS: Array<{ version: number; sql: string }> = [
         WHERE g.id = guild_members.guild_id AND g.faction_id IS NOT NULL AND fm.faction_id != g.faction_id);
     `,
   },
+  {
+    version: 18,
+    sql: `
+      -- 三國人生第一期:交情、見聞、年表
+      -- 交情:玩家對每位歷史人物一個數值。day_key / day_gain 是每日上限用(每 24 遊戲小時一格)。
+      CREATE TABLE bonds (
+        character_id TEXT NOT NULL REFERENCES characters(id),
+        figure_id TEXT NOT NULL,
+        points REAL NOT NULL DEFAULT 0 CHECK (points >= 0),
+        day_key INTEGER NOT NULL DEFAULT 0,
+        day_gain REAL NOT NULL DEFAULT 0,
+        met_at INTEGER NOT NULL,
+        PRIMARY KEY (character_id, figure_id)
+      );
+      -- 見聞錄:(角色, 觸發, 戳記) 唯一,同一次觸發不會結算兩次
+      CREATE TABLE encounter_log (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        character_id TEXT NOT NULL REFERENCES characters(id),
+        encounter_id TEXT NOT NULL,
+        trigger TEXT NOT NULL,
+        stamp TEXT NOT NULL,
+        city_id TEXT NOT NULL,
+        day_key INTEGER NOT NULL,
+        title TEXT NOT NULL,
+        text TEXT NOT NULL,
+        reward TEXT NOT NULL,
+        at INTEGER NOT NULL,
+        UNIQUE (character_id, trigger, stamp)
+      );
+      CREATE INDEX encounter_log_character ON encounter_log(character_id, at);
+      -- 年表:玩家做過的事。uniq 不為空時全服只會有一筆(「第一位」用)
+      CREATE TABLE chronicle (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        at INTEGER NOT NULL,
+        year INTEGER NOT NULL,
+        month INTEGER NOT NULL,
+        kind TEXT NOT NULL,
+        city_id TEXT,
+        faction_id TEXT,
+        character_id TEXT,
+        uniq TEXT UNIQUE,
+        text TEXT NOT NULL
+      );
+      CREATE INDEX chronicle_city ON chronicle(city_id, id);
+    `,
+  },
 ];
 
 export type Db = DatabaseSync;

@@ -83,7 +83,7 @@ export function BattleReport({ id }: { id: string }) {
             <>
               <div>獲得經驗:<b>{r.exp}</b></div>
               <div>獲得金幣:<b>{r.gold}</b></div>
-              {r.fame > 0 && <div>名聲:<b>+{r.fame}</b></div>}
+              {r.fame > 0 && <div>名望:<b>+{r.fame}</b></div>}
               {r.levelsGained > 0 && <div className="good">升級了!現在是 {r.newLevel} 級。</div>}
               {r.materials && Object.keys(r.materials).length > 0 && (
                 <div>材料:{Object.entries(r.materials).map(([k, v]) => `${MATERIAL_NAMES[k as keyof typeof MATERIAL_NAMES]} ${v}`).join('、')}</div>

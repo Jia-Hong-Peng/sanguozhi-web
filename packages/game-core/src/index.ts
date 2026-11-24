@@ -19,3 +19,4 @@ export * from './npc';
 export * from './strategy';
 export * from './skills';
 export * from './citylife';
+export * from './bonds';

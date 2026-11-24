@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api, type CharacterView } from '../api';
 import type { ActivityReward, CityView, ClaimedReward } from '../api7';
+import { encounterRewardText, type EncounterView } from '../api10';
 import { Scene } from '../components/Art';
 import { Care } from '../components/Care';
 import { formatDuration, useAction, useGame, useTick } from '../game';
@@ -25,6 +26,8 @@ const claimText = (r: ClaimedReward): string => {
   if (r.defense) out.push(`城防 +${r.defense}`);
   if (r.intel) out.push(`取得情報:${r.intel}`);
   if (r.companion) out.push(`結伴加成 +${r.companion}%`);
+  if (r.consult) out.push(`向${r.consult}請教,經驗提高`);
+  if (r.bondName) out.push(`與${r.bondName}的交情 +${r.bondGain}`);
   return out.join(' · ') || '沒有特別的收穫';
 };
 
@@ -37,6 +40,7 @@ export function City() {
   const [kind, setKind] = useState('drill');
   const [hours, setHours] = useState(2);
   const [got, setGot] = useState<ClaimedReward | null>(null);
+  const [met, setMet] = useState<EncounterView | null>(null);
   const [filter, setFilter] = useState<'all' | 'player' | 'npc' | 'figure'>('all');
   const [chat, setChat] = useState('');
   const { run, busy, error } = useAction();
@@ -69,12 +73,13 @@ export function City() {
   const players = data.roster.filter((x) => !x.npc && !x.figure).length;
   const legends = data.roster.filter((x) => x.figure).length;
 
-  const apply = (r: { city: CityView; character: CharacterView; reward?: ClaimedReward } | undefined | null | void) => {
+  const apply = (r: { city: CityView; character: CharacterView; reward?: ClaimedReward; encounter?: EncounterView | null } | undefined | null | void) => {
     if (!r) return;
     setData(r.city);
     setAt(Date.now());
     setChar(r.character);
     setGot(r.reward ?? null);
+    setMet(r.encounter ?? null);
   };
   /** 聊天、結伴這類「回傳最新城內畫面」的動作 */
   const post = async (path: string, body: unknown) => {
@@ -99,7 +104,7 @@ export function City() {
   };
   const partner = data.companion?.partner ?? null;
   const sparLeft = data.spar?.left ?? 0;
-  const claim = async () => apply(await run(() => api<{ city: CityView; character: CharacterView; reward: ClaimedReward }>('POST', '/api/city/activity/claim', {})));
+  const claim = async () => apply(await run(() => api<{ city: CityView; character: CharacterView; reward: ClaimedReward; encounter: EncounterView | null }>('POST', '/api/city/activity/claim', {})));
   const cancel = async () => {
     if (!window.confirm('取消這件事?已經花的時間不會有任何獎勵。')) return;
     apply(await run(() => api<{ city: CityView; character: CharacterView }>('POST', '/api/city/activity/cancel', {})));
@@ -135,6 +140,14 @@ export function City() {
         <h2>我的安排</h2>
         {error && <div className="error">{error}</div>}
         {got && <div className="notice-travel small">回報完成:{got.name} — {claimText(got)}</div>}
+        {met && (
+          <div className="notice-travel small">
+            <b>見聞:{met.title}</b>
+            <div>{met.text}</div>
+            {encounterRewardText(met.reward) && <div className="good">{encounterRewardText(met.reward)}</div>}
+          </div>
+        )}
+        {data.consult && !act && <div className="small good">{data.consult.name}在這座城。你們已經相識,在這裡閉關練武的經驗 +{Math.round(data.consult.bonus * 100)}%。</div>}
         {data.traveling ? (
           <div className="muted">旅途中,抵達後才能安排行程。</div>
         ) : act ? (
@@ -201,8 +214,15 @@ export function City() {
               return (
               <tr key={x.id} className={x.me ? 'me-row' : ''}>
                 <td>
-                  <b>{x.name}</b>{x.me && <span className="tag">我</span>}{x.npc && <span className="tag">江湖客</span>}{x.figure && <span className="tag boss">名將</span>}{x.courtesy && <span className="muted small"> 字{x.courtesy}</span>}{isPartner && <span className="tag boss">伴侶</span>}
+                  <b>{x.name}</b>{x.me && <span className="tag">我</span>}{x.npc && <span className="tag">江湖客</span>}{x.figure && <span className="tag boss">名將</span>}{x.bond && x.bond.tier >= 1 && <span className="tag">{x.bond.tierName}</span>}{x.courtesy && <span className="muted small"> 字{x.courtesy}</span>}{isPartner && <span className="tag boss">伴侶</span>}
                   {x.says && <div className="small muted say">「{x.says}」</div>}
+                  {x.bond && (
+                    <div className="small">
+                      {x.bond.gate
+                        ? <span className="bad">名望要 {x.bond.gate.need.toLocaleString()} 才會把你放在眼裡(現在 {x.bond.gate.have.toLocaleString()})</span>
+                        : <span className="muted">交情 {x.bond.points}{x.bond.nextAt !== null && ` / ${x.bond.nextAt}`}{x.bond.sameFaction && ' · 同勢力'}</span>}
+                    </div>
+                  )}
                 </td>
                 <td>{x.level}</td>
                 <td>{x.className ?? '—'}</td>
@@ -250,6 +270,33 @@ export function City() {
           ))}
         </section>
       )}
+
+      <section className="panel">
+        <div className="row" style={{ marginTop: 0 }}>
+          <h2 style={{ margin: 0 }}>見聞</h2>
+          <span className="muted small">做完行程、切磋、抵達一座城時,偶爾會遇到一些事。今天還可能遇到 {data.encounters?.left ?? 0} 件。</span>
+          <span style={{ flex: 1 }} />
+          <a className="btn" href="#/bonds">名將錄</a>
+        </div>
+        <ul className="small trail-list">
+          {(data.encounters?.recent ?? []).map((e, i) => (
+            <li key={`${e.at}-${i}`}>
+              <b>{e.title}</b><span className="muted"> · {e.cityName}</span>
+              <div>{e.text}</div>
+              {encounterRewardText(e.reward) && <div className="good">{encounterRewardText(e.reward)}</div>}
+            </li>
+          ))}
+          {(data.encounters?.recent ?? []).length === 0 && <li className="muted">還沒有遇到什麼事。</li>}
+        </ul>
+        {data.chronicle.length > 0 && (
+          <>
+            <h3>本城紀事</h3>
+            <ul className="small trail-list">
+              {data.chronicle.map((c) => <li key={c.id}><span className="muted">{c.year} 年 {c.month} 月</span> · {c.text}</li>)}
+            </ul>
+          </>
+        )}
+      </section>
 
       <section className="panel">
         <h2>最近進出</h2>

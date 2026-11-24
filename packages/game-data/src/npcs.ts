@@ -67,6 +67,6 @@ export const feedLines = {
   win: (who: string, item: string, price: number) => `${who} 以 ${price.toLocaleString()} 金幣標下了 ${item}。`,
   market: (who: string, kind: string, qty: number) => `${who} 在市集上架了 ${kind} ×${qty}。`,
   buyMarket: (who: string, kind: string, qty: number) => `${who} 在市集收走了 ${kind} ×${qty}。`,
-  level: (who: string, level: number) => `${who} 的名聲傳開了,已經是 ${level} 級的好手。`,
+  level: (who: string, level: number) => `${who} 的名望傳開了,已經是 ${level} 級的好手。`,
   guildTalk: (who: string, guild: string) => `${guild}的 ${who} 在小隊留了話。`,
 };

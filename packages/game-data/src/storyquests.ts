@@ -77,7 +77,7 @@ export interface StoryChoice {
   label: string;
   desc: string;
   epilogue: string;
-  /** 對經驗/金幣/名聲的倍率,沒寫就是 1 */
+  /** 對經驗/金幣/名望的倍率,沒寫就是 1 */
   mult?: { exp?: number; gold?: number; fame?: number };
   /** 額外玉石 */
   jade?: number;
@@ -86,38 +86,38 @@ export interface StoryChoice {
 export const storyChoices: Record<string, StoryChoice[]> = {
   sq_turban_clear: [
     { id: 'assault', label: '正面強攻', desc: '以硬仗擊潰賊眾,經驗較多', epilogue: '你衝在最前面,黃巾陣腳大亂,皇甫嵩在軍冊上記下你的名字。', mult: { exp: 1.25, gold: 0.8 } },
-    { id: 'persuade', label: '招降脅從', desc: '勸降被裹脅的百姓,金幣與名聲較多', epilogue: '你放下刀勸降了不少人,他們跪在地上,說要回鄉種田。', mult: { gold: 1.3, fame: 1.5 } },
+    { id: 'persuade', label: '招降脅從', desc: '勸降被裹脅的百姓,金幣與名望較多', epilogue: '你放下刀勸降了不少人,他們跪在地上,說要回鄉種田。', mult: { gold: 1.3, fame: 1.5 } },
   ],
   sq_turban_chief: [
-    { id: 'head', label: '帶回首級', desc: '依軍法獻上首級,名聲較高', epilogue: '你把首級獻上,軍中一片歡呼,盧植卻沉默了很久。', mult: { fame: 1.5 } },
+    { id: 'head', label: '帶回首級', desc: '依軍法獻上首級,名望較高', epilogue: '你把首級獻上,軍中一片歡呼,盧植卻沉默了很久。', mult: { fame: 1.5 } },
     { id: 'captive', label: '押解活口', desc: '押渠帥回營受審,經驗與金幣較多', epilogue: '渠帥被押進營帳,供出了幾處糧倉,盧植點頭:「這樣更有用。」', mult: { exp: 1.2, gold: 1.2 } },
   ],
   sq_secret_plot: [
-    { id: 'loyal', label: '如實回報曹操', desc: '名聲較高', epilogue: '你把所見所聞原原本本說給曹操,他記在心裡。', mult: { fame: 1.5 } },
-    { id: 'sell', label: '也賣給朝中大臣', desc: '多拿金幣,但名聲沒有', epilogue: '你多賣了一份消息,錢袋鼓了,只是這事最好別讓曹操知道。', mult: { gold: 1.6, fame: 0 } },
+    { id: 'loyal', label: '如實回報曹操', desc: '名望較高', epilogue: '你把所見所聞原原本本說給曹操,他記在心裡。', mult: { fame: 1.5 } },
+    { id: 'sell', label: '也賣給朝中大臣', desc: '多拿金幣,但名望沒有', epilogue: '你多賣了一份消息,錢袋鼓了,只是這事最好別讓曹操知道。', mult: { gold: 1.6, fame: 0 } },
   ],
   sq_guandu: [
     { id: 'guard', label: '死守糧道', desc: '穩紮穩打,經驗較多', epilogue: '糧車一輛接一輛通過,沒有一輛被劫。', mult: { exp: 1.2 } },
     { id: 'raid', label: '反劫敵糧', desc: '冒險劫掠,金幣較多', epilogue: '你放火燒了敵軍一批草料,帶回的戰利品讓軍需官咧嘴笑了。', mult: { gold: 1.4 } },
   ],
   sq_three_visits: [
-    { id: 'sincere', label: '誠心請益', desc: '名聲與玉石較多', epilogue: '你三次登門都以禮相待,諸葛亮說:「劉皇叔的人,果然不同。」', mult: { fame: 1.4 }, jade: 1 },
+    { id: 'sincere', label: '誠心請益', desc: '名望與玉石較多', epilogue: '你三次登門都以禮相待,諸葛亮說:「劉皇叔的人,果然不同。」', mult: { fame: 1.4 }, jade: 1 },
     { id: 'probe', label: '暗中試探', desc: '多學到些本事,經驗較多', epilogue: '你切磋時處處試探,諸葛亮笑而不語,你卻學到了不少。', mult: { exp: 1.3 } },
   ],
   sq_red_cliff: [
-    { id: 'obey', label: '聽從周瑜', desc: '依原定計畫備戰,名聲較高', epilogue: '你按周瑜的部署守好陣腳,火起時,前鋒穩如磐石。', mult: { fame: 1.3 } },
+    { id: 'obey', label: '聽從周瑜', desc: '依原定計畫備戰,名望較高', epilogue: '你按周瑜的部署守好陣腳,火起時,前鋒穩如磐石。', mult: { fame: 1.3 } },
     { id: 'letter', label: '替黃蓋送詐降書', desc: '冒險傳信,玉石與金幣較多', epilogue: '你把密信穿過敵營送了出去,心跳了一整夜。', mult: { gold: 1.3 }, jade: 1 },
   ],
   sq_into_shu: [
-    { id: 'benevolent', label: '宣揚新主仁政', desc: '名聲較高', epilogue: '你沿路宣講,不少百姓說願意開城門迎接。', mult: { fame: 1.5 } },
+    { id: 'benevolent', label: '宣揚新主仁政', desc: '名望較高', epilogue: '你沿路宣講,不少百姓說願意開城門迎接。', mult: { fame: 1.5 } },
     { id: 'clans', label: '暗中結交豪族', desc: '金幣較多', epilogue: '你在酒席上結交了幾位蜀中豪族,他們私下塞給你不少好處。', mult: { gold: 1.5 } },
   ],
   sq_yiling: [
     { id: 'hold', label: '堅守不出', desc: '穩健,經驗較多', epilogue: '你守在營中不動,直到對手露出疲態。', mult: { exp: 1.25 } },
-    { id: 'fire', label: '建議火攻連營', desc: '冒險獻策,名聲與玉石較多', epilogue: '你向陸遜獻上火攻之策,他沉吟片刻,眼睛慢慢亮起來。', mult: { fame: 1.4 }, jade: 1 },
+    { id: 'fire', label: '建議火攻連營', desc: '冒險獻策,名望與玉石較多', epilogue: '你向陸遜獻上火攻之策,他沉吟片刻,眼睛慢慢亮起來。', mult: { fame: 1.4 }, jade: 1 },
   ],
   sq_wuzhangyuan: [
-    { id: 'follow', label: '追隨姜維北伐', desc: '名聲較高', epilogue: '你站到姜維身後:「丞相的路,我們一起走。」', mult: { fame: 1.4 } },
+    { id: 'follow', label: '追隨姜維北伐', desc: '名望較高', epilogue: '你站到姜維身後:「丞相的路,我們一起走。」', mult: { fame: 1.4 } },
     { id: 'guard', label: '回鄉守城安民', desc: '金幣與經驗較多', epilogue: '你選擇回去守住一方百姓,把日子過下去,也是一種志向。', mult: { exp: 1.15, gold: 1.15 } },
   ],
 };
@@ -126,7 +126,7 @@ export const storyChoices: Record<string, StoryChoice[]> = {
 export const storyAftermath: Record<string, string> = {
   sq_turban_clear: '皇甫嵩率官軍在各地擊潰黃巾,賊眾四散。',
   sq_turban_chief: '盧植圍困渠帥,最後仍有人完成了這件事。',
-  sq_volunteer: '劉備、關羽、張飛的義勇一路打勝仗,漸漸有了名聲。',
+  sq_volunteer: '劉備、關羽、張飛的義勇一路打勝仗,漸漸有了名望。',
   sq_secret_plot: '曹操派別人打探洛陽虛實,看清了董卓的野心。',
   sq_allied_front: '孫堅在諸侯會盟中衝在最前,擊退了擋路的敵軍。',
   sq_court_order: '荀彧親自安頓許縣,朝廷漸漸站穩了腳跟。',

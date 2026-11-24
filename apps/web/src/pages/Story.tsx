@@ -73,7 +73,7 @@ export function Story() {
         {done && (
           <div className="notice-travel small">
             <b>「{done.reward ? '任務完成' : ''}」</b> {done.epilogue}
-            <div>獲得:經驗 {done.reward.exp} · 金幣 {done.reward.gold}{done.reward.fame > 0 && ` · 名聲 ${done.reward.fame}`}{done.reward.jade > 0 && ` · 玉石 ${done.reward.jade}`}{done.contribution > 0 && ` · 戰功 ${done.contribution}`}</div>
+            <div>獲得:經驗 {done.reward.exp} · 金幣 {done.reward.gold}{done.reward.fame > 0 && ` · 名望 ${done.reward.fame}`}{done.reward.jade > 0 && ` · 玉石 ${done.reward.jade}`}{done.contribution > 0 && ` · 戰功 ${done.contribution}`}</div>
             {done.item && <ItemCard item={done.item} />}
           </div>
         )}
@@ -104,7 +104,7 @@ export function Story() {
                     <div className="quest-progress"><div className="bar exp"><div style={{ width: `${Math.round((q.progress / q.amount) * 100)}%` }} /></div></div>
                   )}
                   <div className="small muted">
-                    需要等級 {q.levelReq} · 獎勵:經驗 {q.rewards.exp} · 金幣 {q.rewards.gold} · 名聲 {q.rewards.fame}{q.rewards.jade > 0 && ` · 玉石 ${q.rewards.jade}`}{q.rewards.item && ` · ${q.rewards.item === 'epic' ? '史詩' : '稀有'}裝備`}
+                    需要等級 {q.levelReq} · 獎勵:經驗 {q.rewards.exp} · 金幣 {q.rewards.gold} · 名望 {q.rewards.fame}{q.rewards.jade > 0 && ` · 玉石 ${q.rewards.jade}`}{q.rewards.item && ` · ${q.rewards.item === 'epic' ? '史詩' : '稀有'}裝備`}
                     {q.msLeft > 0 && <> · 期限還有 {formatDuration(Math.max(0, q.msLeft - elapsed))}</>}
                   </div>
                   {q.block && <div className="small bad">{q.block}</div>}

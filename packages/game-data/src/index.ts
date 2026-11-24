@@ -13,3 +13,4 @@ export * from './strategy';
 export * from './skills';
 export * from './history';
 export * from './storyquests';
+export * from './encounters';

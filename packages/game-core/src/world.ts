@@ -40,14 +40,14 @@ export function shopRefreshMs(cfg: BalanceConfig): number {
   return Math.round((cfg.shop.refreshMinutes * 60_000) / Math.max(0.0001, cfg.gameSpeed));
 }
 
-/** 官職:依名聲。 */
+/** 名望的稱號(在野也能累積;和勢力裡的官階是兩回事)。 */
 export const RANKS: ReadonlyArray<{ name: string; fame: number }> = [
   { name: '布衣', fame: 0 },
-  { name: '亭長', fame: 100 },
-  { name: '校尉', fame: 500 },
-  { name: '都尉', fame: 1500 },
-  { name: '中郎將', fame: 4000 },
-  { name: '將軍', fame: 10000 },
+  { name: '鄉里知名', fame: 100 },
+  { name: '郡中名士', fame: 500 },
+  { name: '州郡名士', fame: 1500 },
+  { name: '海內名士', fame: 4000 },
+  { name: '天下名士', fame: 10000 },
 ];
 
 export function rankOf(fame: number): { name: string; next: { name: string; fame: number } | null } {

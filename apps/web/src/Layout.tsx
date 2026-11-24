@@ -14,6 +14,7 @@ import { Shop } from './pages/Shop';
 import { WorldMap } from './pages/WorldMap';
 import { Hall, Intrigue, WarRoom } from './pages/Strategy';
 import { Skills } from './pages/Skills';
+import { Bonds } from './pages/Bonds';
 import { GuildWar, GuildWarReport } from './pages/GuildWar';
 import { Tavern } from './pages/Tavern';
 import { Training } from './pages/Training';
@@ -23,7 +24,7 @@ import { Achievements, Guild, JadeMerchant, Leaderboard, Mailbox } from './pages
 
 const GROUPS: Array<{ title: string; items: Array<{ id: string; label: string }> }> = [
   { title: '日常', items: [{ id: 'overview', label: '總覽' }, { id: 'city', label: '城內' }, { id: 'expedition', label: '出征' }, { id: 'battles', label: '戰報' }, { id: 'mailbox', label: '郵箱' }] },
-  { title: '天下', items: [{ id: 'world', label: '天下地圖' }, { id: 'hall', label: '官府' }, { id: 'war', label: '軍務' }, { id: 'intrigue', label: '謀略' }, { id: 'history', label: '史書' }, { id: 'story', label: '劇情任務' }] },
+  { title: '天下', items: [{ id: 'world', label: '天下地圖' }, { id: 'hall', label: '官府' }, { id: 'war', label: '軍務' }, { id: 'intrigue', label: '謀略' }, { id: 'history', label: '史書' }, { id: 'bonds', label: '名將錄' }, { id: 'story', label: '劇情任務' }] },
   { title: '戰鬥', items: [{ id: 'dungeons', label: '關隘' }, { id: 'arena', label: '比武擂台' }, { id: 'guildwar', label: '勢力戰' }] },
   { title: '成長', items: [{ id: 'skills', label: '兵法' }, { id: 'training', label: '訓練道場' }, { id: 'tavern', label: '酒館' }, { id: 'mercenaries', label: '部將' }] },
   { title: '工坊與商店', items: [{ id: 'weaponsmith', label: '兵器鐵匠' }, { id: 'armorsmith', label: '盔甲鐵匠' }, { id: 'forge', label: '鍛造爐' }, { id: 'general', label: '南北雜貨' }, { id: 'alchemist', label: '藥鋪' }] },
@@ -77,6 +78,7 @@ export function Layout() {
           {page === 'overview' && <Overview />}
           {page === 'city' && <City />}
           {page === 'history' && <History />}
+          {page === 'bonds' && <Bonds />}
           {page === 'story' && <Story />}
           {page === 'expedition' && <Expedition />}
           {(page === 'world' || page === 'stable') && <WorldMap />}
@@ -141,9 +143,9 @@ function Header() {
     <header className="header">
       <div className="logo small">三國志</div>
       <div className="stats">
-        <Stat label="官職" value={char.rank} />
+        <Stat label="稱號" value={char.rank} />
         <Stat label="等級" value={char.level} />
-        <Stat label="名聲" value={char.fame.toLocaleString()} />
+        <Stat label="名望" value={char.fame.toLocaleString()} />
         <Stat label="持有金" value={char.gold.toLocaleString()} />
         <Stat label="玉石" value={char.jade} />
         {char.faction && <Stat label="仕官" value={`${char.faction.name} ${char.faction.rank}`} />}

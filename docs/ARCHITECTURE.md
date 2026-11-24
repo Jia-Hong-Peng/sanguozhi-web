@@ -346,5 +346,17 @@ function runCombat(input: CombatInput): CombatResult;
 - **服務(`apps/server/src`)**:`citylife.ts`(城內名冊與行程)、`citysocial.ts`(聊天、結伴、切磋)、`travel.ts`(行程日誌、家)、`history.ts`(史書、人物、大事播報)、`storyquests.ts`(劇情任務、分支、任務鏈)、`care.ts`(醫館與客棧)、`merit.ts`(戰功:訂閱戰鬥事件累積官階貢獻)。劇情任務的進度沿用事件匯流排(`EventBus`)與 `quests.ts` 的 `delta()`,抵達類任務在列表、接受、領獎時才檢查位置。
 - **一致性**:行程、劇情任務領獎、醫館與客棧的扣款全部用條件更新(例如 `WHERE status = 'ready'`、`WHERE gold >= ?`),並在 `Game.run` 的交易與冪等鍵內執行。領獎先檢查背包空位再寫入。
 - **前端**:`pages/City.tsx`(含 `components/Care.tsx`)、`WorldMap.tsx`、`History.tsx`、`Story.tsx`;`components/Replay.tsx` 是單挑與隊伍戰報共用的回放元件;選單 `Layout.tsx` 分組、可收合。
-- **測試**:`phase10`(城內,8)、`phase11`(互動,7)、`phase12`(地圖與家,5)、`phase13`(歷史,9)、`phase14`(劇情任務,14)、`phase15`(醫館與客棧,3)、`phase16`(行動力,3)、`phase17`(戰功與特權,3)、`phase18`(小隊與勢力戰,4)、`phase19`(歷史接戰功,4);全部共 443 個測試。早期測試裡的遷移版本斷言會隨新遷移更新。
+- **測試**:`phase10`(城內,8)、`phase11`(互動,7)、`phase12`(地圖與家,5)、`phase13`(歷史,9)、`phase14`(劇情任務,14)、`phase15`(醫館與客棧,3)、`phase16`(行動力,3)、`phase17`(戰功與特權,3)、`phase18`(小隊與勢力戰,4)、`phase19`(歷史接戰功,4)、`phase20`(交情、見聞、年表,15);核心另有 `bonds.test.ts`(5);全部共 463 個測試。見聞比照 NPC:`buildApp({ encounters })` 測試預設關閉(機率獎勵會干擾其他測試的精確數值),伺服器入口預設開啟(`ENCOUNTERS=0` 可關)。早期測試裡的遷移版本斷言會隨新遷移更新。
 - **已知限制**:冒煙測試未涵蓋階段 8 以後的功能;前端沒有自動化測試,畫面靠手動在瀏覽器檢查。
+
+### 階段 18:交情、見聞、年表(三國人生第一期)
+
+- **純邏輯**(`packages/game-core/src/bonds.ts`):`bondTier`、`bondNextAt`、`bondGain`(同勢力倍率、每日上限、總上限)、`bondFameGate`、`encounterChance`、`seedOf`(把文字變成 32 位元種子)。
+- **資料**(`packages/game-data/src/encounters.ts`):見聞的定義(觸發、城池、月份、行程、是否需要名將或仕官、權重、獎勵)。
+- **服務**:
+  - `BondService`:訂閱 `SparDone`(對象是 `fig:`)與 `StoryClaimed`;`add()` 是唯一的寫入點(名望門檻 → 每日上限 → 寫入 → 跨階時寫年表)。`consultBonus` / `sparBonus` 給行程與切磋用。
+  - `EncounterService`:`roll(characterId, trigger, cityId, stamp)`。種子 = `seedOf(角色|觸發|戳記)`,所以同一次觸發的結果固定;`encounter_log` 的 `(character_id, trigger, stamp)` 唯一,先 `INSERT OR IGNORE`、寫成功才發獎勵。訂閱 `Arrived`。
+  - `ChronicleService`:訂閱 `DungeonCompleted`、`FameChanged` 寫「第一位」;其餘由 `war.ts`、`guildwar.ts`、`bonds.ts` 直接呼叫 `Game.addChronicle`。
+- **Game 的新方法**:`dayKey()`(每 24 遊戲小時一格)、`addChronicle(kind, text, { uniq })`。`settleTravel` 改為條件更新,真的結算時才發 `Arrived`,所以抵達的見聞只會擲一次。
+- **API**:`GET /api/bonds`;`GET /api/city` 多了 `consult`、`encounters`、`chronicle`,名冊裡的歷史人物多了 `bond`;`POST /api/city/activity/claim` 與 `POST /api/city/spar` 的回應多了 `encounter`;`GET /api/history` 多了 `chronicle`;`GET /api/history/figures/:id` 多了 `bond`。
+- **前端**:`pages/Bonds.tsx`(名將錄)、`api10.ts`;`City.tsx` 與 `History.tsx` 加上見聞、本城紀事、年表與交情顯示。

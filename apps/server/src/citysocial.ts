@@ -3,6 +3,8 @@ import { buildPlayerCombatant, expToNext, runCombat, sparOpponent, type Combatan
 import { npcs } from '@sgz/data';
 import { GameError } from './errors';
 import type { Game } from './game';
+import type { BondService } from './bonds';
+import type { EncounterService } from './encounters';
 import type { HistoryService } from './history';
 
 type Row = Record<string, any>;
@@ -22,6 +24,8 @@ export class CitySocialService {
   constructor(
     private readonly g: Game,
     private readonly hist?: HistoryService,
+    private readonly bonds?: BondService,
+    private readonly enc?: EncounterService,
   ) {}
 
   // ------------------------------------------------------------ 共用
@@ -214,7 +218,7 @@ export class CitySocialService {
    * @param npcHere 此刻在這座城的江湖客名單(由 CityLifeService 提供)
    */
   spar(characterId: string, target: string, npcHere: (cityId: string) => Set<string>, key?: string) {
-    const battleId = this.g.run(characterId, key, () => {
+    const done = this.g.run(characterId, key, () => {
       const cfg = this.g.cfg;
       const C = cfg.city;
       const cityId = this.cityOf(characterId);
@@ -259,7 +263,10 @@ export class CitySocialService {
       const mine = this.combatantOf(characterId);
       const result = runCombat({ seed, attacker: mine.c, defender: opp, config: cfg });
       const won = result.winner === 'a';
-      const exp = Math.max(1, Math.round(expToNext(me.level, cfg) * C.sparExpPct * (won ? 1 : C.sparLossFactor)));
+      // 請教:和已相識的歷史人物切磋,經驗加成
+      const figId = target.startsWith('fig:') ? target.slice(4) : null;
+      const consult = figId && this.bonds ? this.bonds.sparBonus(characterId, figId) : 0;
+      const exp = Math.max(1, Math.round(expToNext(me.level, cfg) * C.sparExpPct * (won ? 1 : C.sparLossFactor) * (1 + consult)));
       const g = this.g.award(characterId, { exp });
       const id = randomUUID();
       const bid = randomUUID();
@@ -277,9 +284,10 @@ export class CitySocialService {
         .run(bid, characterId, `spar:${bId ?? bName}`, opp.level, seed, won ? 1 : 0, JSON.stringify(report), JSON.stringify({ exp, gold: 0, fame: 0, item: null, levelsGained: g.levelsGained, newLevel: g.level }), now);
       this.g.db.prepare('INSERT INTO spars (id, a_id, b_id, b_name, a_won, battle_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)').run(id, characterId, bId, bName, won ? 1 : 0, bid, now);
       this.g.events.emit({ type: 'SparDone', characterId, targetId: target, won });
-      return bid;
+      const encounter = this.enc ? this.enc.roll(characterId, 'spar', cityId, bid, { figureId: figId ?? undefined }) : null;
+      return { bid, encounter, consult: consult > 0 };
     });
-    return { battleId, battle: this.g.getBattle(characterId, battleId) };
+    return { battleId: done.bid, battle: this.g.getBattle(characterId, done.bid), encounter: done.encounter, consult: done.consult };
   }
 }
 

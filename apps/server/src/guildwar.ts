@@ -286,6 +286,11 @@ export class GuildWarService {
       this.g.db.prepare('UPDATE guilds SET war_wins = war_wins + ?, war_losses = war_losses + ?, war_last_at = ? WHERE id = ?').run(won ? 1 : 0, won ? 0 : 1, now, m.guild_id);
       this.g.db.prepare('UPDATE guilds SET war_wins = war_wins + ?, war_losses = war_losses + ?, war_shield_until = ? WHERE id = ?').run(won ? 0 : 1, won ? 1 : 0, now + this.cooldownMs(G.shieldHours), targetGuildId);
       this.g.events.emit({ type: 'GuildWar', characterId, won });
+      if (rewarded) {
+        const win = won ? me : foe;
+        const lose = won ? foe : me;
+        this.g.addChronicle('guildwar', `勢力戰:${this.g.factionName(win.faction_id)}的小隊「${win.name}」擊敗${this.g.factionName(lose.faction_id)}的「${lose.name}」。`, { factionId: win.faction_id as string, characterId });
+      }
       this.g.addFeed('guildwar', won ? `${factionById.get(me.faction_id)?.name}的${me.name}挑戰${factionById.get(foe.faction_id)?.name}的${foe.name},獲勝!` : `${factionById.get(me.faction_id)?.name}的${me.name}挑戰${factionById.get(foe.faction_id)?.name}的${foe.name},敗北。`);
       return id;
     });

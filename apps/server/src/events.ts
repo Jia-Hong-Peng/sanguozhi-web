@@ -26,7 +26,9 @@ export type GameEvent =
   | { type: 'FameChanged'; characterId: string; fame: number }
   | { type: 'ArenaRank'; characterId: string; rank: number }
   | { type: 'DailyClaimed'; characterId: string; streak: number }
-  | { type: 'SparDone'; characterId: string; targetId: string; won: boolean };
+  | { type: 'SparDone'; characterId: string; targetId: string; won: boolean }
+  | { type: 'Arrived'; characterId: string; cityId: string; at: number }
+  | { type: 'StoryClaimed'; characterId: string; questId: string; giver: string };
 
 export type Handler = (e: GameEvent) => void;
 

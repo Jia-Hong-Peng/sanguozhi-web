@@ -120,6 +120,7 @@ export class WarService {
       this.g.db.prepare('UPDATE city_state SET gold = gold + ?, food = food + ? WHERE city_id = ?').run(lootGold, lootFood, home.faction_id === w.attacker ? w.from_city : w.target_city);
       this.retreat(w.defender, w.target_city, out.defenderSurvivors);
       this.feed(`${this.g.factionName(w.attacker)}攻下了${target.name}!${this.g.factionName(w.defender)}失去一座城(${aCities + 1} : ${dCities - 1})。`);
+      this.g.addChronicle('capture', `${this.g.factionName(w.attacker)}從${this.g.factionName(w.defender)}手中攻下${target.name}。`, { cityId: w.target_city, factionId: w.attacker });
     } else {
       this.returnTroops(w, out.attackerSurvivors);
       this.g.db.prepare('UPDATE city_state SET troops = ?, defense = MAX(?, defense - 5) WHERE city_id = ?').run(out.defenderSurvivors, cfg.strategy.minDefense, w.target_city);

@@ -20,6 +20,7 @@ const { app } = await buildApp({
   webDist: resolve(root, 'apps/web/dist'),
   logger: true,
   npc: process.env.NPC !== '0',
+  encounters: process.env.ENCOUNTERS !== '0',
   trustProxy: process.env.TRUST_PROXY === '1',
   authRateLimit: process.env.AUTH_RATE_LIMIT === '0' ? undefined : { loginPerMinute: Number(process.env.LOGIN_PER_MINUTE ?? 20), registerPerHour: Number(process.env.REGISTER_PER_HOUR ?? 10) },
 });

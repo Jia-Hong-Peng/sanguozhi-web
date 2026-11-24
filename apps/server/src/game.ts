@@ -161,6 +161,23 @@ export class Game {
     return r?.is_npc === 1;
   }
 
+  /** 第幾個「遊戲日」(每 24 遊戲小時一格,和切磋的每日次數同一個尺度;不是日曆上的日)。 */
+  dayKey(now: number = this.now()): number {
+    return Math.floor(((now - this.worldEpoch()) * Math.max(0.0001, this.cfg.gameSpeed)) / 86_400_000);
+  }
+
+  /**
+   * 寫一筆年表。uniq 不為空時全服只會有一筆(「第一位」用),已存在就不寫。
+   * @returns 是否真的寫入
+   */
+  addChronicle(kind: string, text: string, opts: { cityId?: string; factionId?: string; characterId?: string; uniq?: string } = {}): boolean {
+    const d = this.date();
+    const r = this.db
+      .prepare('INSERT OR IGNORE INTO chronicle (at, year, month, kind, city_id, faction_id, character_id, uniq, text) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
+      .run(this.now(), d.year, d.month, kind, opts.cityId ?? null, opts.factionId ?? null, opts.characterId ?? null, opts.uniq ?? null, text);
+    return Number(r.changes) === 1;
+  }
+
   /** 寫一則江湖傳聞,並只保留最近的幾筆。 */
   addFeed(kind: string, text: string): void {
     this.db.prepare('INSERT INTO world_feed (at, kind, text) VALUES (?, ?, ?)').run(this.now(), kind, text);
@@ -382,9 +399,10 @@ export class Game {
   settleTravel(characterId: string): void {
     const r = this.loadChar(characterId);
     if (r.travel_to && r.travel_arrives_at != null && this.now() >= r.travel_arrives_at) {
-      this.db
-        .prepare('UPDATE characters SET city_id = travel_to, travel_to = NULL, travel_arrives_at = NULL WHERE id = ?')
-        .run(characterId);
+      const upd = this.db
+        .prepare('UPDATE characters SET city_id = travel_to, travel_to = NULL, travel_arrives_at = NULL WHERE id = ? AND travel_to = ?')
+        .run(characterId, r.travel_to);
+      if (Number(upd.changes) === 1) this.events.emit({ type: 'Arrived', characterId, cityId: r.travel_to as string, at: r.travel_arrives_at as number });
     }
   }
 
@@ -395,7 +413,7 @@ export class Game {
     return st.cityId;
   }
 
-  /** 統一發放獎勵(經驗、金幣、名聲、玉石),處理升級與生命。必須在交易內呼叫。 */
+  /** 統一發放獎勵(經驗、金幣、名望、玉石),處理升級與生命。必須在交易內呼叫。 */
   award(characterId: string, rw: { exp?: number; gold?: number; fame?: number; jade?: number }) {
     const r = this.loadChar(characterId);
     const equipped = this.equippedOf(this.loadItems(characterId));

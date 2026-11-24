@@ -9,7 +9,8 @@
     "dungeons": "tsx src/dungeons.ts",
     "guildwar": "tsx src/guildwar.ts",
     "economy": "tsx src/economy.ts",
-    "traits": "tsx src/traits.ts"
+    "traits": "tsx src/traits.ts",
+    "pvp": "tsx src/pvp.ts"
   },
   "dependencies": {
     "@sgz/core": "*",

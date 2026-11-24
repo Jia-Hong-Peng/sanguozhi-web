@@ -32,6 +32,7 @@ npm run dev
 | `npm run economy` | 長期遊玩模擬:行動力、戰功、官階、醫館客棧的時間模擬 |
 | `npm run guildwar` | 勢力戰模擬:玩家戰隊對 NPC 小隊替身的勝率 |
 | `npm run traits` | 招牌特技模擬:帶與不帶特技的勝率差 |
+| `npm run pvp` | 玩家對玩家模擬:帶特技與連鎖的戰隊對不帶的戰隊,以及換算成幾級 |
 | `CHAIN=0.2 npm run dungeons` | 讓全隊同門、以指定機率連鎖,量連鎖對通關率的影響(`guildwar` 也支援) |
 | `PTRAITS=… MTRAITS=… CHAIN=… TIER=… npm run dungeons` | 量特技、師承、連鎖疊加後的強度(見 BALANCING §23) |
 | `npm run smoke` | 端對端冒煙測試(需先 `npm run build`):啟動真正的伺服器,用 HTTP 走完主要流程 |

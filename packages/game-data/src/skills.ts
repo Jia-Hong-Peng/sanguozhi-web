@@ -23,12 +23,13 @@ export interface ClassDef {
   role: Role;
   desc: string;
   /** 隊伍戰鬥的小幅被動加成 */
-  passive: { dmg?: number; armor?: number };
+  /** 職業被動:傷害、護甲的加成;taken 是受到的傷害減少(只有坦系有) */
+  passive: { dmg?: number; armor?: number; taken?: number };
 }
 
 export const classes: ClassDef[] = [
   { id: 'wu', name: '武人', family: 'wu', tier: 0, minLevel: 8, coe: 0.7, role: 'dps', desc: '近身搏殺的武者。招式直接,氣力不多,靠兵器與膽識。', passive: { dmg: 0.05 } },
-  { id: 'wu_hu', name: '虎衛', family: 'wu', tier: 1, parent: 'wu', minLevel: 20, coe: 0.8, role: 'tank', desc: '以身擋刀的重甲衛士。擅長防守與嘲諷,護住全隊。', passive: { armor: 0.15 } },
+  { id: 'wu_hu', name: '虎衛', family: 'wu', tier: 1, parent: 'wu', minLevel: 20, coe: 0.8, role: 'tank', desc: '以身擋刀的重甲衛士。擅長防守與嘲諷,護住全隊。', passive: { armor: 0.15, taken: 0.2 } },
   { id: 'wu_xian', name: '先登', family: 'wu', tier: 1, parent: 'wu', minLevel: 25, coe: 0.6, role: 'dps', desc: '第一個衝上城頭的死士。拿命換傷害,殺傷力最強。', passive: { dmg: 0.12 } },
   { id: 'wu_po', name: '破陣', family: 'wu', tier: 1, parent: 'wu', minLevel: 22, coe: 0.8, role: 'dps', desc: '專破堅甲與軍心的攻堅好手。', passive: { dmg: 0.06, armor: 0.06 } },
   { id: 'fang', name: '方士', family: 'fang', tier: 0, minLevel: 8, coe: 1.3, role: 'support', desc: '通曉符籙與奇門的術者。法術不會落空,氣力充沛。', passive: {} },
@@ -103,10 +104,10 @@ export const skills: SkillDef[] = [
   S('h2', '群療', '全隊回復 15% 生命。', 24, 'magic', 'allies', { heal: { pct: 0.15 }, cd: 2 }),
   S('h3', '解毒', '解除友軍的持續傷害,並回復 10% 生命。', 12, 'magic', 'ally', { cleanse: true, heal: { pct: 0.1 } }),
   // ── 太醫
-  S('h5', '大還丹', '為友軍回復 50% 生命。', 26, 'magic', 'ally', { heal: { pct: 0.5 }, cd: 3 }),
-  S('h6', '妙手回春', '友軍每回合回復 8% 生命,持續 4 回合。', 20, 'magic', 'ally', { hot: { pct: 0.08, rounds: 4 }, cd: 3 }),
+  S('h5', '大還丹', '為友軍回復 42% 生命。', 26, 'magic', 'ally', { heal: { pct: 0.42 }, cd: 3 }),
+  S('h6', '妙手回春', '友軍每回合回復 7% 生命,持續 4 回合。', 20, 'magic', 'ally', { hot: { pct: 0.07, rounds: 4 }, cd: 3 }),
   // ── 五斗米道
-  S('m1', '符水', '全隊每回合回復 5% 生命,持續 4 回合。', 24, 'magic', 'allies', { hot: { pct: 0.05, rounds: 4 }, cd: 4 }),
+  S('m1', '符水', '全隊每回合回復 4% 生命,持續 4 回合。', 24, 'magic', 'allies', { hot: { pct: 0.04, rounds: 4 }, cd: 4 }),
   S('m2', '驅邪', '解除友軍的持續傷害,護甲 +20%,3 回合。', 14, 'magic', 'ally', { cleanse: true, effect: { stat: 'armor', pct: 0.2, rounds: 3 } }),
   // ── 射手
   S('g1', '連珠箭', '連射兩箭,每箭 70%。', 10, 'phys', 'enemy', { pow: 70, hits: 2 }),

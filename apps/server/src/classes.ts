@@ -115,7 +115,7 @@ export class ClassService {
     return schools ? { ...unit, schools } : unit;
   }
 
-  private decorate(base: PartyUnit, passive: { dmg?: number; armor?: number }, role: Role, maxSp: number, skillIds: string[], tactics: Tactic[]): PartyUnit {
+  private decorate(base: PartyUnit, passive: { dmg?: number; armor?: number; taken?: number }, role: Role, maxSp: number, skillIds: string[], tactics: Tactic[]): PartyUnit {
     const dm = 1 + (passive.dmg ?? 0);
     return {
       ...base,
@@ -126,6 +126,7 @@ export class ClassService {
       maxSp,
       skills: skillIds,
       tactics,
+      ...(passive.taken ? { fx: { taken: passive.taken } } : {}),
     };
   }
 

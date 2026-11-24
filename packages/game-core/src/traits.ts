@@ -87,7 +87,8 @@ export function applyTraits(unit: PartyUnit, fx: TraitFx): PartyUnit {
     armor: Math.round(unit.armor * (1 + (fx.armor ?? 0))),
     attrs: fx.agi ? { ...unit.attrs, agi: Math.round(unit.attrs.agi * (1 + fx.agi)) } : unit.attrs,
     maxSp: unit.maxSp === undefined ? undefined : Math.round(unit.maxSp * (1 + (fx.sp ?? 0))),
-    fx,
+    // 單位本來就有效果(職業被動的減傷)時合併,不蓋掉
+    fx: unit.fx ? mergeFx([unit.fx, fx]) : fx,
   };
 }
 

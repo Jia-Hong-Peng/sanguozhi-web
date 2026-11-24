@@ -38,6 +38,7 @@ export function skilledPlayer(base: PartyUnit, level: number, want: string): Par
     maxSp: maxSpFor(level, base.attrs.int, cls.coe, cfg),
     skills: learned,
     tactics: defaultTactics(learned, skillById),
+    ...(cls.passive.taken ? { fx: { taken: cls.passive.taken } } : {}),
   };
 }
 

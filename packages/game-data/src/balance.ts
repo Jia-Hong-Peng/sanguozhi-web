@@ -298,7 +298,7 @@ export const balance: BalanceConfig = {
     dmgMult: 1.71,
     tiers: [
       { name: '普通', power: 1, reward: 1, loot: 1, unique: 1 },
-      { name: '困難', power: 1.15, reward: 1.5, loot: 1.5, unique: 2 },
+      { name: '困難', power: 1.12, reward: 1.5, loot: 1.5, unique: 2 },
       { name: '惡夢', power: 1.32, reward: 2.2, loot: 2.2, unique: 3 },
     ],
   },

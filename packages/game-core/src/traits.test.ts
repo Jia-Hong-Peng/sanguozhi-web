@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { balance, figures, figureTrait, traitById, traits } from '@sgz/data';
+import { balance, classes, figures, figureTrait, traitById, traits } from '@sgz/data';
 import { TRAIT_TAG_TEXT, applyTraits, buildEnemyUnit, describeFx, describePartyRounds, mergeFx, runPartyCombat, traitSlotsAt, type PartyUnit, type SkillDef, type TraitFx, type TraitTag } from './index';
 
 const cfg = balance;
@@ -176,5 +176,20 @@ describe('戰報寫出特技發動', () => {
     expect(tagged(r, 'immune').length).toBeGreaterThan(0);
     expect(r.events.some((e) => e.kind === 'stun' && (e.target?.side === 'a' || (e.target === null && e.actor.side === 'a')))).toBe(false);
     expect(describePartyRounds(r, names, table).flatMap((x) => x.lines).some((l) => l.includes('不為所動'))).toBe(true);
+  });
+});
+
+describe('職業被動的減傷和特技合併', () => {
+  it('單位本來就有效果時,套特技是合併而不是蓋掉;減傷相乘', () => {
+    const base: PartyUnit = { ...unit('甲'), fx: { taken: 0.2 } };
+    const u = applyTraits(base, { taken: 0.05, openDmg: 0.1 });
+    expect(u.fx!.openDmg).toBe(0.1);
+    expect(u.fx!.taken).toBeCloseTo(1 - 0.8 * 0.95);
+    // 沒有特技時原封不動,被動的減傷還在
+    expect(applyTraits(base, {})).toBe(base);
+  });
+
+  it('虎衛有減傷被動,其他職業沒有', () => {
+    for (const c of classes) expect(!!c.passive.taken, c.id).toBe(c.id === 'wu_hu');
   });
 });

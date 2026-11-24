@@ -79,7 +79,7 @@ function ClassTab({ data, busy, onChoose }: { data: SkillsView; busy: boolean; o
               <div key={c.id} className={data.class?.id === c.id ? 'class-card here' : 'class-card'}>
                 <div><b>{c.name}</b> <span className="tag">{c.tier === 0 ? '本職' : '進階'}</span> <span className="tag">{ROLE_NAME[c.role]}</span> {data.class?.id === c.id && <span className="tag">目前</span>}</div>
                 <div className="small muted">{c.desc}</div>
-                <div className="small">等級 {c.minLevel}+ · 氣力係數 ×{c.coe}{c.passive.dmg ? ` · 傷害 +${Math.round(c.passive.dmg * 100)}%` : ''}{c.passive.armor ? ` · 護甲 +${Math.round(c.passive.armor * 100)}%` : ''}</div>
+                <div className="small">等級 {c.minLevel}+ · 氣力係數 ×{c.coe}{c.passive.dmg ? ` · 傷害 +${Math.round(c.passive.dmg * 100)}%` : ''}{c.passive.armor ? ` · 護甲 +${Math.round(c.passive.armor * 100)}%` : ''}{c.passive.taken ? ` · 受到的傷害 −${Math.round(c.passive.taken * 100)}%` : ''}</div>
                 {data.class?.id !== c.id && (
                   <div className="row" style={{ margin: '2px 0' }}>
                     <button className="btn primary" disabled={busy || !c.canChoose} onClick={() => onChoose(c.id, c.name)}>{c.tier === 0 ? '選擇' : '轉職'}</button>

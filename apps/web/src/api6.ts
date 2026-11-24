@@ -21,7 +21,7 @@ export interface SkillsView {
     desc: string;
     coe: number;
     role: string;
-    passive: { dmg?: number; armor?: number };
+    passive: { dmg?: number; armor?: number; taken?: number };
     canChoose: boolean;
     block: string | null;
   }>;

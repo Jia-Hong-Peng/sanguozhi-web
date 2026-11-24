@@ -147,6 +147,26 @@ try {
   const war = await call(a.token, 'POST', '/api/guild/war/challenge', { guildId: npcGuild.id });
   check('挑戰 NPC 公會並留下戰報', war.status === 200 && war.json.war.rounds.length > 0);
 
+  // 後來加的系統:市集參考價、奇策、五座關隘與助陣名單、名將錄與拔擢、三國人生的成就
+  const ref = (await call(b.token, 'GET', '/api/market')).json.reference;
+  check('市集有參考價(公道價與最近成交)', ref?.iron?.fair > 0 && ref.iron.recentCount >= 1 && ref.iron.recent > 0);
+  const alch = (await call(a.token, 'GET', '/api/shops/alchemist')).json;
+  check('藥鋪有三種奇策', ['boon_exp', 'boon_gold', 'boon_drop'].every((k) => alch.consumables.some((c) => c.kind === k)));
+  check('買奇策', (await call(a.token, 'POST', '/api/shops/alchemist/buy', { kind: 'boon_exp', count: 1 })).status === 200);
+  const boon = await call(a.token, 'POST', '/api/items/use', { kind: 'boon_exp' });
+  check('用奇策後總覽列出效果', boon.status === 200 && boon.json.character.effects.some((e) => e.attr === 'boon_exp'));
+  const dg = (await call(a.token, 'GET', '/api/dungeons')).json;
+  check('關隘有五座,並附助陣名單與規則', dg.dungeons.length === 5 && Array.isArray(dg.assists) && dg.assistRules?.cooldownDays > 0);
+  check('沒有交情的名將請不動', (await call(a.token, 'POST', '/api/dungeons/enter', { dungeonId: 'cao_tomb', tier: 0, assistFigureId: 'luzhi' })).status >= 400);
+  const bonds = await call(a.token, 'GET', '/api/bonds');
+  check('名將錄可以讀取(含特技槽)', bonds.status === 200 && Array.isArray(bonds.json.traits?.slots));
+  const pros = await call(a.token, 'GET', '/api/prospects');
+  check('拔擢可以讀取(含見聞的發現機率)', pros.status === 200 && pros.json.rules.find.encounter > 0);
+  const lifeAch = (await call(a.token, 'GET', '/api/achievements')).json.achievements;
+  check('成就包含三國人生的項目', ['trait_1', 'pupil_1', 'close_1', 'assist_1', 'dungeon_all'].every((id) => lifeAch.some((x) => x.id === id)));
+  const bl = await call(a.token, 'GET', '/api/battles');
+  check('戰報清單可以讀取', bl.status === 200 && bl.json.battles.length >= 1);
+
   // NPC:世界有人氣,傳聞可以讀,NPC 不能登入
   const feed = await call(a.token, 'GET', '/api/feed');
   check('江湖傳聞可以讀取', feed.status === 200 && Array.isArray(feed.json.feed));

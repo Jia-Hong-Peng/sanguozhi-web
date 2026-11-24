@@ -83,6 +83,13 @@ export class AchievementService {
     const rf = this.g.db.prepare("SELECT COALESCE(MAX(json_extract(data, '$.refine')), 0) AS n FROM items WHERE character_id = ?").get(characterId) as { n: number };
     put('refine', rf.n);
     put('wins', r.wins);
+    // 三國人生的成就:都從現有的資料算,不另外記事件
+    const one = (sql: string, ...args: Array<string | number>) => (this.g.db.prepare(sql).get(...args) as { n: number }).n;
+    put('traits', one('SELECT COUNT(*) AS n FROM character_traits WHERE character_id = ?', characterId));
+    put('pupils', one('SELECT COUNT(*) AS n FROM mercenaries WHERE character_id = ? AND mentor IS NOT NULL', characterId));
+    put('close_bonds', one('SELECT COUNT(*) AS n FROM bonds WHERE character_id = ? AND points >= ?', characterId, this.g.cfg.bonds.tiers[2]!));
+    put('assists', one('SELECT COUNT(*) AS n FROM assist_cooldowns WHERE character_id = ?', characterId));
+    put('dungeon_kinds', one('SELECT COUNT(*) AS n FROM dungeon_progress WHERE character_id = ? AND completions > 0', characterId));
   }
 
   list(characterId: string) {

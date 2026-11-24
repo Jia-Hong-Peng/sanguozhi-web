@@ -16,7 +16,12 @@ export type AchievementMetric =
   | 'fame' // 名望
   | 'arena' // 擂台最佳名次(進度 = 22 − 名次,名次越前進度越高)
   | 'guild' // 加入小隊
-  | 'login'; // 最長連續簽到天數
+  | 'login' // 最長連續簽到天數
+  | 'traits' // 學會的招牌特技數
+  | 'pupils' // 有名師的門生數
+  | 'close_bonds' // 結為知交的歷史人物數
+  | 'assists' // 請過助陣的名將數(不同人)
+  | 'dungeon_kinds'; // 通關過幾座不同的關隘
 
 export interface AchievementDef {
   id: string;
@@ -58,6 +63,15 @@ export const achievements: AchievementDef[] = [
   a('fame_4000', '成長', '海內名士', '名望達到 4,000', 'fame', 4000, 8, 20000),
   a('dungeon_1', '戰鬥', '探幽', '通關 1 次關隘', 'dungeons', 1, 2, 1000),
   a('dungeon_20', '戰鬥', '關隘常客', '通關 20 次關隘', 'dungeons', 20, 8, 15000),
+  a('dungeon_all', '戰鬥', '踏遍雄關', '五座關隘都通關過', 'dungeon_kinds', 5, 10, 30000),
+  a('assist_1', '戰鬥', '並肩作戰', '請 1 位名將助陣闖關隘', 'assists', 1, 2, 2000),
+  a('assist_5', '戰鬥', '群英相助', '請過 5 位不同的名將助陣', 'assists', 5, 8, 20000),
+  a('trait_1', '成長', '登堂入室', '拜師學會 1 個招牌特技', 'traits', 1, 2, 2000),
+  a('trait_4', '成長', '博採眾長', '拜師學會 4 個招牌特技', 'traits', 4, 6, 15000),
+  a('pupil_1', '成長', '桃李初成', '請名師帶出 1 名門生', 'pupils', 1, 3, 3000),
+  a('pupil_4', '成長', '門生滿堂', '請名師帶出 4 名門生', 'pupils', 4, 8, 20000),
+  a('close_1', '社群', '莫逆之交', '和 1 位歷史人物結為知交', 'close_bonds', 1, 3, 3000),
+  a('close_5', '社群', '交遊天下', '和 5 位歷史人物結為知交', 'close_bonds', 5, 10, 30000),
   a('craft_1', '收藏', '鐵匠學徒', '鍛造 1 件裝備', 'crafts', 1, 1, 300),
   a('craft_30', '收藏', '鑄劍名匠', '鍛造 30 件裝備', 'crafts', 30, 5, 8000),
   a('refine_5', '收藏', '精益求精', '把一件裝備精煉到 +5', 'refine', 5, 2, 2000),

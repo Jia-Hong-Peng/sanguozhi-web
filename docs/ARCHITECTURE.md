@@ -402,4 +402,5 @@ function runCombat(input: CombatInput): CombatResult;
   - 第二批完善:`AssistService`(`assist.ts`;關隘隊伍裡用 `fig:<人物 id>` 當助陣名將的代號,`DungeonService.assist` 由 `app.ts` 接上;遷移 21 的 `assist_cooldowns`,用條件寫入擋重複請);`MarketService.reference()`(公道價、最近 10 筆成交平均、最低上架);奇策道具(`ConsumableDef` 多了 `type: 'boon'`,存在 `effects` 表、代號 `boon_exp` 等,`Game.rewardMult` 讀 `activeBoons`,`activeTemporary` 只認真正的屬性);`balance.party.healRepeat`;`dungeons.ts` 模擬支援 `ASSIST=`。
   - 第三批完善(BALANCING §31):兩座新關隘與兩把神器(資料在 `dungeons.ts`、`items.ts`、`recipes.ts`);`mercenary.roles.support` 與 `mercSkillOrder.support` 調整;`dungeons.ts` 模擬多了 `PARTY=<四個職位>`,預設 `MAX_LEVEL` 改成 44。
   - 職業被動多了 `taken`(受到的傷害減少):`ClassService.decorate` 與模擬的 `skilledPlayer` 把它放進 `unit.fx`;`applyTraits` 改成和既有的 `fx` 合併而不是蓋掉。
-  - 測試共 535 個(以下是 519 個時的說明)(新增 `rules29.test.ts`:先攻的隨機量、增益不疊加)。
+  - 三國人生的成就:`AchievementMetric` 多了 `traits`、`pupils`、`close_bonds`、`assists`、`dungeon_kinds`,全部在 `AchievementService.sync` 裡由資料表算出來(不另外發事件)。`scripts/smoke.mjs` 多了 10 項(市集參考價、奇策、五座關隘與助陣、名將錄、拔擢、成就、戰報清單),共 48 項。
+  - 測試共 536 個(以下是 519 個時的說明)(新增 `rules29.test.ts`:先攻的隨機量、增益不疊加)。

@@ -340,3 +340,36 @@ describe('助陣', () => {
     expect((w.built.db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'assist_cooldowns'").get() as any)?.name).toBe('assist_cooldowns');
   });
 });
+
+describe('三國人生的成就', () => {
+  const ach = async (p: Player) => new Map<string, any>((await p.call('GET', '/api/achievements')).json.achievements.map((x: any) => [x.id, x]));
+
+  it('拜師、門生、知交、助陣、通關不同關隘各有成就;進度從現有資料算', async () => {
+    const w = await world();
+    const a = await w.join('甲君');
+    const before = await ach(a);
+    for (const id of ['trait_1', 'pupil_1', 'close_1', 'assist_1', 'dungeon_all']) expect(before.get(id), id).toMatchObject({ progress: 0, done: false });
+
+    w.built.db.prepare("INSERT INTO character_traits (character_id, trait_id, source_figure, learned_at, slot) VALUES (?, 'tr_plan', 'luzhi', 0, NULL)").run(a.id);
+    w.built.db.prepare("INSERT INTO mercenaries (id, character_id, name, role, level, exp, priority, recruited_at, grade, mentor) VALUES ('p1', ?, '門生', 'dps', 5, 0, 'weakest', 0, 'B', 'luzhi')").run(a.id);
+    w.built.db.prepare("INSERT INTO mercenaries (id, character_id, name, role, level, exp, priority, recruited_at, grade) VALUES ('p2', ?, '酒館來的', 'dps', 5, 0, 'weakest', 0, 'B')").run(a.id);
+    setBond(w, a, 'luzhi', TIER3);
+    setBond(w, a, 'caocao', TIER2);
+    w.built.db.prepare("INSERT INTO assist_cooldowns (character_id, figure_id, until) VALUES (?, 'luzhi', 0)").run(a.id);
+    const ins = w.built.db.prepare('INSERT INTO dungeon_progress (character_id, dungeon_id, completions, attempts, best_stage) VALUES (?, ?, ?, 1, 5)');
+    ins.run(a.id, 'cao_tomb', 3);
+    ins.run(a.id, 'hulao_pass', 1);
+    ins.run(a.id, 'chibi_camp', 0);
+
+    const after = await ach(a);
+    expect(after.get('trait_1')).toMatchObject({ progress: 1, done: true });
+    expect(after.get('trait_4')).toMatchObject({ progress: 1, done: false });
+    expect(after.get('pupil_1')).toMatchObject({ progress: 1, done: true }); // 酒館來的不算
+    expect(after.get('close_1')).toMatchObject({ progress: 1, done: true }); // 只有知交算
+    expect(after.get('close_5')).toMatchObject({ progress: 1, done: false });
+    expect(after.get('assist_1')).toMatchObject({ progress: 1, done: true });
+    expect(after.get('dungeon_all')).toMatchObject({ progress: 2, done: false }); // 通關次數是 0 的不算
+    const claim = await a.call('POST', '/api/achievements/claim', { id: 'trait_1' });
+    expect(claim.status).toBe(200);
+  });
+});

@@ -94,7 +94,7 @@ describe('同一回合重複治療打折', () => {
     expect(ratio(withParty({ healRepeat: 0.5 }))).toBeCloseTo(0.5, 1);
   });
 
-  it('設定的值:目前是七折', () => {
-    expect(balance.party.healRepeat).toBe(0.7);
+  it('設定的值:目前是五折', () => {
+    expect(balance.party.healRepeat).toBe(0.5);
   });
 });

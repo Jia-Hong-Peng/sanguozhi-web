@@ -231,9 +231,9 @@ describe('鍛造', () => {
     expect(recipeCost(normal, 20, cfg).gold).toBeGreaterThan(0);
   });
 
-  it('每個部位都有三階配方,另有四張神兵譜', () => {
+  it('每個部位都有三階配方,另有六張神兵譜', () => {
     expect(recipes.filter((r) => !r.uniqueTemplateId)).toHaveLength(24);
-    expect(recipes.filter((r) => r.uniqueTemplateId)).toHaveLength(4);
+    expect(recipes.filter((r) => r.uniqueTemplateId)).toHaveLength(6);
   });
 
   it('精煉:數值隨等級提高,上限內成功率遞減', () => {
@@ -324,5 +324,23 @@ describe('關隘資料', () => {
   it('BFS 可以算出關隘城池之間的距離(順便驗證 hops 仍然可用)', () => {
     const g = new Map<string, string[]>([['a', ['b']], ['b', ['a', 'c']], ['c', ['b']]]);
     expect(hops('a', 'c', g)).toBe(2);
+  });
+});
+
+describe('關隘的內容', () => {
+  it('五座關隘:最低等級遞增、各五關、最後一關是首領;神器範本都存在而且等級不低於關隘', () => {
+    expect(dungeons.map((d) => d.id)).toEqual(['cao_tomb', 'turban_altar', 'mang_tomb', 'hulao_pass', 'chibi_camp']);
+    const byId = new Map(itemTemplates.map((t) => [t.id, t]));
+    let prev = 0;
+    for (const d of dungeons) {
+      expect(d.minLevel, d.id).toBeGreaterThan(prev);
+      prev = d.minLevel;
+      expect(d.stages, d.id).toHaveLength(5);
+      expect(d.stages.map((s) => !!s.boss), d.id).toEqual([false, false, false, false, true]);
+      for (const s of d.stages) expect(s.enemies.length, `${d.id}:${s.name}`).toBeGreaterThanOrEqual(2);
+      expect(d.power, d.id).toBeGreaterThan(0.8);
+      expect(d.power, d.id).toBeLessThan(1.3);
+      for (const id of d.reward.unique?.templateIds ?? []) expect(byId.get(id)?.unique, `${d.id}:${id}`).toBe(true);
+    }
   });
 });

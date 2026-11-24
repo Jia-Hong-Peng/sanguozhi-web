@@ -21,6 +21,8 @@ export const recipes: Recipe[] = [
   { id: 'uni_shuangjian', name: '神兵譜·雌雄雙劍', slot: 'weapon', tier: 'master', minLevel: 28, uniqueTemplateId: 'uni_shuangjian', extraEssence: 30 },
   { id: 'uni_qinglong', name: '神兵譜·青龍偃月刀', slot: 'weapon', tier: 'master', minLevel: 30, uniqueTemplateId: 'uni_qinglong', extraEssence: 40 },
   { id: 'uni_fangtian', name: '神兵譜·方天畫戟', slot: 'weapon', tier: 'master', minLevel: 35, uniqueTemplateId: 'uni_fangtian', extraEssence: 60 },
+  { id: 'uni_zhangba', name: '神兵譜·丈八蛇矛', slot: 'weapon', tier: 'master', minLevel: 38, uniqueTemplateId: 'uni_zhangba', extraEssence: 80 },
+  { id: 'uni_guding', name: '神兵譜·古錠刀', slot: 'weapon', tier: 'master', minLevel: 42, uniqueTemplateId: 'uni_guding', extraEssence: 100 },
 ];
 
 export const recipeById = new Map(recipes.map((r) => [r.id, r]));

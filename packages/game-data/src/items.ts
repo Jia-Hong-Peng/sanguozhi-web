@@ -60,6 +60,8 @@ export const itemTemplates: ItemTemplate[] = [
   { id: 'uni_shuangjian', name: '雌雄雙劍', slot: 'weapon', minLevel: 28, maxLevel: 60, weight: 1, power: 29, unique: true },
   { id: 'uni_qinglong', name: '青龍偃月刀', slot: 'weapon', minLevel: 30, maxLevel: 60, weight: 1, power: 33, unique: true },
   { id: 'uni_fangtian', name: '方天畫戟', slot: 'weapon', minLevel: 35, maxLevel: 60, weight: 1, power: 38, unique: true },
+  { id: 'uni_zhangba', name: '丈八蛇矛', slot: 'weapon', minLevel: 38, maxLevel: 60, weight: 1, power: 41, unique: true },
+  { id: 'uni_guding', name: '古錠刀', slot: 'weapon', minLevel: 42, maxLevel: 60, weight: 1, power: 45, unique: true },
 ];
 
 export const affixes: Affix[] = [

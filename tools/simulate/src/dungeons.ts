@@ -8,7 +8,7 @@
  * 照伺服器的規則連打 5 關(生命不回復、倒下的部將以 25% 生命被救起、輸了就結束),統計通關率。
  * 比較三種隊伍:沒有部將(單人)、部將沒穿裝備、部將穿了同等級的良品裝備。
  */
-process.env.MAX_LEVEL ??= '32';
+process.env.MAX_LEVEL ??= '44';
 // 預設就是遊戲現在的樣子:部將會用技能、玩家有職業。LEGACY=1 可以回到沒有兵法的舊版,SKILLS=<職業 id> 指定玩家職業
 if (process.env.LEGACY !== '1') process.env.SKILLS ??= 'mix';
 const lib = await import('./lib');
@@ -57,6 +57,8 @@ function gear(level: number, rarity: 'common' | 'uncommon', seed: number): Equip
  *  SKILLS=<職業 id> 指定職業;SKILLS=mix 輪流用幾種代表性職業。 */
 /** GRADEW=55,33,10,2:部將資質照這組權重抽(庸才、良才、英才、奇才),用來比較酒館、自己帶、名師帶 */
 const GRADEW = process.env.GRADEW ? process.env.GRADEW.split(',').map(Number) : null;
+/** PARTY=dps,dps,healer,support:帶哪四種職位的部將(預設四種各一)。用來看「玩家自己是坦或治療時,改帶別的部將」 */
+const PARTY_ROLES = (process.env.PARTY ? process.env.PARTY.split(',') : [...ROLES]) as Array<(typeof ROLES)[number]>;
 const ASSIST = process.env.ASSIST ? process.env.ASSIST.split(':') : null;
 const classFor = (seed: number) => (process.env.SKILLS === 'mix' ? ARCHETYPES[seed % ARCHETYPES.length]! : process.env.SKILLS!);
 
@@ -64,7 +66,7 @@ function runDungeon(dIdx: number, playerLevel: number, snap: Snapshot, mode: Mod
   const d = dungeons[dIdx]!;
   const rng = createRng(seed);
   const runLevel = clamp(playerLevel, d.minLevel, d.minLevel + cfg.dungeon.levelSpan);
-  const mercs: Mercenary[] = mode === 'solo' ? [] : ROLES.map((role) => ({ id: role, name: role, role, level: Math.max(1, playerLevel - 1), exp: 0, priority: role === 'dps' ? 'weakest' : 'random', ...(GRADEW ? { grade: createRng(seed * 31 + role.length).weighted(GRADES, (g) => GRADEW[GRADES.indexOf(g)]!) } : process.env.GRADES ? { grade: rollGrade(createRng(seed * 31 + role.length)) } : {}) }));
+  const mercs: Mercenary[] = mode === 'solo' ? [] : PARTY_ROLES.map((role, n) => ({ id: `${role}${n}`, name: role, role, level: Math.max(1, playerLevel - 1), exp: 0, priority: role === 'dps' ? 'weakest' : 'random', ...(GRADEW ? { grade: createRng(seed * 31 + role.length).weighted(GRADES, (g) => GRADEW[GRADES.indexOf(g)]!) } : process.env.GRADES ? { grade: rollGrade(createRng(seed * 31 + role.length)) } : {}) }));
   const eq = (m: Mercenary): Equipped => (mode === 'geared' ? gear(m.level, 'uncommon', seed + m.role.length) : {});
   const player = buildPlayerCombatant({ name: 'p', level: playerLevel, trained: snap.trained, equipped: snap.equipped }, cfg);
   let playerHp = player.maxHp;

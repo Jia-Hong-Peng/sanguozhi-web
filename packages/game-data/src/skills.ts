@@ -69,8 +69,8 @@ export const skills: SkillDef[] = [
   S('w7', '破甲斬', '傷害 120%,並使敵人護甲 −25%,3 回合。', 14, 'phys', 'enemy', { pow: 120, effect: { stat: 'armor', pct: 0.25, rounds: 3 } }),
   S('w8', '致命一刺', '傷害 220%,隔 2 回合才能再用。', 20, 'phys', 'enemy', { pow: 220, cd: 2 }),
   // ── 虎衛
-  S('t1', '盾牆', '舉盾固守,護甲 +40%,持續 3 回合。', 12, 'phys', 'self', { effect: { stat: 'armor', pct: 0.4, rounds: 3 }, cd: 3 }),
-  S('t2', '挑釁', '吸引全場敵人的攻擊,持續 2 回合。', 10, 'phys', 'self', { taunt: 2, cd: 3 }),
+  S('t1', '盾牆', '舉盾固守,護甲 +40%,持續 5 回合。', 12, 'phys', 'self', { effect: { stat: 'armor', pct: 0.4, rounds: 5 }, cd: 5 }),
+  S('t2', '挑釁', '吸引全場敵人的攻擊,持續 3 回合。', 10, 'phys', 'self', { taunt: 3, cd: 4 }),
   S('t3', '回春', '運氣調息,回復 35% 生命。', 24, 'phys', 'self', { heal: { pct: 0.35 }, cd: 4 }),
   S('t4', '護主', '全隊護甲 +30%,持續 3 回合。', 24, 'phys', 'allies', { effect: { stat: 'armor', pct: 0.3, rounds: 3 }, cd: 4 }),
   // ── 先登
@@ -159,5 +159,5 @@ export const mercSkillOrder: Record<Role, string[]> = {
   tank: ['w1', 't1', 'w5', 't3', 't4', 't2'],
   dps: ['w1', 'w2', 'w3', 'w7', 'w8', 'w6'],
   healer: ['h1', 'h3', 'h2', 'h5', 'h6', 'm1'],
-  support: ['d1', 'c2', 'f5', 'd2', 'c1', 'f3'],
+  support: ['d1', 'f1', 'c2', 'f4', 'd2', 'c1'],
 };

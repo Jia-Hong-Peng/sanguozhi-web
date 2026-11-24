@@ -209,7 +209,7 @@ describe('關隘', () => {
     const ctx = await setup();
     const d = (await ctx.call('GET', '/api/dungeons')).json;
     expect(d.points).toEqual({ current: balance.points.action.max, max: balance.points.action.max, cost: balance.points.dungeonStageCost });
-    expect(d.dungeons.map((x: any) => x.id)).toEqual(['cao_tomb', 'turban_altar', 'mang_tomb']);
+    expect(d.dungeons.map((x: any) => x.id)).toEqual(['cao_tomb', 'turban_altar', 'mang_tomb', 'hulao_pass', 'chibi_camp']);
     expect(d.dungeons[0].locked).toBe(true);
     expect(d.dungeons[0].stages).toHaveLength(5);
     expect(d.dungeons[0].stages[4].boss).toBe(true);
@@ -485,7 +485,7 @@ describe('鍛造', () => {
   it('配方列表:有可用狀態與成本,等級不夠的鎖住', async () => {
     const ctx = await setup();
     const f = (await ctx.call('GET', '/api/forge')).json;
-    expect(f.recipes).toHaveLength(28);
+    expect(f.recipes).toHaveLength(30);
     expect(f.recipes.find((r: any) => r.id === 'normal_weapon')).toMatchObject({ locked: false, affordable: false });
     expect(f.recipes.find((r: any) => r.id === 'master_weapon').locked).toBe(true);
     expect(f.recipes.find((r: any) => r.id === 'uni_yitian').unique).toBe(true);

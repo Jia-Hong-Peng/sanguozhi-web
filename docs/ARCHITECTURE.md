@@ -400,4 +400,5 @@ function runCombat(input: CombatInput): CombatResult;
   - 第三次瀏覽器實測(需要前置狀態的流程):把暫用伺服器的日期調到 184 年、角色放到許昌後,從畫面完成了劇情任務的接受與回報領獎(含選擇立場)、仕官、拜師、擂台挑戰、建立小隊、儲存戰隊並挑戰 NPC 小隊、軍務守城、對另一個帳號上架的拍賣品出價。全部 200,沒有 5xx。
   - 後續完善:見聞從 32 件加到 64 件(`bonds.test.ts` 多了內容檢查:代號不重複、佔位符、城池與行程代號、獎勵上限、每種行程至少 4 件);`PartyUnit.traitNames`(只給戰報顯示用)由 `TraitService.apply` 與 `ClassService.mercUnit` 填上,三種隊伍戰的戰報單位多了 `traits`;`guildWar.rewardsPerPerson`(同一個人在 `rewardCooldownHours` 內最多領幾次,從 `guild_wars.rewards` 統計,不用新表);`economy.ts` 的關隘模型修正(出發前補血、每關扣血、行動力不夠一趟就先不去)。
   - 第二批完善:`AssistService`(`assist.ts`;關隘隊伍裡用 `fig:<人物 id>` 當助陣名將的代號,`DungeonService.assist` 由 `app.ts` 接上;遷移 21 的 `assist_cooldowns`,用條件寫入擋重複請);`MarketService.reference()`(公道價、最近 10 筆成交平均、最低上架);奇策道具(`ConsumableDef` 多了 `type: 'boon'`,存在 `effects` 表、代號 `boon_exp` 等,`Game.rewardMult` 讀 `activeBoons`,`activeTemporary` 只認真正的屬性);`balance.party.healRepeat`;`dungeons.ts` 模擬支援 `ASSIST=`。
-  - 測試共 532 個(以下是 519 個時的說明)(新增 `rules29.test.ts`:先攻的隨機量、增益不疊加)。
+  - 第三批完善(BALANCING §31):兩座新關隘與兩把神器(資料在 `dungeons.ts`、`items.ts`、`recipes.ts`);`mercenary.roles.support` 與 `mercSkillOrder.support` 調整;`dungeons.ts` 模擬多了 `PARTY=<四個職位>`,預設 `MAX_LEVEL` 改成 44。
+  - 測試共 533 個(以下是 519 個時的說明)(新增 `rules29.test.ts`:先攻的隨機量、增益不疊加)。

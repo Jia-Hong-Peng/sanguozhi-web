@@ -354,7 +354,7 @@ export function JadeMerchant() {
                 <td>
                   {s.kind === 'rename' && <input value={name} maxLength={8} placeholder="新名稱" onChange={(e) => setName(e.target.value)} aria-label="新名稱" />}{' '}
                   <button className="btn primary" disabled={busy || s.soldOut || char.jade < s.cost || (s.kind === 'rename' && name.trim().length < 2)} onClick={() => void buy(s.id, s.name)}>
-                    {s.soldOut ? '已達上限' : '購買'}
+                    {s.soldOut ? (s.kind === 'cooldown' ? '現在不需要' : '已達上限') : '購買'}
                   </button>
                 </td>
               </tr>

@@ -512,3 +512,49 @@ describe('每週試煉', () => {
     expect(() => ins.run(a.id)).toThrow();
   });
 });
+
+describe('玉石商人的新商品', () => {
+  const shop = async (p: Player) => (await p.call('GET', '/api/jade')).json;
+  const buy = (p: Player, id: string) => p.call('POST', '/api/jade/buy', { skuId: id });
+  const rich = (w: World, p: Player) => w.built.db.prepare('UPDATE characters SET jade = 500, level = 22, exp = 0, hp = 99999, hp_updated_at = ? WHERE id = ?').run(w.clock.t, p.id);
+
+  it('奇策包與精華箱:扣玉石、東西入帳,可以重複買', async () => {
+    const w = await world();
+    const a = await w.join('甲君');
+    rich(w, a);
+    const before = await shop(a);
+    for (const id of ['essence_crate', 'boon_exp_pack', 'boon_gold_pack', 'boon_drop_pack', 'invitation']) expect(before.skus.some((s: any) => s.id === id), id).toBe(true);
+    const r1 = await buy(a, 'boon_exp_pack');
+    expect(r1.status).toBe(200);
+    expect(r1.json.shop.jade).toBe(500 - 5);
+    await buy(a, 'boon_exp_pack');
+    const items = (await a.call('GET', '/api/items')).json.items;
+    expect(items.find((i: any) => i.kind === 'boon_exp').count).toBe(6);
+    const r2 = await buy(a, 'essence_crate');
+    expect(r2.json.character.materials.essence).toBe(25);
+  });
+
+  it('催請帖:沒有人在休息時買不了;助陣之後買了立刻可以再請,而且不影響助陣的成就進度', async () => {
+    const w = await world();
+    const a = await w.join('甲君');
+    goto(w, 185, 1);
+    rich(w, a);
+    setBond(w, a, 'luzhi', TIER3);
+    expect((await shop(a)).skus.find((s: any) => s.id === 'invitation').soldOut).toBe(true);
+    expect((await buy(a, 'invitation')).json.error.code).toBe('SOLD_OUT');
+    expect((await shop(a)).jade).toBe(500);
+
+    expect((await a.call('POST', '/api/dungeons/enter', { dungeonId: 'cao_tomb', tier: 0, assistFigureId: 'luzhi' })).status).toBe(200);
+    await a.call('POST', '/api/dungeons/abandon');
+    rich(w, a);
+    expect((await a.call('POST', '/api/dungeons/enter', { dungeonId: 'cao_tomb', tier: 0, assistFigureId: 'luzhi' })).json.error.code).toBe('ASSIST_BUSY');
+    expect((await shop(a)).skus.find((s: any) => s.id === 'invitation').soldOut).toBe(false);
+    const r = await buy(a, 'invitation');
+    expect(r.status).toBe(200);
+    expect(r.json.shop.jade).toBe(490);
+    expect((await a.call('GET', '/api/dungeons')).json.assists[0].busyUntil).toBe(0);
+    expect((await a.call('POST', '/api/dungeons/enter', { dungeonId: 'cao_tomb', tier: 0, assistFigureId: 'luzhi' })).status).toBe(200);
+    const ach = (await a.call('GET', '/api/achievements')).json.achievements.find((x: any) => x.id === 'assist_1');
+    expect(ach).toMatchObject({ progress: 1, done: true });
+  });
+});

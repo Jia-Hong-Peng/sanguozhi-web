@@ -169,9 +169,16 @@ export class JadeService {
         description: s.description,
         cost: s.cost,
         kind: s.kind,
-        soldOut: s.kind === 'roster' && r.roster_bonus >= s.max,
+        soldOut: (s.kind === 'roster' && r.roster_bonus >= s.max) || (s.kind === 'cooldown' && this.coolingCount(characterId) === 0),
       })),
     };
+  }
+
+  /** 還在冷卻中的名將(助陣)與名師(帶門生)有幾筆。 */
+  private coolingCount(characterId: string): number {
+    const now = this.g.now();
+    const n = (sql: string) => (this.g.db.prepare(sql).get(characterId, now) as { n: number }).n;
+    return n('SELECT COUNT(*) AS n FROM assist_cooldowns WHERE character_id = ? AND until > ?') + n('SELECT COUNT(*) AS n FROM mentor_cooldowns WHERE character_id = ? AND until > ?');
   }
 
   buy(characterId: string, skuId: string, opts: { name?: string } = {}, key?: string) {
@@ -186,6 +193,7 @@ export class JadeService {
     this.g.run(characterId, key, () => {
       const r = this.g.loadChar(characterId);
       if (sku.kind === 'roster' && r.roster_bonus >= sku.max) throw new GameError('SOLD_OUT', '名冊已經擴編到上限');
+      if (sku.kind === 'cooldown' && this.coolingCount(characterId) === 0) throw new GameError('SOLD_OUT', '現在沒有哪位名將或名師在休息,不需要催請');
       if (sku.kind === 'rename' && this.g.db.prepare('SELECT 1 FROM characters WHERE name = ? AND id != ?').get(newName, characterId)) {
         throw new GameError('NAME_TAKEN', '這個名稱已經有人使用', 409);
       }
@@ -208,6 +216,11 @@ export class JadeService {
         }
         case 'rename':
           this.g.db.prepare('UPDATE characters SET name = ? WHERE id = ?').run(newName, characterId);
+          break;
+        case 'cooldown':
+          // 把冷卻歸零而不是刪掉:助陣的紀錄還要用來算「請過幾位不同的名將」的成就
+          this.g.db.prepare('UPDATE assist_cooldowns SET until = 0 WHERE character_id = ?').run(characterId);
+          this.g.db.prepare('UPDATE mentor_cooldowns SET until = 0 WHERE character_id = ?').run(characterId);
           break;
       }
       return { ok: true };

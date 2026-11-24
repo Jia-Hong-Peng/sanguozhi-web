@@ -107,13 +107,20 @@ export type JadeSku =
   | { id: string; name: string; description: string; cost: number; kind: 'materials'; give: Partial<Record<MaterialKind, number>> }
   | { id: string; name: string; description: string; cost: number; kind: 'consumable'; consumable: string; count: number }
   | { id: string; name: string; description: string; cost: number; kind: 'roster'; max: number }
-  | { id: string; name: string; description: string; cost: number; kind: 'rename' };
+  | { id: string; name: string; description: string; cost: number; kind: 'rename' }
+  /** 清掉名將助陣與名師帶門生的冷卻(沒有人在冷卻時不能買) */
+  | { id: string; name: string; description: string; cost: number; kind: 'cooldown' };
 
 /** 玉石只能從任務、關隘、成就與簽到取得,不能花錢買。商人賣的都是方便,不是戰力。 */
 export const jadeShop: JadeSku[] = [
   { id: 'essence_pack', name: '精華包', description: '精華 ×5,鍛造精鍛與神鍛用。', cost: 4, kind: 'materials', give: { essence: 5 } },
   { id: 'material_pack', name: '材料包', description: '鐵礦 ×20、皮革 ×20、玉屑 ×10。', cost: 3, kind: 'materials', give: { iron: 20, leather: 20, jade: 10 } },
   { id: 'heal_pack', name: '大型金創藥 ×5', description: '五瓶一服回滿的金創藥。', cost: 3, kind: 'consumable', consumable: 'heal_large', count: 5 },
+  { id: 'essence_crate', name: '精華箱', description: '精華 ×25,一次備足神鍛與神兵譜要用的量。', cost: 18, kind: 'materials', give: { essence: 25 } },
+  { id: 'boon_exp_pack', name: '兵書摘要 ×3', description: '三份兵書摘要:用了之後一小時內經驗 +10%。', cost: 5, kind: 'consumable', consumable: 'boon_exp', count: 3 },
+  { id: 'boon_gold_pack', name: '行商路引 ×3', description: '三份行商路引:用了之後一小時內金幣 +10%。', cost: 5, kind: 'consumable', consumable: 'boon_gold', count: 3 },
+  { id: 'boon_drop_pack', name: '尋寶圖 ×3', description: '三份尋寶圖:用了之後一小時內掉寶 +15%。', cost: 6, kind: 'consumable', consumable: 'boon_drop', count: 3 },
+  { id: 'invitation', name: '催請帖', description: '備一份厚禮,讓幫過你的名將與名師立刻再有空(清掉助陣與帶門生的冷卻)。', cost: 10, kind: 'cooldown' },
   { id: 'roster_slot', name: '擴編名冊', description: '部將名冊上限 +1(最多 +4)。', cost: 15, kind: 'roster', max: 4 },
   { id: 'rename', name: '改名帖', description: '改一次武將名稱。', cost: 20, kind: 'rename' },
 ];

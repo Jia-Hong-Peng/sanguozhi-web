@@ -346,7 +346,7 @@ function runCombat(input: CombatInput): CombatResult;
 - **服務(`apps/server/src`)**:`citylife.ts`(城內名冊與行程)、`citysocial.ts`(聊天、結伴、切磋)、`travel.ts`(行程日誌、家)、`history.ts`(史書、人物、大事播報)、`storyquests.ts`(劇情任務、分支、任務鏈)、`care.ts`(醫館與客棧)、`merit.ts`(戰功:訂閱戰鬥事件累積官階貢獻)。劇情任務的進度沿用事件匯流排(`EventBus`)與 `quests.ts` 的 `delta()`,抵達類任務在列表、接受、領獎時才檢查位置。
 - **一致性**:行程、劇情任務領獎、醫館與客棧的扣款全部用條件更新(例如 `WHERE status = 'ready'`、`WHERE gold >= ?`),並在 `Game.run` 的交易與冪等鍵內執行。領獎先檢查背包空位再寫入。
 - **前端**:`pages/City.tsx`(含 `components/Care.tsx`)、`WorldMap.tsx`、`History.tsx`、`Story.tsx`;`components/Replay.tsx` 是單挑與隊伍戰報共用的回放元件;選單 `Layout.tsx` 分組、可收合。
-- **測試**:`phase10`(城內,8)、`phase11`(互動,7)、`phase12`(地圖與家,5)、`phase13`(歷史,9)、`phase14`(劇情任務,14)、`phase15`(醫館與客棧,3)、`phase16`(行動力,3)、`phase17`(戰功與特權,3)、`phase18`(小隊與勢力戰,4)、`phase19`(歷史接戰功,4)、`phase20`(交情、見聞、年表,15);核心另有 `bonds.test.ts`(5);全部共 463 個測試。見聞比照 NPC:`buildApp({ encounters })` 測試預設關閉(機率獎勵會干擾其他測試的精確數值),伺服器入口預設開啟(`ENCOUNTERS=0` 可關)。早期測試裡的遷移版本斷言會隨新遷移更新。
+- **測試**:`phase10`(城內,8)、`phase11`(互動,7)、`phase12`(地圖與家,5)、`phase13`(歷史,9)、`phase14`(劇情任務,14)、`phase15`(醫館與客棧,3)、`phase16`(行動力,3)、`phase17`(戰功與特權,3)、`phase18`(小隊與勢力戰,4)、`phase19`(歷史接戰功,4)、`phase20`(交情、見聞、年表,15)、`phase21`(招牌特技與拜師,10);核心另有 `bonds.test.ts`(5)、`traits.test.ts`(12);全部共 485 個測試。見聞比照 NPC:`buildApp({ encounters })` 測試預設關閉(機率獎勵會干擾其他測試的精確數值),伺服器入口預設開啟(`ENCOUNTERS=0` 可關)。早期測試裡的遷移版本斷言會隨新遷移更新。
 - **已知限制**:冒煙測試未涵蓋階段 8 以後的功能;前端沒有自動化測試,畫面靠手動在瀏覽器檢查。
 
 ### 階段 18:交情、見聞、年表(三國人生第一期)
@@ -360,3 +360,15 @@ function runCombat(input: CombatInput): CombatResult;
 - **Game 的新方法**:`dayKey()`(每 24 遊戲小時一格)、`addChronicle(kind, text, { uniq })`。`settleTravel` 改為條件更新,真的結算時才發 `Arrived`,所以抵達的見聞只會擲一次。
 - **API**:`GET /api/bonds`;`GET /api/city` 多了 `consult`、`encounters`、`chronicle`,名冊裡的歷史人物多了 `bond`;`POST /api/city/activity/claim` 與 `POST /api/city/spar` 的回應多了 `encounter`;`GET /api/history` 多了 `chronicle`;`GET /api/history/figures/:id` 多了 `bond`。
 - **前端**:`pages/Bonds.tsx`(名將錄)、`api10.ts`;`City.tsx` 與 `History.tsx` 加上見聞、本城紀事、年表與交情顯示。
+
+### 階段 19:招牌特技與拜師(三國人生第二期)
+
+- **純邏輯**(`packages/game-core/src/traits.ts`):`TraitFx`(效果)、`TraitDef`、`mergeFx`(相加;光環取最高;減傷相乘)、`applyTraits`(把常駐數值改在單位上,其餘放進 `PartyUnit.fx`)、`traitSlotsAt`、`describeFx`(由數值產生說明文字,畫面上的字不會和實際效果不一致)。
+- **引擎**(`party.ts`):`PartyUnit.fx` 是選用欄位。開戰時算出兩隊的光環;`dmgMult` 加上光環、開場、背水;對低生命敵人的加成與受傷減免包在 `vs()`、`hurt()` 兩個小函式裡,普通攻擊、技能、橫掃都經過;回復在輪到自己時結算;免震懾在技能的震懾判定之後檢查。**沒有 `fx` 的單位不多擲任何亂數**,所以相同種子的結果和以前相同(`traits.test.ts` 有斷言)。
+- **資料**(`packages/game-data/src/traits.ts`):`traits`(30 個)、`figureTrait`(人物 → 特技)、`traitOfFigure`。特技不寫在人物資料裡,而是另一張對照表,改特技不用動 `history.ts`。
+- **服務**(`apps/server/src/traits.ts`,`TraitService`):`ofFigure`(某人物的特技與我能不能拜師、卡在哪)、`view`(特技槽、學過的、可傳授總表)、`learn`、`equip`、`apply`。拜師條件的戰績直接查現有資料:`characters.wins / fame / level`、`dungeon_progress.completions` 的總和、首領次數取 `achievements` 裡首領類成就的最大進度。
+- **接線**:`ClassService.traits` 由 `app.ts` 接上 `TraitService`;`playerUnit` 先套職業再套特技。關隘、參戰、勢力戰都用 `playerUnit`,單挑不用,所以特技自然只在隊伍戰鬥生效。`BuiltApp` 多了 `classes`,測試用它檢查戰鬥單位。
+- **遷移 19**:`character_traits(character_id, trait_id, source_figure, learned_at, slot)`;`(character_id, slot)` 在 `slot` 不為空時唯一。
+- **API**:`GET /api/bonds` 的每位人物多了 `trait`,另外多了 `traits`;`POST /api/traits/learn { figureId }`、`POST /api/traits/equip { slot, traitId }`(都回傳更新後的名將錄);`GET /api/history/figures/:id` 多了 `trait`。
+- **前端**:`pages/Bonds.tsx` 加上特技槽、可傳授總表、人物表的招牌特技欄與拜師按鈕;`History.tsx` 的人物詳情顯示招牌特技。
+- **模擬**:`npm run traits`(`tools/simulate/src/traits.ts`)。

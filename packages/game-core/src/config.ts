@@ -478,6 +478,19 @@ export interface BalanceConfig {
   };
   /** 年表:玩家做過的事 */
   chronicle: { cityShow: number; pageSize: number; fameFirstFrom: number };
+  /** 招牌特技與拜師 */
+  traits: {
+    /** 每個特技槽開放的等級 */
+    slotLevels: number[];
+    /** 拜師需要的交情階級(2 = 相熟) */
+    learnTier: number;
+    /** 「開場」效果持續的回合數 */
+    openRounds: number;
+    /** 「背水」效果:自己生命低於這個比例時生效 */
+    lowHpBelow: number;
+    /** 「追擊」效果:敵人生命低於這個比例時生效 */
+    executeBelow: number;
+  };
   /** 醫館與客棧:花金幣補血 */
   care: {
     /** 醫館:治療到「最大生命的幾成」可選的檔位 */

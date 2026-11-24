@@ -20,3 +20,4 @@ export * from './strategy';
 export * from './skills';
 export * from './citylife';
 export * from './bonds';
+export * from './traits';

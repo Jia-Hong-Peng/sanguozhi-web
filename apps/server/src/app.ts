@@ -31,6 +31,7 @@ import { MeritService } from './merit';
 import { BondService } from './bonds';
 import { EncounterService } from './encounters';
 import { ChronicleService } from './chronicle';
+import { TraitService } from './traits';
 import { IntrigueService } from './intrigue';
 import { StrategyService } from './strategy';
 import { WarService } from './war';
@@ -60,6 +61,8 @@ export interface BuiltApp {
   app: FastifyInstance;
   game: Game;
   db: Db;
+  /** 兵法與招牌特技:把玩家變成隊伍戰鬥單位(測試用) */
+  classes: ClassService;
   close: () => Promise<void>;
 }
 
@@ -91,6 +94,8 @@ export async function buildApp(opts: AppOptions): Promise<BuiltApp> {
   new MeritService(game);
   const chronicle = new ChronicleService(game);
   const bonds = new BondService(game, history);
+  const traitSvc = new TraitService(game, bonds);
+  classSvc.traits = traitSvc;
   const encounterSvc = new EncounterService(game, history, bonds, opts.encounters === true);
   const citySocial = new CitySocialService(game, history, bonds, encounterSvc);
   const cityLife = new CityLifeService(game, strategy, citySocial, travel, history, story, bonds, encounterSvc, chronicle);
@@ -336,9 +341,23 @@ export async function buildApp(opts: AppOptions): Promise<BuiltApp> {
     const f = history.figure((req.params as { id: string }).id);
     const def = figureById.get(f.id);
     // 還沒登場的人不顯示交情(也不會有)
-    return { ...f, bond: def && f.status !== 'unborn' ? bonds.state(id, def) : null };
+    const known = def && f.status !== 'unborn';
+    return { ...f, bond: known ? bonds.state(id, def) : null, trait: known ? traitSvc.ofFigure(id, def.id) : null };
   });
-  app.get('/api/bonds', async (req) => bonds.list(charId(req)));
+  const bondsView = (id: string) => {
+    const v = bonds.list(id);
+    return { ...v, figures: v.figures.map((f) => ({ ...f, trait: traitSvc.ofFigure(id, f.id) })), traits: traitSvc.view(id) };
+  };
+  app.get('/api/bonds', async (req) => bondsView(charId(req)));
+  app.post('/api/traits/learn', async (req) => {
+    const r = traitSvc.learn(charId(req), String(body(req).figureId ?? ''), idem(req));
+    return { ...r, bonds: bondsView(charId(req)) };
+  });
+  app.post('/api/traits/equip', async (req) => {
+    const b = body(req);
+    traitSvc.equip(charId(req), Number(b.slot), b.traitId === null || b.traitId === undefined || b.traitId === '' ? null : String(b.traitId), idem(req));
+    return { bonds: bondsView(charId(req)) };
+  });
   app.get('/api/intrigue', async (req) => intrigue.view(charId(req)));
   app.post('/api/intrigue/intel', async (req) => intrigue.intel(charId(req), String(body(req).cityId ?? ''), idem(req)));
   app.post('/api/intrigue/scheme', async (req) => intrigue.scheme(charId(req), String(body(req).kind ?? ''), String(body(req).cityId ?? ''), idem(req)));
@@ -419,6 +438,7 @@ export async function buildApp(opts: AppOptions): Promise<BuiltApp> {
     app,
     game,
     db,
+    classes: classSvc,
     close: async () => {
       await app.close();
       db.close();

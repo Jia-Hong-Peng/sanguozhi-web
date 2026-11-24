@@ -3,6 +3,7 @@ import { critChance, doubleChance, armorReduction, resolveAttack } from './comba
 import { buildEnemyCombatant } from './enemies';
 import { createRng, type Rng } from './rng';
 import type { BuffStat, SkillDef, SkillTable, Tactic } from './skills';
+import type { TraitFx } from './traits';
 import type { Combatant, Role, TargetPriority } from './types';
 
 /** 隊伍戰鬥的單位。hp 是目前生命(可以從上一場帶過來)。 */
@@ -16,6 +17,8 @@ export interface PartyUnit extends Combatant {
   maxSp?: number;
   skills?: readonly string[];
   tactics?: readonly Tactic[];
+  /** 招牌特技合併後的效果。沒有的單位行為完全不變 */
+  fx?: TraitFx;
 }
 
 export interface UnitRef {
@@ -107,6 +110,19 @@ export function runPartyCombat(input: PartyInput): PartyResult {
   const A = side(input.allies, 'a');
   const D = side(input.enemies, 'd');
   const all = [...A, ...D];
+  // 招牌特技的全隊光環:同一隊只取最高的一個,開戰時定下來(帶特技的人倒下也不消失)
+  const T = cfg.traits;
+  const aura = { a: { dmg: 0, armor: 0 }, d: { dmg: 0, armor: 0 } };
+  for (const u of all) {
+    if (!u.fx) continue;
+    aura[u.ref.side].dmg = Math.max(aura[u.ref.side].dmg, u.fx.allyDmg ?? 0);
+    aura[u.ref.side].armor = Math.max(aura[u.ref.side].armor, u.fx.allyArmor ?? 0);
+  }
+  for (const u of all) if (aura[u.ref.side].armor > 0) u.armor = Math.round(u.armor * (1 + aura[u.ref.side].armor));
+  /** 對低生命敵人的加成(沒有特技就是 1) */
+  const vs = (att: Live, def: Live) => (att.fx?.execute && def.hp / def.maxHp < T.executeBelow ? 1 + att.fx.execute : 1);
+  /** 套用受傷減免後的傷害 */
+  const hurt = (def: Live, damage: number) => (def.fx?.taken && damage > 0 ? Math.max(1, Math.floor(damage * (1 - def.fx.taken))) : damage);
   // 行動順序:敏捷高的先動;相同則在戰鬥開始時隨機決定一次
   const tie = new Map(all.map((u) => [u, rng.next()]));
   const order = [...all].sort((x, y) => y.attrs.agi - x.attrs.agi || tie.get(x)! - tie.get(y)!);
@@ -150,13 +166,19 @@ export function runPartyCombat(input: PartyInput): PartyResult {
     let m = statMult(u, 'dmg', round);
     if (buffed(u, round)) m *= 1 + P.buffPct;
     if (u.ability === 'enrage' && u.hp / u.maxHp < P.enrageBelow) m *= P.enrageMult;
+    if (aura[u.ref.side].dmg > 0) m *= 1 + aura[u.ref.side].dmg;
+    if (u.fx) {
+      if (u.fx.openDmg && round <= T.openRounds) m *= 1 + u.fx.openDmg;
+      if (u.fx.lowHpDmg && u.hp / u.maxHp < T.lowHpBelow) m *= 1 + u.fx.lowHpDmg;
+    }
     return m;
   };
 
   const strike = (att: Live, def: Live, round: number, factor: number, allowDouble: boolean) => {
     const swings = allowDouble && rng.chance(doubleChance(att, cfg)) ? 2 : 1;
     for (let i = 0; i < swings && alive(def); i++) {
-      const r = resolveAttack(att, view(def, round), rng, cfg, dmgMult(att, round) * factor);
+      const r = resolveAttack(att, view(def, round), rng, cfg, dmgMult(att, round) * factor * vs(att, def));
+      r.damage = hurt(def, r.damage);
       def.hp = Math.max(0, def.hp - r.damage);
       events.push({ round, actor: att.ref, target: def.ref, kind: r.kind, damage: r.damage, heal: 0, blocked: r.blocked, crit: r.crit, double: i === 1, targetHp: def.hp });
     }
@@ -272,11 +294,11 @@ export function runPartyCombat(input: PartyInput): PartyResult {
     return filtered.length ? filtered : null;
   };
 
-  const healAmount = (u: Live, t: Live, pct: number) => Math.max(1, Math.round(P.healPerInt * u.attrs.int + pct * t.maxHp));
+  const healAmount = (u: Live, t: Live, pct: number) => Math.max(1, Math.round((P.healPerInt * u.attrs.int + pct * t.maxHp) * (1 + (u.fx?.heal ?? 0))));
 
   /** 一次技能傷害(物理走一般攻擊公式;兵法法術不會落空、不能格擋,且只吃一半護甲)。 */
   const skillHit = (u: Live, t: Live, sk: SkillDef, round: number) => {
-    const mult = (dmgMult(u, round) * (sk.pow ?? 100)) / 100;
+    const mult = ((dmgMult(u, round) * (sk.pow ?? 100)) / 100) * vs(u, t);
     if (sk.school === 'phys') return resolveAttack(u, view(t, round, sk.pierce ?? 0), rng, cfg, mult);
     const c = cfg.combat;
     let raw = rng.int(u.minDamage, Math.max(u.minDamage, u.maxDamage)) * (1 + c.strDamage * u.attrs.int) * mult;
@@ -334,6 +356,7 @@ export function runPartyCombat(input: PartyInput): PartyResult {
       for (let h = 0; h < (sk.hits ?? 1) && alive(t); h++) {
         if (sk.pow) {
           const r = skillHit(u, t, sk, round);
+          r.damage = hurt(t, r.damage);
           t.hp = Math.max(0, t.hp - r.damage);
           push({ round, actor: u.ref, target: t.ref, kind: r.kind, damage: r.damage, blocked: r.blocked, crit: r.crit, targetHp: t.hp, skill: sk.id });
         }
@@ -347,7 +370,7 @@ export function runPartyCombat(input: PartyInput): PartyResult {
         t.st.dots.push({ pct: sk.dot.pct, until: round + sk.dot.rounds });
         push({ round, actor: u.ref, target: t.ref, kind: 'debuff', targetHp: t.hp, skill: sk.id });
       }
-      if (sk.stun && rng.chance(sk.stun.chance)) {
+      if (sk.stun && rng.chance(sk.stun.chance) && !t.fx?.stunImmune) {
         t.st.stunUntil = Math.max(t.st.stunUntil, round + sk.stun.rounds);
         push({ round, actor: u.ref, target: t.ref, kind: 'stun', targetHp: t.hp, skill: sk.id });
       }
@@ -403,6 +426,11 @@ export function runPartyCombat(input: PartyInput): PartyResult {
 
       if (u.st.dots.length > 0 || u.st.hots.length > 0) upkeep(u, round);
       if (!alive(u) || done()) continue;
+      if (u.fx?.regen && u.hp < u.maxHp) {
+        const amount = Math.min(Math.max(1, Math.round(u.fx.regen * u.maxHp)), u.maxHp - u.hp);
+        u.hp += amount;
+        push({ round, actor: u.ref, target: u.ref, kind: 'heal', heal: amount, targetHp: u.hp });
+      }
       if (u.st.stunUntil >= round) {
         push({ round, actor: u.ref, target: null, kind: 'stun', targetHp: u.hp });
         continue;
@@ -413,7 +441,7 @@ export function runPartyCombat(input: PartyInput): PartyResult {
         // 兵法單位:先看戰術,沒有合適的招式就普通攻擊
         const acted = actWithTactics(u, round);
         if (!acted) strike(u, pickTarget(u, foes, round), round, 1, true);
-        if (u.maxSp) u.sp = Math.min(u.maxSp, u.sp + Math.round(u.maxSp * P.spRegen));
+        if (u.maxSp) u.sp = Math.min(u.maxSp, u.sp + Math.round(u.maxSp * (P.spRegen + (u.fx?.spRegen ?? 0))));
         continue;
       }
 
@@ -435,7 +463,8 @@ export function runPartyCombat(input: PartyInput): PartyResult {
       }
       if (u.ability === 'cleave' && round % P.cleaveEvery === 0) {
         for (const f of foes.filter(alive)) {
-          const r = resolveAttack(u, view(f, round), rng, cfg, dmgMult(u, round) * P.cleaveFactor);
+          const r = resolveAttack(u, view(f, round), rng, cfg, dmgMult(u, round) * P.cleaveFactor * vs(u, f));
+          r.damage = hurt(f, r.damage);
           f.hp = Math.max(0, f.hp - r.damage);
           events.push({ round, actor: u.ref, target: f.ref, kind: 'cleave', damage: r.damage, heal: 0, blocked: r.blocked, crit: r.crit, double: false, targetHp: f.hp });
         }

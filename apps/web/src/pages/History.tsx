@@ -96,6 +96,11 @@ export function History() {
             </div>
           )}
           {fig.status === 'unborn' && <div className="muted small">這個人還沒有登場,時候到了自然會出現在天下。</div>}
+          {fig.trait && (
+            <div className="small" style={{ marginTop: 6 }}>
+              招牌特技:<b>{fig.trait.name}</b>{!fig.trait.teachable && <span className="tag boss">獨門</span>} <span className="muted">{fig.trait.effect}</span>
+            </div>
+          )}
           {fig.bond && (
             <div className="small">
               交情:<b>{fig.bond.tierName}</b> {fig.bond.points}{fig.bond.nextAt !== null && ` / ${fig.bond.nextAt}`}

@@ -57,4 +57,5 @@ export interface HistoryFigureView {
   says: string | null;
   events: Array<{ id: string; year: number; month: number; title: string }>;
   bond: import('./api10').BondState | null;
+  trait?: import('./api10').FigureTrait | null;
 }

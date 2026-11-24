@@ -362,6 +362,7 @@ export const balance: BalanceConfig = {
   },
   encounters: { activityPerHour: 0.08, activityMax: 0.3, arrive: 0.15, spar: 0.06, dailyMax: 5, show: 5 },
   chronicle: { cityShow: 3, pageSize: 60, fameFirstFrom: 1500 },
+  traits: { slotLevels: [15, 35], learnTier: 2, openRounds: 3, lowHpBelow: 0.4, executeBelow: 0.3 },
   care: { clinicSteps: [0.3, 0.6, 1], clinicGoldFights: 1.5, partyGoldFights: 1.5, innGoldFights: 1.2, innHealPct: 0.6, innApRestore: 3, innCooldownMinutes: 60 },
   inventory: { pages: 2, cols: 8, rows: 4 },
   start: { gold: 100, jade: 0 },

@@ -644,6 +644,21 @@ const MIGRATIONS: Array<{ version: number; sql: string }> = [
       CREATE INDEX chronicle_city ON chronicle(city_id, id);
     `,
   },
+  {
+    version: 19,
+    sql: `
+      -- 三國人生第二期:招牌特技。學過的特技永久保留;slot 不為空的才裝著(每個槽最多一個)
+      CREATE TABLE character_traits (
+        character_id TEXT NOT NULL REFERENCES characters(id),
+        trait_id TEXT NOT NULL,
+        source_figure TEXT NOT NULL,
+        learned_at INTEGER NOT NULL,
+        slot INTEGER CHECK (slot IS NULL OR slot >= 1),
+        PRIMARY KEY (character_id, trait_id)
+      );
+      CREATE UNIQUE INDEX character_traits_slot ON character_traits(character_id, slot) WHERE slot IS NOT NULL;
+    `,
+  },
 ];
 
 export type Db = DatabaseSync;

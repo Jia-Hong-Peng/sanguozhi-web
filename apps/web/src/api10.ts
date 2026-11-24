@@ -11,7 +11,33 @@ export interface BondState {
   sameFaction: boolean;
 }
 
+/** 招牌特技(第二期)。effect 是伺服器依數值產生的說明。 */
+export interface TraitCard {
+  id: string;
+  name: string;
+  lore: string;
+  effect: string;
+  teachable: boolean;
+}
+
+/** 某位人物的招牌特技,以及我現在能不能向他拜師。 */
+export interface FigureTrait extends TraitCard {
+  need: { text: string; have: number; count: number } | null;
+  learned: boolean;
+  canLearn: boolean;
+  block: string | null;
+}
+
+export interface TraitsView {
+  slots: Array<{ slot: number; level: number; open: boolean; traitId: string | null }>;
+  learned: Array<TraitCard & { slot: number | null; from: string | null }>;
+  catalog: Array<TraitCard & { need: string | null; teachers: string[] }>;
+  learnTierName: string;
+  rules: { openRounds: number };
+}
+
 export interface BondEntry extends BondState {
+  trait: FigureTrait | null;
   id: string;
   name: string;
   courtesy: string;
@@ -31,6 +57,7 @@ export interface BondsView {
   serverTime: number;
   fame: number;
   figures: BondEntry[];
+  traits: TraitsView;
   rules: {
     tiers: Array<{ need: number; name: string }>;
     dailyCap: number;

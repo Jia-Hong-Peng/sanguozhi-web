@@ -21,6 +21,9 @@ type Row = Record<string, any>;
 
 /** 兵法:職業、技能樹、戰術。玩家與部將的技能都在這裡決定,再交給隊伍戰鬥引擎。 */
 export class ClassService {
+  /** 招牌特技(由 app 接上;沒接就沒有特技) */
+  traits: { apply(characterId: string, unit: PartyUnit): PartyUnit } | null = null;
+
   constructor(
     private readonly g: Game,
     private readonly mercs: MercenaryService,
@@ -83,6 +86,11 @@ export class ClassService {
 
   /** 玩家的戰鬥單位:套上職業定位、被動、氣力、技能與戰術。沒有職業就維持原樣。 */
   playerUnit(characterId: string, base: PartyUnit): PartyUnit {
+    const unit = this.classUnit(characterId, base);
+    return this.traits ? this.traits.apply(characterId, unit) : unit;
+  }
+
+  private classUnit(characterId: string, base: PartyUnit): PartyUnit {
     const cid = this.classOf(characterId);
     if (!cid) return base;
     const c = classById.get(cid)!;

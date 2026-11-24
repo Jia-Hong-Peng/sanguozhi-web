@@ -8,7 +8,8 @@
     "typecheck": "tsc -p tsconfig.json",
     "dungeons": "tsx src/dungeons.ts",
     "guildwar": "tsx src/guildwar.ts",
-    "economy": "tsx src/economy.ts"
+    "economy": "tsx src/economy.ts",
+    "traits": "tsx src/traits.ts"
   },
   "dependencies": {
     "@sgz/core": "*",

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../api';
-import type { BondEntry, BondsView } from '../api10';
+import type { BondEntry, BondsView, TraitsView } from '../api10';
 import { Scene } from '../components/Art';
 
 const TIER_CLASS = ['muted', '', 'good', 'good'];
@@ -13,6 +13,22 @@ function progress(f: BondEntry, max: number): number {
 export function Bonds() {
   const [data, setData] = useState<BondsView | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+
+  /** 拜師與換特技:伺服器會把更新後的名將錄一起回傳 */
+  const act = async (url: string, body: unknown, done: (r: { teacher?: string; trait?: { name: string } }) => string) => {
+    setBusy(true);
+    try {
+      const r = await api<{ bonds: BondsView; teacher?: string; trait?: { name: string } }>('POST', url, body);
+      setData(r.bonds);
+      setMsg({ ok: true, text: done(r) });
+    } catch (e) {
+      setMsg({ ok: false, text: e instanceof Error ? e.message : '操作失敗' });
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const load = useCallback(async () => {
     try {
@@ -51,7 +67,7 @@ export function Bonds() {
             <li key={t.name}>
               <b>{t.name}</b>(交情 {t.need}):
               {i === 0 && `請教——在他所在的城閉關練武、或和他切磋,經驗 +${R.consultPct}%。`}
-              {i === 1 && '之後可以向他拜師、請他當名師(尚未開放)。'}
+              {i === 1 && '可以向他拜師,學他的招牌特技(獨門的除外);之後還能請他當名師(尚未開放)。'}
               {i === 2 && '之後門生更容易學到他的招牌特技(尚未開放)。'}
             </li>
           ))}
@@ -59,10 +75,13 @@ export function Bonds() {
         <div className="muted small">英才級的人物要名望 {R.fameGate.A.toLocaleString()}、奇才級要 {R.fameGate.S.toLocaleString()} 才會把你放在眼裡;沒到之前可以切磋,但交情不會增加。</div>
       </section>
 
+      {msg && <div className={msg.ok ? 'notice-travel' : 'error'} style={{ marginBottom: 12 }}>{msg.text}</div>}
+      <TraitPanel traits={data.traits} busy={busy} onEquip={(slot, traitId) => void act('/api/traits/equip', { slot, traitId }, () => (traitId ? '特技已換上。' : '已卸下特技。'))} />
+
       <section className="panel">
         <h2 style={{ marginTop: 0 }}>人物</h2>
         <table className="table">
-          <thead><tr><th>人物</th><th>品級</th><th>陣營</th><th>所在</th><th>交情</th><th>今天還能增加</th></tr></thead>
+          <thead><tr><th>人物</th><th>品級</th><th>陣營</th><th>所在</th><th>交情</th><th>今天還能增加</th><th>招牌特技</th></tr></thead>
           <tbody>
             {data.figures.map((f) => (
               <tr key={f.id} className={f.here ? 'me-row' : ''}>
@@ -82,13 +101,86 @@ export function Bonds() {
                   {f.gate && <div className="small bad">名望要 {f.gate.need.toLocaleString()}(現在 {f.gate.have.toLocaleString()})</div>}
                 </td>
                 <td>{f.status === 'gone' || f.gate ? '—' : f.nextAt === null && f.points >= 100 ? '已滿' : `+${f.todayLeft}`}</td>
+                <td style={{ minWidth: 200 }}>
+                  {f.trait ? (
+                    <>
+                      <b>{f.trait.name}</b>{!f.trait.teachable && <span className="tag boss">獨門</span>}{f.trait.learned && <span className="tag">已學會</span>}
+                      <div className="small muted">{f.trait.effect}</div>
+                      {f.trait.teachable && !f.trait.learned && (
+                        <div className="small" style={{ marginTop: 4 }}>
+                          {f.trait.need && <span className={f.trait.need.have >= f.trait.need.count ? 'good' : 'muted'}>條件:{f.trait.need.text}({Math.min(f.trait.need.have, f.trait.need.count).toLocaleString()} / {f.trait.need.count.toLocaleString()}) </span>}
+                          {f.trait.canLearn
+                            ? <button className="btn" disabled={busy} onClick={() => void act('/api/traits/learn', { figureId: f.id }, (r) => `你拜${r.teacher ?? f.name}為師,學會了「${r.trait?.name ?? f.trait!.name}」。`)}>拜師</button>
+                            : !f.trait.block?.startsWith('還要') && <span className="muted">{f.trait.block}</span>}
+                        </div>
+                      )}
+                    </>
+                  ) : '—'}
+                </td>
               </tr>
             ))}
-            {data.figures.length === 0 && <tr><td colSpan={6} className="muted">你還沒有見過任何歷史人物。到有名將的城(看「史書」),在「城內」就能遇到他們。</td></tr>}
+            {data.figures.length === 0 && <tr><td colSpan={7} className="muted">你還沒有見過任何歷史人物。到有名將的城(看「史書」),在「城內」就能遇到他們。</td></tr>}
           </tbody>
         </table>
         <div className="muted small">人物退場後交情會保留,標為「故交」。</div>
       </section>
     </div>
+  );
+}
+
+/** 我的特技槽、學過的特技,以及「哪個特技要找誰學」的總表。 */
+function TraitPanel({ traits, busy, onEquip }: { traits: TraitsView; busy: boolean; onEquip: (slot: number, traitId: string | null) => void }) {
+  const byId = new Map(traits.learned.map((t) => [t.id, t]));
+  return (
+    <section className="panel">
+      <h2 style={{ marginTop: 0 }}>我的招牌特技</h2>
+      <p className="muted small">
+        特技是被動效果,只在隊伍戰鬥(關隘、參戰、勢力戰)生效,出征與擂台的單挑不算。交情到{traits.learnTierName}、並做到該特技的條件,就能在下面的人物表拜師;學會後永久保留,可以隨時換。
+      </p>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 12 }}>
+        {traits.slots.map((s) => {
+          const cur = s.traitId ? byId.get(s.traitId) : undefined;
+          return (
+            <div key={s.slot} style={{ border: '1px solid #a8905a', padding: '8px 12px' }}>
+              <div className="row" style={{ marginTop: 0 }}>
+                <b>特技槽 {s.slot}</b>
+                {!s.open && <span className="muted small">等級 {s.level} 開放</span>}
+              </div>
+              {s.open && (
+                <>
+                  <select value={s.traitId ?? ''} disabled={busy || traits.learned.length === 0} onChange={(e) => onEquip(s.slot, e.target.value || null)}>
+                    <option value="">(空)</option>
+                    {traits.learned.map((t) => <option key={t.id} value={t.id}>{t.name}{t.slot !== null && t.slot !== s.slot ? `(在槽 ${t.slot})` : ''}</option>)}
+                  </select>
+                  <div className="small muted" style={{ marginTop: 4 }}>{cur ? cur.effect : traits.learned.length === 0 ? '還沒有學會任何特技。' : '沒有裝特技。'}</div>
+                </>
+              )}
+            </div>
+          );
+        })}
+      </div>
+      {traits.learned.length > 0 && (
+        <div className="small" style={{ marginTop: 8 }}>
+          已學會:{traits.learned.map((t) => `${t.name}${t.from ? `(師從${t.from})` : ''}`).join('、')}
+        </div>
+      )}
+      <details style={{ marginTop: 8 }}>
+        <summary className="small">可以學的特技與教的人({traits.catalog.length} 個)</summary>
+        <table className="table">
+          <thead><tr><th>特技</th><th>效果</th><th>條件</th><th>誰會教</th></tr></thead>
+          <tbody>
+            {traits.catalog.map((t) => (
+              <tr key={t.id}>
+                <td><b>{t.name}</b>{byId.has(t.id) && <span className="tag">已學會</span>}<div className="small muted">{t.lore}</div></td>
+                <td>{t.effect}</td>
+                <td>{t.need}</td>
+                <td className="small">{t.teachers.join('、')}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <div className="muted small">奇才級人物的招牌特技是獨門的,不外傳。「前幾回合」指開戰後的 {traits.rules.openRounds} 回合。</div>
+      </details>
+    </section>
   );
 }

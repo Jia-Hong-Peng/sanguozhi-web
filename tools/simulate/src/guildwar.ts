@@ -9,8 +9,8 @@
  */
 process.env.MAX_LEVEL ??= '32';
 const lib = await import('./lib');
-import { buildMercenaryUnit, buildPlayerCombatant, createRng, runPartyCombat, toPartyUnit, type Equipped, type Mercenary, type PartyUnit, type Role } from '@sgz/core';
-import { balance as cfg, skillById } from '@sgz/data';
+import { applyTraits, mergeFx, buildMercenaryUnit, buildPlayerCombatant, createRng, runPartyCombat, toPartyUnit, type Equipped, type Mercenary, type PartyUnit, type Role } from '@sgz/core';
+import { balance as cfg, skillById, traitById } from '@sgz/data';
 import type { Snapshot } from './lib';
 import { ARCHETYPES, skilledMerc, skilledPlayer } from './skilled';
 
@@ -45,6 +45,8 @@ for (const L of [10, 14, 18, 22, 26, 30]) {
       const rng = createRng(777 + L * 31 + t * 7 + size);
       const picks = Array.from({ length: 5 }, (_, k) => snaps[(t + k * 3) % snaps.length]!);
       const team = picks.map((s, k) => skilledPlayer(toPartyUnit(buildPlayerCombatant({ name: `p${k}`, level: L, trained: s.trained, equipped: s.equipped }, cfg), 'dps', 'weakest'), L, ARCHETYPES[k % ARCHETYPES.length]!));
+      // PTRAITS=<特技 id,…>:每名玩家都裝這些招牌特技
+      if (process.env.PTRAITS) for (let k = 0; k < team.length; k++) team[k] = applyTraits(team[k]!, mergeFx(process.env.PTRAITS.split(',').map((id) => traitById.get(id)!.fx)));
       // CHAIN=<機率>:全隊同門,用來量連鎖對勝率的影響
       if (process.env.CHAIN) for (let k = 0; k < team.length; k++) team[k] = { ...team[k]!, schools: [{ id: 'sim', chance: Number(process.env.CHAIN) }] };
       const r = runPartyCombat({ seed: rng.int(1, 2 ** 31 - 1), allies: team, enemies: npcTeam(L, size), config: cfg, skillTable: skillById });

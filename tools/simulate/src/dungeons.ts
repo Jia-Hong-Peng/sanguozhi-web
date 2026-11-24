@@ -13,6 +13,8 @@ process.env.MAX_LEVEL ??= '32';
 if (process.env.LEGACY !== '1') process.env.SKILLS ??= 'mix';
 const lib = await import('./lib');
 import {
+  applyTraits,
+  mergeFx,
   buildEnemyUnit,
   buildMercenaryUnit,
   rollGrade,
@@ -28,7 +30,7 @@ import {
   type Role,
   type Slot,
 } from '@sgz/core';
-import { affixes, balance as cfg, dungeons, itemTemplates, skillById } from '@sgz/data';
+import { affixes, balance as cfg, dungeons, itemTemplates, skillById, traitById } from '@sgz/data';
 import type { Snapshot } from './lib';
 import { ARCHETYPES, skilledMerc, skilledPlayer } from './skilled';
 
@@ -76,6 +78,15 @@ function runDungeon(dIdx: number, playerLevel: number, snap: Snapshot, mode: Mod
       allies.push(SK && process.env.NO_MERC_SK !== '1' && process.env.NO_ROLE !== m.role ? skilledMerc(u, m.role) : u);
     });
     const enemies = stage.enemies.map((x) => buildEnemyUnit({ name: x.name, role: x.role, hp: x.hp, dmg: x.dmg, armor: x.armor, attrs: x.attrs, ability: x.ability, priority: x.priority }, lv, cfg, d.power * (cfg.dungeon.tiers[Number(process.env.TIER ?? 0)]?.power ?? 1)));
+    // PTRAITS=<特技 id,…>:玩家裝這些招牌特技;MTRAITS=<id,…>:部將依序各帶一個(- 代表沒有,不夠就輪流)
+    if (process.env.PTRAITS) allies[0] = applyTraits(allies[0]!, mergeFx(process.env.PTRAITS.split(',').map((id) => traitById.get(id)!.fx)));
+    if (process.env.MTRAITS) {
+      const ids = process.env.MTRAITS.split(',');
+      for (let k = 1; k < allies.length; k++) {
+        const t = traitById.get(ids[(k - 1) % ids.length]!);
+        if (t) allies[k] = applyTraits(allies[k]!, t.fx);
+      }
+    }
     // CHAIN=<機率>:全隊同門(最有利於連鎖的情況),用來量連鎖對通關率的影響
     if (process.env.CHAIN) for (let k = 0; k < allies.length; k++) allies[k] = { ...allies[k]!, schools: [{ id: 'sim', chance: Number(process.env.CHAIN) }] };
     const res = runPartyCombat({ seed: rng.int(1, 2 ** 31 - 1), allies, enemies, config: cfg, skillTable: skillById });

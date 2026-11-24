@@ -30,9 +30,13 @@ interface Kit {
   chain?: number;
   /** 只有前幾名隊員有(預設全隊) */
   members?: number;
-  /** 隊內混搭:第 k 名隊員各自裝的特技(有給就蓋過 traits) */
-  per?: string[][];
+  /** 隊內混搭:第 k 名隊員各自裝的特技(有給就蓋過 traits)。可以直接給效果,用來試還沒定案的數值 */
+  per?: Array<Array<string | TraitFx>>;
+  /** 第 k 名隊員的職業(預設是五種代表職業) */
+  comp?: string[];
 }
+
+const fxOf = (x: string | TraitFx): TraitFx => (typeof x === 'string' ? traitById.get(x)!.fx : x);
 
 function team(L: number, t: number, kit: Kit, side: string): PartyUnit[] | null {
   const snaps = atLevel(L);
@@ -40,9 +44,9 @@ function team(L: number, t: number, kit: Kit, side: string): PartyUnit[] | null 
   const fx: TraitFx = mergeFx((kit.traits ?? []).map((id) => traitById.get(id)!.fx));
   return Array.from({ length: 5 }, (_, k) => {
     const s = snaps[(t + k * 3) % snaps.length]!;
-    let u = skilledPlayer(toPartyUnit(buildPlayerCombatant({ name: `${side}${k}`, level: L, trained: s.trained, equipped: s.equipped }, cfg), 'dps', 'weakest'), L, ARCHETYPES[k % ARCHETYPES.length]!);
+    let u = skilledPlayer(toPartyUnit(buildPlayerCombatant({ name: `${side}${k}`, level: L, trained: s.trained, equipped: s.equipped }, cfg), 'dps', 'weakest'), L, (kit.comp ?? ARCHETYPES)[k % 5]!);
     if (k < (kit.members ?? 5)) {
-      u = applyTraits(u, kit.per ? mergeFx((kit.per[k] ?? []).map((id) => traitById.get(id)!.fx)) : fx);
+      u = applyTraits(u, kit.per ? mergeFx((kit.per[k] ?? []).map(fxOf)) : fx);
       if (kit.chain) u = { ...u, schools: [{ id: 'sim', chance: kit.chain }] };
     }
     return u;
@@ -50,9 +54,9 @@ function team(L: number, t: number, kit: Kit, side: string): PartyUnit[] | null 
 }
 
 /** A 隊(帶 kit)對 B 隊(不帶,等級高 gap 級)的平均勝率。兩邊輪流當先手方,抵消座位的差別。 */
-function winRate(kit: Kit, gap = 0, other: Kit = {}): number {
+function winRate(kit: Kit, gap = 0, other: Kit = {}, levels: number[] = LEVELS): number {
   const rates: number[] = [];
-  for (const L of LEVELS) {
+  for (const L of levels) {
     let wins = 0;
     let n = 0;
     for (let t = 0; t < TRIALS; t++) {
@@ -128,46 +132,93 @@ if (MODE === 'all' || MODE === 'mix') {
   }
 }
 
-if (MODE === 'all' || MODE === 'team') {
-  // 隊員順序:武(虎)、武(先)、防、弓、醫。
-  const FAST = ['tr_swift', 'tr_charge'];
-  const BOTH = ['tr_wall', 'tr_charge'];
-  const HOLD = ['tr_wall', 'tr_steady'];
-  const LAST = ['tr_breath', 'tr_medic'];
-  const AURA = ['tr_drum', 'tr_soothe'];
-  const pure = (b: string[]): Kit => ({ traits: b });
-  const row = (name: string, kit: Kit) => console.log(`${name} | ${pct(winRate(kit))} | ${pct(winRate(kit, 0, pure(BOTH)))} | ${pct(winRate(kit, 0, pure(FAST)))}`);
-  const head = '隊伍 | 對不帶的 | 對純攻守 | 對純快攻';
+// 隊員順序(五種代表職業):虎衛(坦)、先登(近戰輸出)、陰陽師(法術輸出)、神射(遠程輸出)、太醫(治療)。
+const WHO = ['虎衛', '先登', '陰陽師', '神射', '太醫'];
+const FAST = ['tr_swift', 'tr_charge'];
+const BOTH = ['tr_wall', 'tr_charge'];
+const HOLD = ['tr_wall', 'tr_steady'];
+const LAST = ['tr_breath', 'tr_medic'];
+const AURA = ['tr_drum', 'tr_soothe'];
+const pure = (b: string[]): Kit => ({ traits: b });
+const BEST: Kit = { per: [FAST, FAST, FAST, FAST, AURA] };
+const head = '隊伍 | 對不帶的 | 對純攻守 | 對純快攻';
+const row = (name: string, kit: Kit) => console.log(`${name} | ${pct(winRate(kit))} | ${pct(winRate(kit, 0, pure(BOTH)))} | ${pct(winRate(kit, 0, pure(FAST)))}`);
 
+if (MODE === 'all' || MODE === 'team') {
   console.log('\n隊內混搭一:幾個人帶快攻(其餘帶攻守)');
   console.log(head);
   for (let n = 0; n <= 5; n++) row(`${n} 人快攻、${5 - n} 人攻守`, { per: Array.from({ length: 5 }, (_, k) => (k < n ? FAST : BOTH)) });
 
   console.log('\n隊內混搭二:只有一個人帶快攻(其餘攻守),誰帶最有用');
   console.log(head);
-  ['武(第一名)', '武(第二名)', '防', '弓', '醫'].forEach((who, i) => row(`只有${who}帶快攻`, { per: Array.from({ length: 5 }, (_, k) => (k === i ? FAST : BOTH)) }));
+  WHO.forEach((who, i) => row(`只有${who}帶快攻`, { per: Array.from({ length: 5 }, (_, k) => (k === i ? FAST : BOTH)) }));
 
-  console.log('\n隊內混搭三:光環只讓一個人帶');
+  console.log('\n隊內混搭三:光環只讓一個人帶(其餘四人快攻)');
   console.log(head);
   row('五人快攻(對照)', pure(FAST));
-  row('四人快攻,醫帶光環', { per: [FAST, FAST, FAST, FAST, AURA] });
-  row('四人快攻,防帶光環', { per: [FAST, FAST, AURA, FAST, FAST] });
-  row('四人快攻,醫帶鼓行、輕捷', { per: [FAST, FAST, FAST, FAST, ['tr_drum', 'tr_swift']] });
+  WHO.forEach((who, i) => row(`${who}帶光環`, { per: Array.from({ length: 5 }, (_, k) => (k === i ? AURA : FAST)) }));
+  row('太醫帶鼓行、輕捷', { per: [FAST, FAST, FAST, FAST, ['tr_drum', 'tr_swift']] });
+  row('太醫帶撫循、輕捷', { per: [FAST, FAST, FAST, FAST, ['tr_soothe', 'tr_swift']] });
   row('五人攻守(對照)', pure(BOTH));
-  row('四人攻守,醫帶光環', { per: [BOTH, BOTH, BOTH, BOTH, AURA] });
+  row('四人攻守,太醫帶光環', { per: [BOTH, BOTH, BOTH, BOTH, AURA] });
   row('五人光環(對照)', pure(AURA));
 
   console.log('\n隊內混搭四:按職責分配');
   console.log(head);
-  row('武武弓快攻,防全守,醫續戰', { per: [FAST, FAST, HOLD, FAST, LAST] });
-  row('武武弓快攻,防全守,醫光環', { per: [FAST, FAST, HOLD, FAST, AURA] });
-  row('武武弓攻守,防全守,醫續戰', { per: [BOTH, BOTH, HOLD, BOTH, LAST] });
-  row('武武快攻,防弓全守,醫光環', { per: [FAST, FAST, HOLD, HOLD, AURA] });
-  row('五人各帶不同(快攻、全攻、全守、收割、續戰)', { per: [FAST, ['tr_charge', 'tr_keen'], HOLD, ['tr_pursue', 'tr_stand'], LAST] });
+  row('虎衛全守,三名輸出快攻,太醫續戰', { per: [HOLD, FAST, FAST, FAST, LAST] });
+  row('虎衛全守,三名輸出快攻,太醫光環', { per: [HOLD, FAST, FAST, FAST, AURA] });
+  row('虎衛全守,三名輸出攻守,太醫續戰', { per: [HOLD, BOTH, BOTH, BOTH, LAST] });
+  row('虎衛全守,先登神射快攻,陰陽師謀略,太醫光環', { per: [HOLD, FAST, ['tr_plan', 'tr_rest'], FAST, AURA] });
+  row('五人各帶不同(全守、快攻、全攻、收割、續戰)', { per: [HOLD, FAST, ['tr_charge', 'tr_keen'], ['tr_pursue', 'tr_stand'], LAST] });
 
-  const best: Kit = { per: [FAST, FAST, FAST, FAST, AURA], chain: 0.2 };
-  console.log('\n目前找到最強的混搭(四人快攻、醫帶光環)加上連鎖 20%');
+  const best: Kit = { ...BEST, chain: 0.2 };
+  console.log('\n目前找到最強的混搭(四人快攻、太醫帶光環)加上連鎖 20%');
   console.log(head);
-  row('四人快攻,醫帶光環,連鎖 20%', best);
+  row('四人快攻,太醫帶光環,連鎖 20%', best);
   for (const gap of [1, 2]) console.log(`對不帶但高 ${gap} 級的 | ${pct(winRate(best, gap))}`);
+}
+
+if (MODE === 'all' || MODE === 'more') {
+  console.log('\n補量一:撫循的護甲光環改成別的數值(四人快攻,太醫帶鼓行與撫循)');
+  console.log(head);
+  for (const v of [0.12, 0.1, 0.08, 0.06, 0]) row(`撫循 ${Math.round(v * 100)}%`, { per: [FAST, FAST, FAST, FAST, ['tr_drum', { allyArmor: v }]] });
+  console.log('鼓行的傷害光環改成別的數值(撫循維持 12%)');
+  for (const v of [0.04, 0.02, 0]) row(`鼓行 ${Math.round(v * 100)}%`, { per: [FAST, FAST, FAST, FAST, [{ allyDmg: v }, 'tr_soothe']] });
+
+  const top: Array<[string, Kit]> = [['快攻', pure(FAST)], ['攻守', pure(BOTH)], ['全攻', pure(['tr_charge', 'tr_keen'])], ['續戰', pure(LAST)], ['全守', pure(HOLD)], ['最強混搭', BEST]];
+  console.log('\n補量二:各等級分開看(對同等級、不帶的)');
+  console.log(`流派 | ${LEVELS.map((L) => `Lv.${L}`).join(' | ')}`);
+  for (const [name, kit] of top) console.log(`${name} | ${LEVELS.map((L) => pct(winRate(kit, 0, {}, [L]))).join(' | ')}`);
+  console.log('對照:兩隊都不帶');
+  console.log(`對照 | ${LEVELS.map((L) => pct(winRate({}, 0, {}, [L]))).join(' | ')}`);
+
+  console.log('\n補量三:對手高 1 級時,流派的排名');
+  console.log('流派 | 對高 1 級、不帶的 | 對高 1 級、純攻守 | 對高 1 級、純快攻');
+  for (const [name, kit] of top) console.log(`${name} | ${pct(winRate(kit, 1))} | ${pct(winRate(kit, 1, pure(BOTH)))} | ${pct(winRate(kit, 1, pure(FAST)))}`);
+
+  console.log('\n補量四:兩隊都是混搭(A 隊對 B 隊)');
+  const mixes: Array<[string, Kit]> = [
+    ['四人快攻,太醫光環', BEST],
+    ['四人攻守,太醫光環', { per: [BOTH, BOTH, BOTH, BOTH, AURA] }],
+    ['虎衛全守,三名輸出快攻,太醫光環', { per: [HOLD, FAST, FAST, FAST, AURA] }],
+    ['虎衛全守,三名輸出快攻,太醫續戰', { per: [HOLD, FAST, FAST, FAST, LAST] }],
+    ['四人全攻,太醫光環', { per: [['tr_charge', 'tr_keen'], ['tr_charge', 'tr_keen'], ['tr_charge', 'tr_keen'], ['tr_charge', 'tr_keen'], AURA] }],
+  ];
+  console.log(`A \\ B | ${mixes.map((_, i) => `(${i + 1})`).join(' | ')}`);
+  mixes.forEach(([name, a], i) => console.log(`(${i + 1}) ${name} | ${mixes.map(([, b]) => pct(winRate(a, 0, b))).join(' | ')}`));
+
+  console.log('\n補量五:職業組成不同(兩隊組成相同)');
+  console.log('組成 | 兩隊都不帶 | 五人快攻對不帶 | 四人快攻加最後一人光環,對不帶 | 同上,對五人快攻 | 五人攻守對五人快攻');
+  const comps: Array<[string, string[]]> = [
+    ['代表組成(虎衛、先登、陰陽師、神射、太醫)', ARCHETYPES],
+    ['沒有治療(虎衛、先登、陰陽師、神射、刺客)', ['wu_hu', 'wu_xian', 'fang_yin', 'gong_shen', 'gong_ci']],
+    ['兩名治療(虎衛、先登、神射、五斗米道、太醫)', ['wu_hu', 'wu_xian', 'gong_shen', 'yi_dao', 'yi_tai']],
+    ['沒有坦(破陣、先登、陰陽師、神射、太醫)', ['wu_po', 'wu_xian', 'fang_yin', 'gong_shen', 'yi_tai']],
+    ['全輸出(破陣、先登、巫蠱、遊俠、刺客)', ['wu_po', 'wu_xian', 'fang_gu', 'gong_xia', 'gong_ci']],
+    ['輔助多(虎衛、陰陽師、道士、五斗米道、太醫)', ['wu_hu', 'fang_yin', 'fang_dao', 'yi_dao', 'yi_tai']],
+  ];
+  for (const [name, comp] of comps) {
+    const c = (k: Kit): Kit => ({ ...k, comp });
+    console.log(`${name} | ${pct(winRate(c({}), 0, c({})))} | ${pct(winRate(c(pure(FAST)), 0, c({})))} | ${pct(winRate(c(BEST), 0, c({})))} | ${pct(winRate(c(BEST), 0, c(pure(FAST))))} | ${pct(winRate(c(pure(BOTH)), 0, c(pure(FAST))))}`);
+  }
 }

@@ -44,7 +44,12 @@ export interface PartyEvent {
   skill?: string;
   /** 連鎖:這一下是接在哪位同門的招式後面 */
   chainOf?: UnitRef;
+  /** 這個事件裡發動的特技效果(只有帶特技的單位才會有) */
+  traits?: TraitTag[];
 }
+
+/** 特技效果的種類:開戰加傷、殘血加傷、追擊殘敵(以上是出手的人)、減傷(挨打的人)、每回合回復、不受震懾 */
+export type TraitTag = 'open' | 'low' | 'execute' | 'guard' | 'regen' | 'immune';
 
 export interface PartyResult {
   winner: 'a' | 'd';
@@ -126,6 +131,19 @@ export function runPartyCombat(input: PartyInput): PartyResult {
   /** 對低生命敵人的加成(沒有特技就是 1) */
   const vs = (att: Live, def: Live) => (att.fx?.execute && def.hp / def.maxHp < T.executeBelow ? 1 + att.fx.execute : 1);
   /** 套用受傷減免後的傷害 */
+  /** 這一下有哪些特技效果在作用(出手前算,因為殘血與追擊看的是出手當下的生命)。沒有就回傳 undefined,不在事件上留欄位 */
+  const tagsOf = (att: Live, def: Live, round: number): TraitTag[] | undefined => {
+    const out: TraitTag[] = [];
+    if (att.fx?.openDmg && round <= T.openRounds) out.push('open');
+    if (att.fx?.lowHpDmg && att.hp / att.maxHp < T.lowHpBelow) out.push('low');
+    if (att.fx?.execute && def.hp / def.maxHp < T.executeBelow) out.push('execute');
+    return out.length > 0 || def.fx?.taken ? out : undefined;
+  };
+  const withGuard = (tags: TraitTag[] | undefined, def: Live, damage: number) => {
+    if (!tags) return {};
+    const all = def.fx?.taken && damage > 0 ? [...tags, 'guard' as const] : tags;
+    return all.length > 0 ? { traits: all } : {};
+  };
   const hurt = (def: Live, damage: number) => (def.fx?.taken && damage > 0 ? Math.max(1, Math.floor(damage * (1 - def.fx.taken))) : damage);
   // 行動順序:敏捷高的先動;相同則在戰鬥開始時隨機決定一次
   const tie = new Map(all.map((u) => [u, rng.next()]));
@@ -181,10 +199,11 @@ export function runPartyCombat(input: PartyInput): PartyResult {
   const strike = (att: Live, def: Live, round: number, factor: number, allowDouble: boolean) => {
     const swings = allowDouble && rng.chance(doubleChance(att, cfg)) ? 2 : 1;
     for (let i = 0; i < swings && alive(def); i++) {
+      const tags = tagsOf(att, def, round);
       const r = resolveAttack(att, view(def, round), rng, cfg, dmgMult(att, round) * factor * vs(att, def));
       r.damage = hurt(def, r.damage);
       def.hp = Math.max(0, def.hp - r.damage);
-      events.push({ round, actor: att.ref, target: def.ref, kind: r.kind, damage: r.damage, heal: 0, blocked: r.blocked, crit: r.crit, double: i === 1, targetHp: def.hp });
+      events.push({ round, actor: att.ref, target: def.ref, kind: r.kind, damage: r.damage, heal: 0, blocked: r.blocked, crit: r.crit, double: i === 1, targetHp: def.hp, ...withGuard(tags, def, r.damage) });
     }
   };
 
@@ -359,10 +378,11 @@ export function runPartyCombat(input: PartyInput): PartyResult {
       if (!alive(t)) continue;
       for (let h = 0; h < (sk.hits ?? 1) && alive(t); h++) {
         if (sk.pow) {
+          const tags = tagsOf(u, t, round);
           const r = skillHit(u, t, sk, round);
           r.damage = hurt(t, r.damage);
           t.hp = Math.max(0, t.hp - r.damage);
-          push({ round, actor: u.ref, target: t.ref, kind: r.kind, damage: r.damage, blocked: r.blocked, crit: r.crit, targetHp: t.hp, skill: sk.id });
+          push({ round, actor: u.ref, target: t.ref, kind: r.kind, damage: r.damage, blocked: r.blocked, crit: r.crit, targetHp: t.hp, skill: sk.id, ...withGuard(tags, t, r.damage) });
         }
       }
       if (!alive(t)) continue;
@@ -374,9 +394,12 @@ export function runPartyCombat(input: PartyInput): PartyResult {
         t.st.dots.push({ pct: sk.dot.pct, until: round + sk.dot.rounds });
         push({ round, actor: u.ref, target: t.ref, kind: 'debuff', targetHp: t.hp, skill: sk.id });
       }
-      if (sk.stun && rng.chance(sk.stun.chance) && !t.fx?.stunImmune) {
-        t.st.stunUntil = Math.max(t.st.stunUntil, round + sk.stun.rounds);
-        push({ round, actor: u.ref, target: t.ref, kind: 'stun', targetHp: t.hp, skill: sk.id });
+      if (sk.stun && rng.chance(sk.stun.chance)) {
+        if (t.fx?.stunImmune) push({ round, actor: t.ref, target: null, kind: 'buff', targetHp: t.hp, traits: ['immune'] });
+        else {
+          t.st.stunUntil = Math.max(t.st.stunUntil, round + sk.stun.rounds);
+          push({ round, actor: u.ref, target: t.ref, kind: 'stun', targetHp: t.hp, skill: sk.id });
+        }
       }
       if (sk.spDrain && t.maxSp) {
         const d = Math.min(t.sp, Math.round(t.maxSp * sk.spDrain));
@@ -459,7 +482,7 @@ export function runPartyCombat(input: PartyInput): PartyResult {
       if (u.fx?.regen && u.hp < u.maxHp) {
         const amount = Math.min(Math.max(1, Math.round(u.fx.regen * u.maxHp)), u.maxHp - u.hp);
         u.hp += amount;
-        push({ round, actor: u.ref, target: u.ref, kind: 'heal', heal: amount, targetHp: u.hp });
+        push({ round, actor: u.ref, target: u.ref, kind: 'heal', heal: amount, targetHp: u.hp, traits: ['regen'] });
       }
       if (u.st.stunUntil >= round) {
         push({ round, actor: u.ref, target: null, kind: 'stun', targetHp: u.hp });
@@ -493,10 +516,11 @@ export function runPartyCombat(input: PartyInput): PartyResult {
       }
       if (u.ability === 'cleave' && round % P.cleaveEvery === 0) {
         for (const f of foes.filter(alive)) {
+          const tags = tagsOf(u, f, round);
           const r = resolveAttack(u, view(f, round), rng, cfg, dmgMult(u, round) * P.cleaveFactor * vs(u, f));
           r.damage = hurt(f, r.damage);
           f.hp = Math.max(0, f.hp - r.damage);
-          events.push({ round, actor: u.ref, target: f.ref, kind: 'cleave', damage: r.damage, heal: 0, blocked: r.blocked, crit: r.crit, double: false, targetHp: f.hp });
+          events.push({ round, actor: u.ref, target: f.ref, kind: 'cleave', damage: r.damage, heal: 0, blocked: r.blocked, crit: r.crit, double: false, targetHp: f.hp, ...withGuard(tags, f, r.damage) });
         }
         continue;
       }
@@ -543,6 +567,14 @@ export function describePartyRounds(result: PartyResult, names: PartyNames, skil
     const sk = e.skill ? skillTable?.get(e.skill) : undefined;
     const via = sk ? `使出「${sk.name}」,` : '';
     let line: string;
+    if (e.traits?.includes('immune')) {
+      r.lines.push(`${who}不為所動,沒有被震懾(特技)。`);
+      continue;
+    }
+    if (e.traits?.includes('regen')) {
+      r.lines.push(`${who}調勻氣息,回復了 ${e.heal} 點生命(特技)。`);
+      continue;
+    }
     switch (e.kind) {
       case 'heal':
         line = sk ? `${who}使出「${sk.name}」,${t}回復 ${e.heal} 點生命。` : e.actor.idx === e.target?.idx && e.actor.side === e.target?.side ? `${who}回復了 ${e.heal} 點生命。` : `${who}為${t}療傷,回復 ${e.heal} 點生命。`;
@@ -576,10 +608,19 @@ export function describePartyRounds(result: PartyResult, names: PartyNames, skil
         if (e.blocked) line += '(被格擋)';
         line += e.targetHp <= 0 ? ',' + t + '倒下了。' : '。';
     }
+    // 特技:只在真的打中時寫(落空與迴避沒有傷害可言)
+    if (e.traits && e.damage > 0) {
+      const mine = e.traits.filter((x) => x !== 'guard').map((x) => TRAIT_TAG_TEXT[x]);
+      const notes = [...(mine.length > 0 ? [`${who}的特技:${mine.join('、')}`] : []), ...(e.traits.includes('guard') ? [`${t}的特技:${TRAIT_TAG_TEXT.guard}`] : [])];
+      if (notes.length > 0) line += `〔${notes.join(';')}〕`;
+    }
     r.lines.push(line);
   }
   return out;
 }
+
+/** 戰報裡特技效果的說法。特技是合併後才進戰鬥的,所以寫的是效果,不是特技的名字。 */
+export const TRAIT_TAG_TEXT: Record<TraitTag, string> = { open: '開戰銳氣', low: '背水死戰', execute: '追擊殘敵', guard: '減輕傷害', regen: '調息回復', immune: '不受震懾' };
 
 const statName = (s: BuffStat) => ({ dmg: '傷害', armor: '護甲', agi: '敏捷' })[s];
 

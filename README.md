@@ -29,10 +29,11 @@ npm run dev
 | `npm test` | 執行全部測試(核心規則、API 整合) |
 | `npm run typecheck` | 型別檢查 |
 | `npm run simulate` | 戰鬥與成長模擬,輸出勝率表與升級曲線(`MAX_LEVEL=32` 可驗到 32 級) |
-| `npm run economy` | 長期遊玩模擬:行動力、戰功、官階、醫館客棧的時間模擬 |
+| `npm run economy` | 長期遊玩模擬:行動力、戰功、官階、醫館客棧的時間模擬;最後一段是拜師、特技槽、名望、可造之材各要玩幾天(要看 35 級的槽請加 `MAX_LEVEL=36`) |
+| `GRADEW=35,40,20,5 npm run dungeons` | 部將資質照指定權重抽,比較酒館、自己帶、名師帶的差別(見 BALANCING §28) |
 | `npm run guildwar` | 勢力戰模擬:玩家戰隊對 NPC 小隊替身的勝率 |
 | `npm run traits` | 招牌特技模擬:帶與不帶特技的勝率差 |
-| `npm run pvp` | 玩家對玩家模擬:帶特技與連鎖的戰隊對不帶的戰隊、換算成幾級,以及八種流派兩兩對打(`npm run pvp -- 12 400 mix` 只跑流派,`team` 只跑隊內混搭) |
+| `npm run pvp` | 玩家對玩家模擬:帶特技與連鎖的戰隊對不帶的戰隊、換算成幾級,以及八種流派兩兩對打(第三個參數 `base`、`mix`、`team`、`more` 可以只跑其中一段) |
 | `CHAIN=0.2 npm run dungeons` | 讓全隊同門、以指定機率連鎖,量連鎖對通關率的影響(`guildwar` 也支援) |
 | `PTRAITS=… MTRAITS=… CHAIN=… TIER=… npm run dungeons` | 量特技、師承、連鎖疊加後的強度(見 BALANCING §23) |
 | `npm run smoke` | 端對端冒煙測試(需先 `npm run build`):啟動真正的伺服器,用 HTTP 走完主要流程 |
@@ -103,7 +104,7 @@ npm run dev
 
 ### 階段 20:拔擢、名師與連鎖(三國人生第三期)
 
-擊敗首領、通關關隘、參戰獲勝時,有機率發現一名**可造之材**。請一位交情夠深的名將當**名師**(或自己帶),一天後出師成為部將——出師時才知道資質,名師越好越容易出英才。門生可能學到名師的招牌特技(包括學不到的獨門特技)。出自同一位名師的門生、以及向他拜過師的你,是**同門**:隊伍戰鬥中一人出招後,同門有機會接一下。詳見 [docs/GAME_MECHANICS.md](docs/GAME_MECHANICS.md) §33、[docs/BALANCING.md](docs/BALANCING.md) §22。
+擊敗首領、通關關隘、參戰獲勝、遇到見聞時,有機率發現一名**可造之材**。請一位交情夠深的名將當**名師**(或自己帶),一天後出師成為部將——出師時才知道資質,名師越好越容易出英才。門生可能學到名師的招牌特技(包括學不到的獨門特技)。出自同一位名師的門生、以及向他拜過師的你,是**同門**:隊伍戰鬥中一人出招後,同門有機會接一下。詳見 [docs/GAME_MECHANICS.md](docs/GAME_MECHANICS.md) §33、[docs/BALANCING.md](docs/BALANCING.md) §22。
 
 ### 階段 19:招牌特技與拜師(三國人生第二期)
 

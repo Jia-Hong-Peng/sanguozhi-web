@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { balance, figures, figureTrait, traitById, traits } from '@sgz/data';
-import { applyTraits, buildEnemyUnit, describeFx, mergeFx, runPartyCombat, traitSlotsAt, type PartyUnit, type TraitFx } from './index';
+import { TRAIT_TAG_TEXT, applyTraits, buildEnemyUnit, describeFx, describePartyRounds, mergeFx, runPartyCombat, traitSlotsAt, type PartyUnit, type SkillDef, type TraitFx, type TraitTag } from './index';
 
 const cfg = balance;
 const unit = (name: string, role: PartyUnit['role'] = 'dps'): PartyUnit => buildEnemyUnit({ name, role, hp: 1, dmg: 1, armor: 1 }, 30, cfg);
@@ -118,5 +118,63 @@ describe('招牌特技:資料', () => {
       expect(used.has(t.id), t.name).toBe(true);
       if (t.need) expect(t.need.count).toBeGreaterThan(0);
     }
+  });
+});
+
+describe('戰報寫出特技發動', () => {
+  const names = { a: ['甲', '乙', '丙'], d: ['敵一', '敵二', '敵三'] };
+  const lines = (r: ReturnType<typeof fight>) => describePartyRounds(r, names).flatMap((x) => x.lines);
+  const tagged = (r: ReturnType<typeof fight>, tag: TraitTag) => r.events.filter((e) => e.traits?.includes(tag));
+
+  it('沒有特技的隊伍,事件上沒有 traits 欄位,戰報也沒有特技字樣', () => {
+    const r = fight(team(), team(), 7);
+    expect(r.events.every((e) => e.traits === undefined)).toBe(true);
+    expect(lines(r).some((l) => l.includes('特技'))).toBe(false);
+  });
+
+  it('開戰加傷只標在前幾回合、由帶特技的一方出手時', () => {
+    const r = fight(team({ openDmg: 0.1 }), team(), 7);
+    const es = tagged(r, 'open');
+    expect(es.length).toBeGreaterThan(0);
+    for (const e of es) {
+      expect(e.actor.side).toBe('a');
+      expect(e.round).toBeLessThanOrEqual(cfg.traits.openRounds);
+    }
+    expect(lines(r).some((l) => l.includes(`甲的特技:${TRAIT_TAG_TEXT.open}`) || l.includes(`乙的特技:${TRAIT_TAG_TEXT.open}`) || l.includes(`丙的特技:${TRAIT_TAG_TEXT.open}`))).toBe(true);
+  });
+
+  it('減傷標在挨打的一方;追擊、背水、調息各自會出現', () => {
+    let guard = 0;
+    let exec = 0;
+    let low = 0;
+    let regen = 0;
+    for (let seed = 1; seed <= 20; seed++) {
+      const g = fight(team(), team({ taken: 0.05 }), seed);
+      for (const e of tagged(g, 'guard')) {
+        expect(e.target!.side).toBe('d');
+        expect(e.damage).toBeGreaterThan(0);
+        guard++;
+      }
+      exec += tagged(fight(team({ execute: 0.2 }), team(), seed), 'execute').length;
+      low += tagged(fight(team({ lowHpDmg: 0.25 }), team(), seed), 'low').length;
+      const rg = fight(team({ regen: 0.025 }), team(), seed);
+      regen += tagged(rg, 'regen').length;
+      for (const e of tagged(rg, 'regen')) expect(e.heal).toBeGreaterThan(0);
+    }
+    expect(guard).toBeGreaterThan(0);
+    expect(exec).toBeGreaterThan(0);
+    expect(low).toBeGreaterThan(0);
+    expect(regen).toBeGreaterThan(0);
+    const any = fight(team({ regen: 0.025 }), team(), 3);
+    if (tagged(any, 'regen').length > 0) expect(lines(any).some((l) => l.includes('調勻氣息'))).toBe(true);
+  });
+
+  it('不受震懾:該被震懾時改寫一行「不為所動」,而且真的沒有被震懾', () => {
+    const table = new Map<string, SkillDef>([['daze', { id: 'daze', name: '試震', desc: '', sp: 0, school: 'phys', target: 'enemy', pow: 50, stun: { chance: 1, rounds: 1 } }]]);
+    const caster = (n: string): PartyUnit => ({ ...unit(n), maxSp: 10, skills: ['daze'], tactics: [{ cond: 'always', value: 0, skill: 'daze' }] });
+    const r = runPartyCombat({ seed: 5, allies: team({ stunImmune: true }), enemies: ['敵一', '敵二', '敵三'].map(caster), config: cfg, skillTable: table });
+    expect(tagged(r, 'immune').length).toBeGreaterThan(0);
+    expect(r.events.some((e) => e.kind === 'stun' && (e.target?.side === 'a' || (e.target === null && e.actor.side === 'a')))).toBe(false);
+    expect(describePartyRounds(r, names, table).flatMap((x) => x.lines).some((l) => l.includes('不為所動'))).toBe(true);
   });
 });

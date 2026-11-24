@@ -187,7 +187,7 @@ function ProspectPanel({ v, loadedAt, busy, full, result, act }: { v: ProspectsV
     <section className="panel">
       <h2>拔擢</h2>
       <p className="muted small">
-        擊敗首領({pc(R.find.boss)})、通關關隘({pc(R.find.dungeon)})、參戰獲勝({pc(R.find.war)})時,有機會發現一名可造之材;最多留 {R.maxHeld} 名、同時培養 {R.maxTraining} 名。
+        擊敗首領({pc(R.find.boss)})、通關關隘({pc(R.find.dungeon)})、參戰獲勝({pc(R.find.war)})、遇到見聞({pc(R.find.encounter)})時,有機會發現一名可造之材;最多留 {R.maxHeld} 名、同時培養 {R.maxTraining} 名。
         選好職位、請一位名師(交情{R.mentorTierName}以上的歷史人物)或自己帶,{R.trainHours} 小時後出師成為部將,等級比你低 {R.levelGap} 級,<b>出師時才知道資質</b>。
         名師帶出來的門生可能學到名師的招牌特技;同一位名師的門生(以及向他拜過師的你)是<b>同門</b>,隊伍戰鬥中一人出招後,同門有 {pc(R.chain.chance)}(和名師是知交時 {pc(R.chain.closeChance)})的機會接一下,威力 {pc(R.chain.power)}。
       </p>

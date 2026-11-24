@@ -17,7 +17,7 @@ import {
   mergeFx,
   buildEnemyUnit,
   buildMercenaryUnit,
-  rollGrade,
+  rollGrade, GRADES,
   buildPlayerCombatant,
   createRng,
   generateItem,
@@ -55,13 +55,15 @@ function gear(level: number, rarity: 'common' | 'uncommon', seed: number): Equip
 
 /** 兵法模式(環境變數 SKILLS):玩家有職業並依預設戰術用技能,部將依等級學會技能。
  *  SKILLS=<職業 id> 指定職業;SKILLS=mix 輪流用幾種代表性職業。 */
+/** GRADEW=55,33,10,2:部將資質照這組權重抽(庸才、良才、英才、奇才),用來比較酒館、自己帶、名師帶 */
+const GRADEW = process.env.GRADEW ? process.env.GRADEW.split(',').map(Number) : null;
 const classFor = (seed: number) => (process.env.SKILLS === 'mix' ? ARCHETYPES[seed % ARCHETYPES.length]! : process.env.SKILLS!);
 
 function runDungeon(dIdx: number, playerLevel: number, snap: Snapshot, mode: Mode, seed: number) {
   const d = dungeons[dIdx]!;
   const rng = createRng(seed);
   const runLevel = clamp(playerLevel, d.minLevel, d.minLevel + cfg.dungeon.levelSpan);
-  const mercs: Mercenary[] = mode === 'solo' ? [] : ROLES.map((role) => ({ id: role, name: role, role, level: Math.max(1, playerLevel - 1), exp: 0, priority: role === 'dps' ? 'weakest' : 'random', ...(process.env.GRADES ? { grade: rollGrade(createRng(seed * 31 + role.length)) } : {}) }));
+  const mercs: Mercenary[] = mode === 'solo' ? [] : ROLES.map((role) => ({ id: role, name: role, role, level: Math.max(1, playerLevel - 1), exp: 0, priority: role === 'dps' ? 'weakest' : 'random', ...(GRADEW ? { grade: createRng(seed * 31 + role.length).weighted(GRADES, (g) => GRADEW[GRADES.indexOf(g)]!) } : process.env.GRADES ? { grade: rollGrade(createRng(seed * 31 + role.length)) } : {}) }));
   const eq = (m: Mercenary): Equipped => (mode === 'geared' ? gear(m.level, 'uncommon', seed + m.role.length) : {});
   const player = buildPlayerCombatant({ name: 'p', level: playerLevel, trained: snap.trained, equipped: snap.equipped }, cfg);
   let playerHp = player.maxHp;

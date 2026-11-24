@@ -387,3 +387,8 @@ function runCombat(input: CombatInput): CombatResult;
 - **API**:`GET /api/prospects`;`POST /api/prospects/:id/train { role, mentorId }`、`/finish`、`/dismiss`;`GET /api/mercenaries` 的部將多了 `mentorName`、`trait`;`GET /api/bonds` 的人物多了 `pupils`。
 - **前端**:`pages/Mercenaries.tsx` 加上 `ProspectPanel` 與部將卡片上的師承;`Bonds.tsx` 顯示門生數。
 - **模擬**:`dungeons.ts`、`guildwar.ts` 支援 `CHAIN=<機率>`。
+- **後來補上的**:
+  - 戰報寫出特技發動:`PartyEvent.traits?: TraitTag[]`(`open`、`low`、`execute`、`guard`、`regen`、`immune`)。只有帶特技的單位才會有這個欄位,標記不擲亂數、不改數值,所以既有種子的戰鬥結果不變。`describePartyRounds` 用 `TRAIT_TAG_TEXT` 寫成文字。不受震懾時多一個 `kind: 'buff'`、`traits: ['immune']` 的事件。
+  - 見聞發現可造之材:`EncounterService.prospects`(由 `app.ts` 接上 `ProspectService.fromEncounter`),在見聞結算的同一個交易裡擲;種子帶見聞的戳記,名字寫進 `reward.prospect`。`balance.prospects.find.encounter`。
+  - 模擬:`pvp.ts`(`base`、`mix`、`team`、`more` 四段);`economy.ts` 多一段三國人生的里程碑;`dungeons.ts` 支援 `GRADEW=<四個權重>`。
+  - 測試共 513 個。

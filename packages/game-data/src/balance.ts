@@ -364,7 +364,7 @@ export const balance: BalanceConfig = {
   chronicle: { cityShow: 3, pageSize: 60, fameFirstFrom: 1500 },
   traits: { slotLevels: [15, 35], learnTier: 2, openRounds: 3, lowHpBelow: 0.4, executeBelow: 0.3 },
   prospects: {
-    find: { boss: 0.03, dungeon: 0.1, war: 0.06 },
+    find: { boss: 0.03, dungeon: 0.1, war: 0.06, encounter: 0.04 },
     maxHeld: 2,
     maxTraining: 1,
     trainHours: 24,

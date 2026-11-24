@@ -102,6 +102,7 @@ export async function buildApp(opts: AppOptions): Promise<BuiltApp> {
   const prospectSvc = new ProspectService(game, bonds);
   classSvc.schools = prospectSvc;
   const encounterSvc = new EncounterService(game, history, bonds, opts.encounters === true);
+  encounterSvc.prospects = prospectSvc;
   const citySocial = new CitySocialService(game, history, bonds, encounterSvc);
   const cityLife = new CityLifeService(game, strategy, citySocial, travel, history, story, bonds, encounterSvc, chronicle);
   const npc = opts.npc ? new NpcService(game, mail, strategy, war) : null;

@@ -23,7 +23,7 @@ import {
   hpPerHour,
   type BalanceConfig,
 } from '@sgz/core';
-import { balance as base } from '@sgz/data';
+import { balance as base, traits as traitDefs } from '@sgz/data';
 import { growth, mean, std, winStats } from './lib';
 
 const DAYS = Number(process.argv[2] ?? 60);
@@ -91,7 +91,26 @@ interface Result {
   goldIn: number;
   goldClinic: number;
   breakdown: { exp: number; arena: number; dungeon: number; gov: number; story: number };
+  /** 三國人生的里程碑:第幾天達到(沒達到是 null) */
+  mile: Record<string, number | null>;
+  /** 累計:勝場、首領、通關關隘、名望、期望發現的可造之材 */
+  life: { wins: number; bosses: number; dungeons: number; fame: number; prospects: number };
 }
+
+// ---------------------------------------------------------------- 三國人生的里程碑(拜師條件、特技槽、名望門檻、可造之材)
+// 簡化:名望只算出征勝(rewards.fameBase)、擂台勝(arena.fameBase)、關隘通關(10 + 5 × 第幾座,取前三座平均 15);
+// 首領只算關隘最後一關(野外首領沒有模擬,所以首領數是下限);參戰獲勝沒有模擬,所以可造之材也是下限。
+const DUNGEON_FAME = 15;
+const CLEAR_PER_STAGE = DUNGEON_STAGE_WIN ** DUNGEON_STAGES / DUNGEON_STAGES;
+const MILES: Array<{ key: string; stat: 'wins' | 'bosses' | 'dungeons' | 'fame' | 'level' | 'prospects'; need: number }> = [
+  { key: '第一個特技槽', stat: 'level', need: base.traits.slotLevels[0]! },
+  { key: '第二個特技槽', stat: 'level', need: base.traits.slotLevels[1]! },
+  ...traitDefs.filter((t) => t.teachable && t.need).map((t) => ({ key: `拜師:${t.name}`, stat: t.need!.stat, need: t.need!.count })),
+  { key: '結交英才的名望', stat: 'fame' as const, need: base.bonds.fameGate.A },
+  { key: '結交奇才的名望', stat: 'fame' as const, need: base.bonds.fameGate.S },
+  { key: '第 1 名可造之材(期望值)', stat: 'prospects' as const, need: 1 },
+  { key: '第 3 名可造之材(期望值)', stat: 'prospects' as const, need: 3 },
+];
 
 function play(habit: Habit, style: (typeof STYLES)[number], seed: number): Result {
   const rng = createRng(seed * 104729 + 7);
@@ -117,7 +136,10 @@ function play(habit: Habit, style: (typeof STYLES)[number], seed: number): Resul
     goldIn: 0,
     goldClinic: 0,
     breakdown: { exp: 0, arena: 0, dungeon: 0, gov: 0, story: 0 },
+    mile: Object.fromEntries(MILES.map((m) => [m.key, null])),
+    life: { wins: 0, bosses: 0, dungeons: 0, fame: 0, prospects: 0 },
   };
+  const life = res.life;
   const apPerHour = (60 / cfg.points.action.regenMinutes) * SPEED;
   const sessionEvery = 24 / habit.sessions;
   const hours = DAYS * 24;
@@ -156,6 +178,8 @@ function play(habit: Habit, style: (typeof STYLES)[number], seed: number): Resul
       if (won) {
         reward(cfg.arena.rewardMult);
         addMerit(M.arenaWin, 'arena');
+        life.wins++;
+        life.fame += cfg.arena.fameBase;
       } else break;
     }
     const spend = () => {
@@ -196,6 +220,8 @@ function play(habit: Habit, style: (typeof STYLES)[number], seed: number): Resul
           if (won) {
             reward(1);
             addMerit(M.expeditionWin, 'exp');
+            life.wins++;
+            life.fame += cfg.rewards.fameBase;
           }
         } else {
           // 關隘:每關 3 點行動力,連打到輸或通關
@@ -207,9 +233,16 @@ function play(habit: Habit, style: (typeof STYLES)[number], seed: number): Resul
             res.apSpent += cfg.points.dungeonStageCost;
             const lost = 0.2;
             hp = Math.max(0.05, hp - lost);
+            // 里程碑用的通關數:這個模型每關固定扣血,實際上打不到最後一關,所以另外用期望值算——
+            // 每花滿一趟的行動力,以「單關勝率的關數次方」的機率通關一次。
+            life.dungeons += CLEAR_PER_STAGE;
+            life.bosses += CLEAR_PER_STAGE;
+            life.fame += DUNGEON_FAME * CLEAR_PER_STAGE;
+            life.prospects += (cfg.prospects.find.dungeon + cfg.prospects.find.boss) * CLEAR_PER_STAGE;
             if (!rng.chance(DUNGEON_STAGE_WIN)) break;
             reward(DUNGEON_EXP_MULT);
             addMerit(M.dungeonStageWin, 'dungeon');
+            life.wins++;
             if (stage === DUNGEON_STAGES - 1) addMerit(M.dungeonClear + M.bossKill, 'dungeon');
             if (hp < 0.3) {
               stage++;
@@ -238,6 +271,7 @@ function play(habit: Habit, style: (typeof STYLES)[number], seed: number): Resul
     const day = Math.floor(h / 24) + 1;
     if (h % 24 === 0 && [1, 7, 14, 30, 60, 90].includes(day)) res.levelAt[day] = level;
     for (let i = 0; i < res.rankDay.length; i++) if (res.rankDay[i] === null && rankAt(merit) >= i) res.rankDay[i] = day;
+    for (const m of MILES) if (res.mile[m.key] === null && (m.stat === 'level' ? level : life[m.stat]) >= m.need) res.mile[m.key] = day;
   }
   res.levelAt[DAYS] = level;
   res.merit = merit;
@@ -286,4 +320,26 @@ console.log('\n=== 結論用的對照:每點行動力的產出 ===');
   console.log(`以 15 級為例:出征 1 點 ≈ 經驗 ${(rw.exp * f.win).toFixed(0)}、金幣 ${(rw.gold * f.win).toFixed(0)}、戰功 ${(M.expeditionWin * f.win).toFixed(1)};`);
   console.log(`關隘 1 點 ≈ 經驗 ${((rw.exp * DUNGEON_EXP_MULT * DUNGEON_STAGE_WIN) / cfg.points.dungeonStageCost).toFixed(0)}、金幣 ${((rw.gold * DUNGEON_EXP_MULT * DUNGEON_STAGE_WIN) / cfg.points.dungeonStageCost).toFixed(0)}、戰功 ${((M.dungeonStageWin * DUNGEON_STAGE_WIN) / cfg.points.dungeonStageCost).toFixed(1)}(+ 通關獎勵與材料、裝備、玉石);`);
   console.log(`內政 1 點 ≈ 戰功 ${GOV_MERIT.toFixed(1)}(沒有經驗與金幣,但提升城池)。`);
+}
+
+// ---------------------------------------------------------------- 三國人生的里程碑
+{
+  console.log('\n=== 三國人生的里程碑:第幾天達到(各種子的中位數;「—」是模擬期間內沒達到)===');
+  const cols = STYLES.flatMap((st) => HABITS.filter((h) => h.sessions !== 8 || st.id === 'mixed').map((h) => ({ st, h })));
+  const all = cols.map(({ st, h }) => Array.from({ length: SEEDS }, (_, i) => play(h, st, i + 1)));
+  const med = (xs: Array<number | null>) => {
+    const ok = xs.filter((x): x is number => x !== null).sort((a, b) => a - b);
+    return ok.length * 2 <= xs.length ? '—' : String(ok[Math.floor((ok.length - 1) / 2)]);
+  };
+  console.log(`里程碑(條件) | ${cols.map(({ st, h }) => `${st.name}·每天 ${h.sessions} 次`).join(' | ')}`);
+  for (const m of MILES) {
+    const unit = { wins: '勝', bosses: '首領', dungeons: '關隘', fame: '名望', level: '級', prospects: '名' }[m.stat];
+    console.log(`${m.key}(${m.need} ${unit}) | ${all.map((rs) => med(rs.map((r) => r.mile[m.key]!))).join(' | ')}`);
+  }
+  console.log(`每天平均:勝場 | ${all.map((rs) => (mean(rs.map((r) => r.life.wins)) / DAYS).toFixed(1)).join(' | ')}`);
+  console.log(`每天平均:通關關隘 | ${all.map((rs) => (mean(rs.map((r) => r.life.dungeons)) / DAYS).toFixed(2)).join(' | ')}`);
+  console.log(`每天平均:名望 | ${all.map((rs) => (mean(rs.map((r) => r.life.fame)) / DAYS).toFixed(1)).join(' | ')}`);
+  console.log(`每 30 天期望發現的可造之材 | ${all.map((rs) => ((mean(rs.map((r) => r.life.prospects)) / DAYS) * 30).toFixed(1)).join(' | ')}`);
+  const B = cfg.bonds;
+  console.log(`交情(沒有模擬,直接算):每位人物每個遊戲日最多 +${B.dailyCap},到拜師與當名師需要的第 2 階(${B.tiers[1]} 點)最快 ${Math.ceil(B.tiers[1]! / B.dailyCap)} 個遊戲日,到知交(${B.tiers[2]} 點)最快 ${Math.ceil(B.tiers[2]! / B.dailyCap)} 個遊戲日。`);
 }

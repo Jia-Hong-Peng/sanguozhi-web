@@ -258,6 +258,50 @@ describe('見聞', () => {
   });
 });
 
+describe('見聞裡發現可造之材', () => {
+  const always = { ...balance.encounters, activityPerHour: 1, activityMax: 1, arrive: 1, spar: 1 };
+  const P = balance.prospects;
+  const once = async (w: World, a: Player) => {
+    expect((await a.call('POST', '/api/city/activity', { kind: 'trade', hours: 1 })).status).toBe(200);
+    w.clock.t += activityMs(1, w.cfg) + 1000;
+    return (await a.call('POST', '/api/city/activity/claim', {})).json.encounter;
+  };
+
+  it('機率是 1 時,遇到見聞就發現一名;獎勵裡寫得出名字,部將頁列得出來,來源是見聞', async () => {
+    const w = await world({ encounters: always, prospects: { ...P, find: { ...P.find, encounter: 1 } } }, true);
+    const a = await w.join('甲君');
+    w.built.db.prepare('UPDATE characters SET level = ? WHERE id = ?').run(w.cfg.mercenary.minLevel, a.id);
+    goto(w, 185, 1);
+    const e = await once(w, a);
+    expect(e.reward.prospect).toEqual(expect.any(String));
+    const v = (await a.call('GET', '/api/prospects')).json;
+    expect(v.prospects).toHaveLength(1);
+    expect(v.prospects[0]).toMatchObject({ name: e.reward.prospect, status: 'found', foundText: '遊歷見聞時' });
+    expect(v.rules.find.encounter).toBe(1);
+    // 見聞錄裡也留著
+    const city = (await a.call('GET', '/api/city')).json;
+    expect(city.encounters.recent[0].reward.prospect).toBe(e.reward.prospect);
+  });
+
+  it('保留已滿、等級不夠、機率是 0 時都不會發現', async () => {
+    const w = await world({ encounters: { ...always, dailyMax: 9 }, prospects: { ...P, find: { ...P.find, encounter: 1 } } }, true);
+    const a = await w.join('甲君');
+    goto(w, 185, 1);
+    w.built.db.prepare('UPDATE characters SET level = ?, exp = 0 WHERE id = ?').run(w.cfg.mercenary.minLevel - 1, a.id);
+    expect((await once(w, a)).reward.prospect).toBeUndefined(); // 等級不夠
+    w.built.db.prepare('UPDATE characters SET level = ? WHERE id = ?').run(w.cfg.mercenary.minLevel, a.id);
+    for (let i = 0; i < P.maxHeld; i++) expect((await once(w, a)).reward.prospect).toEqual(expect.any(String));
+    expect((await once(w, a)).reward.prospect).toBeUndefined(); // 已滿
+    expect((await a.call('GET', '/api/prospects')).json.prospects).toHaveLength(P.maxHeld);
+
+    const off = await world({ encounters: always, prospects: { ...P, find: { ...P.find, encounter: 0 } } }, true);
+    const b = await off.join('乙君');
+    off.built.db.prepare('UPDATE characters SET level = ? WHERE id = ?').run(off.cfg.mercenary.minLevel, b.id);
+    goto(off, 185, 1);
+    expect((await once(off, b)).reward.prospect).toBeUndefined();
+  });
+});
+
 describe('年表', () => {
   it('全服第一位通關關隘、第一位達到名望稱號各只記一筆;史書與城內頁讀得到', async () => {
     const w = await world();

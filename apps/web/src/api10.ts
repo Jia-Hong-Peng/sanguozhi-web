@@ -80,7 +80,7 @@ export interface EncounterView {
   text: string;
   at: number;
   cityName: string;
-  reward: { gold?: number; exp?: number; fame?: number; heal?: number; material?: string; materialCount?: number; bond?: { name: string; gained: number } };
+  reward: { gold?: number; exp?: number; fame?: number; heal?: number; material?: string; materialCount?: number; bond?: { name: string; gained: number }; prospect?: string };
 }
 
 export interface ChronicleEntry {
@@ -101,6 +101,7 @@ export const encounterRewardText = (r: EncounterView['reward']): string => {
   if (r.heal) out.push(`生命 +${r.heal}`);
   if (r.material) out.push(`${r.material} +${r.materialCount ?? 1}`);
   if (r.bond) out.push(`與${r.bond.name}的交情 +${r.bond.gained}`);
+  if (r.prospect) out.push(`發現可造之材「${r.prospect}」(到「部將」頁培養)`);
   return out.join(' · ');
 };
 
@@ -127,7 +128,7 @@ export interface ProspectsView {
     mentorTierName: string;
     mentorCooldownDays: number;
     levelGap: number;
-    find: { boss: number; dungeon: number; war: number };
+    find: { boss: number; dungeon: number; war: number; encounter: number };
     grades: { names: string[]; self: number[]; low: number[]; high: number[] };
     inherit: { teachable: number; signature: number; closeMult: number };
     chain: { chance: number; closeChance: number; power: number };

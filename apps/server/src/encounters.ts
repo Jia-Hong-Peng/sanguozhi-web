@@ -13,7 +13,7 @@ export interface EncounterView {
   text: string;
   at: number;
   cityName: string;
-  reward: { gold?: number; exp?: number; fame?: number; heal?: number; material?: string; materialCount?: number; bond?: { name: string; gained: number } };
+  reward: { gold?: number; exp?: number; fame?: number; heal?: number; material?: string; materialCount?: number; bond?: { name: string; gained: number }; prospect?: string };
 }
 
 /**
@@ -22,6 +22,9 @@ export interface EncounterView {
  * (角色, 觸發, 戳記) 在資料庫裡唯一,同一次觸發也不會結算兩次。
  */
 export class EncounterService {
+  /** 拔擢:見聞裡有機率發現可造之材。由 app 接上;沒接就不會發現 */
+  prospects: { fromEncounter(characterId: string, stamp: string): string | null } | null = null;
+
   constructor(
     private readonly g: Game,
     private readonly hist: HistoryService,
@@ -109,6 +112,8 @@ export class EncounterService {
       const gained = this.bonds.add(characterId, figure.id, cfg.bonds.encounter);
       if (gained > 0) reward.bond = { name: figure.name, gained };
     }
+    const found = this.prospects?.fromEncounter(characterId, `${trigger}|${stamp}`) ?? null;
+    if (found) reward.prospect = found;
     this.g.db.prepare('UPDATE encounter_log SET reward = ? WHERE character_id = ? AND trigger = ? AND stamp = ?').run(JSON.stringify(reward), characterId, trigger, stamp);
     return { id: def.id, title, text, at: now, cityName: cityName(cityId), reward };
   }

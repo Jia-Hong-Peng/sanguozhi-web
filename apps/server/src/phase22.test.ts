@@ -64,7 +64,7 @@ const TIER3 = balance.bonds.tiers[2]!;
 
 describe('發現可造之材', () => {
   it('打贏首領、通關關隘、參戰獲勝時依機率發現;機率 0 不會、機率 1 一定會;最多保留 2 名', async () => {
-    const never = await world({ prospects: { ...P, find: { boss: 0, dungeon: 0, war: 0 } } });
+    const never = await world({ prospects: { ...P, find: { boss: 0, dungeon: 0, war: 0, encounter: 0 } } });
     const a = await never.join('甲君');
     never.built.game.run(a.id, undefined, () => {
       never.built.game.events.emit({ type: 'DungeonCompleted', characterId: a.id, dungeonId: 'cao_tomb' });
@@ -72,7 +72,7 @@ describe('發現可造之材', () => {
     });
     expect((await view(a)).prospects).toHaveLength(0);
 
-    const w = await world({ prospects: { ...P, find: { boss: 1, dungeon: 1, war: 1 } } });
+    const w = await world({ prospects: { ...P, find: { boss: 1, dungeon: 1, war: 1, encounter: 1 } } });
     const b = await w.join('乙君');
     const emit = (e: any) => w.built.game.run(b.id, undefined, () => (w.built.game.events.emit(e), {}));
     emit({ type: 'MonsterDefeated', characterId: b.id, enemyId: 'x', boss: false });
@@ -89,7 +89,7 @@ describe('發現可造之材', () => {
   });
 
   it('還不能帶部將的等級不會發現', async () => {
-    const w = await world({ prospects: { ...P, find: { boss: 1, dungeon: 1, war: 1 } } });
+    const w = await world({ prospects: { ...P, find: { boss: 1, dungeon: 1, war: 1, encounter: 1 } } });
     const a = await w.join('甲君');
     w.built.db.prepare('UPDATE characters SET level = ? WHERE id = ?').run(w.cfg.mercenary.minLevel - 1, a.id);
     w.built.game.run(a.id, undefined, () => (w.built.game.events.emit({ type: 'DungeonCompleted', characterId: a.id, dungeonId: 'cao_tomb' }), {}));

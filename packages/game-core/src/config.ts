@@ -494,7 +494,8 @@ export interface BalanceConfig {
   /** 拔擢:發現可造之材、請名師培養成部將 */
   prospects: {
     /** 發現的機率:打贏首領、通關關隘、參戰獲勝 */
-    find: { boss: number; dungeon: number; war: number };
+    /** 發現可造之材的機率:擊敗首領、通關關隘、參戰獲勝、遇到一件見聞 */
+    find: { boss: number; dungeon: number; war: number; encounter: number };
     /** 同時最多保留幾名(含培養中的) */
     maxHeld: number;
     /** 同時最多培養幾名 */

@@ -23,12 +23,12 @@ import { GameError } from './errors';
 import type { Game } from './game';
 
 type Row = Record<string, any>;
-type Source = 'boss' | 'dungeon' | 'war';
-const SOURCE_TEXT: Record<Source, string> = { boss: '擊敗首領後', dungeon: '通關關隘後', war: '參戰獲勝後' };
+type Source = 'boss' | 'dungeon' | 'war' | 'encounter';
+const SOURCE_TEXT: Record<Source, string> = { boss: '擊敗首領後', dungeon: '通關關隘後', war: '參戰獲勝後', encounter: '遊歷見聞時' };
 const ALL_NAMES = ROLES.flatMap((r) => mercenaryNames[r]);
 
 /**
- * 拔擢:打贏首領、通關關隘、參戰獲勝時,有機率發現一名「可造之材」。
+ * 拔擢:打贏首領、通關關隘、參戰獲勝、遇到見聞時,有機率發現一名「可造之材」。
  * 選一位名師(交情夠深的歷史人物)或自己帶,等一段時間後成為部將;出師時才知道資質。
  * 名師帶出來的門生可能學到名師的招牌特技,而且和同一位名師的其他門生(以及向他拜過師的我)是同門,
  * 隊伍戰鬥中同門之間會連鎖。
@@ -54,16 +54,26 @@ export class ProspectService {
   }
 
   /** 擲一次「有沒有發現」。種子來自角色、來源與目前累計的發現次數與時間,不佔用戰鬥的亂數。必須在交易內呼叫。 */
-  private maybeFind(characterId: string, source: Source): void {
+  private maybeFind(characterId: string, source: Source, stamp = ''): string | null {
     const cfg = this.g.cfg;
     const chance = cfg.prospects.find[source];
-    if (chance <= 0 || this.g.isNpc(characterId)) return;
+    if (chance <= 0 || this.g.isNpc(characterId)) return null;
     const r = this.g.loadChar(characterId);
-    if ((r.level as number) < cfg.mercenary.minLevel) return;
-    if (this.rows(characterId).length >= cfg.prospects.maxHeld) return;
-    const rng = createRng(seedOf(`${characterId}|prospect|${source}|${this.g.now()}|${r.wins}`));
-    if (!rng.chance(chance)) return;
-    this.insert(characterId, source, rng.pick(ALL_NAMES));
+    if ((r.level as number) < cfg.mercenary.minLevel) return null;
+    if (this.rows(characterId).length >= cfg.prospects.maxHeld) return null;
+    const rng = createRng(seedOf(`${characterId}|prospect|${source}|${stamp || this.g.now()}|${r.wins}`));
+    if (!rng.chance(chance)) return null;
+    const name = rng.pick(ALL_NAMES);
+    this.insert(characterId, source, name);
+    return name;
+  }
+
+  /**
+   * 見聞結算時呼叫:有機率在這件見聞裡發現一名可造之材,回傳他的名字(沒有就是 null)。
+   * 種子帶見聞的戳記,同一件見聞的結果固定。必須在交易內呼叫。
+   */
+  fromEncounter(characterId: string, stamp: string): string | null {
+    return this.maybeFind(characterId, 'encounter', stamp);
   }
 
   private insert(characterId: string, source: Source, name: string): string {
@@ -142,7 +152,7 @@ export class ProspectService {
         mentorTierName: BOND_TIER_NAMES[P.mentorTier]!,
         mentorCooldownDays: P.mentorCooldownDays,
         levelGap: P.levelGap,
-        find: { boss: P.find.boss, dungeon: P.find.dungeon, war: P.find.war },
+        find: { boss: P.find.boss, dungeon: P.find.dungeon, war: P.find.war, encounter: P.find.encounter },
         grades: { names: GRADES.map((x) => GRADE_NAMES[x]), self: pct(P.grades.self), low: pct(P.grades.low), high: pct(P.grades.high) },
         inherit: P.inherit,
         chain: { chance: cfg.chain.chance, closeChance: cfg.chain.closeChance, power: cfg.chain.power },

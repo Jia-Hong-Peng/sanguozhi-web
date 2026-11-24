@@ -104,10 +104,14 @@ interface Result {
 // ---------------------------------------------------------------- 交情
 // 做法:每次上線和目標人物切磋一次(每個遊戲日最多 city.sparDailyMax 次),勝負各半;切磋後有機率遇到見聞(+交情)。
 // 用引擎的 bondGain 結算,所以每位人物每個遊戲日的上限、名望門檻都照實際規則。
-// 「加行程」是另外每個遊戲日在他所在的城做 4 小時行程(相識之後才有交情)。同勢力 ×1.5 沒有算。
-const BOND_TRACKS: Array<{ key: string; gate: number; activity: boolean; split: number }> = [
+// 「加行程」是另外每個遊戲日在他所在的城做 4 小時行程(相識之後才有交情),行程結束時也有機率遇到見聞。
+// 「劇情任務」是他每 17 天發一個任務(+bonds.story,不受每日上限)。旅行抵達時的見聞沒有模擬(模擬裡的玩家不旅行)。
+const BOND_TRACKS: Array<{ key: string; gate: number; activity: boolean; split: number; same?: boolean; story?: boolean }> = [
   { key: '良才以下,只切磋', gate: 0, activity: false, split: 1 },
   { key: '良才以下,切磋加行程', gate: 0, activity: true, split: 1 },
+  { key: '良才以下,同勢力(×' + base.bonds.sameFactionMult + '),只切磋', gate: 0, activity: false, split: 1, same: true },
+  { key: '良才以下,切磋加他發的劇情任務', gate: 0, activity: false, split: 1, story: true },
+  { key: '良才以下,全部來源(同勢力、行程、劇情任務)', gate: 0, activity: true, split: 1, same: true, story: true },
   { key: '英才(名望 ' + base.bonds.fameGate.A + '),只切磋', gate: base.bonds.fameGate.A, activity: false, split: 1 },
   { key: '奇才(名望 ' + base.bonds.fameGate.S + '),只切磋', gate: base.bonds.fameGate.S, activity: false, split: 1 },
   { key: '同時經營三位(良才以下),只切磋:三位都到', gate: 0, activity: false, split: 3 },
@@ -161,14 +165,14 @@ function play(habit: Habit, style: (typeof STYLES)[number], seed: number): Resul
   const bonds = BOND_TRACKS.map((t) => ({ t, figs: Array.from({ length: t.split }, () => ({ points: 0, day: -1, gain: 0 })), turn: 0 }));
   let sparDay = -1;
   let sparsToday = 0;
-  const bondAdd = (f: { points: number; day: number; gain: number }, amount: number, gday: number) => {
+  const bondAdd = (f: { points: number; day: number; gain: number }, amount: number, gday: number, same = false, capped = true) => {
     if (f.day !== gday) {
       f.day = gday;
       f.gain = 0;
     }
-    const g = bondGain(amount, { sameFaction: false, todayGain: f.gain, points: f.points, capped: true }, cfg);
+    const g = bondGain(amount, { sameFaction: same, todayGain: f.gain, points: f.points, capped }, cfg);
     f.points += g;
-    f.gain += g;
+    if (capped) f.gain += g;
   };
   const apPerHour = (60 / cfg.points.action.regenMinutes) * SPEED;
   const sessionEvery = 24 / habit.sessions;
@@ -210,12 +214,16 @@ function play(habit: Habit, style: (typeof STYLES)[number], seed: number): Resul
         sparsToday++;
         const won = rng.chance(0.5);
         const met = rng.chance(encounterChance('spar', 0, cfg));
+        const metAct = rng.chance(encounterChance('activity', ACTIVITY_HOURS, cfg));
         for (const b of bonds) {
           if (life.fame < b.t.gate) continue;
           const f = b.figs[b.turn++ % b.figs.length]!;
-          bondAdd(f, won ? cfg.bonds.sparWin : cfg.bonds.spar, gday);
-          if (met) bondAdd(f, cfg.bonds.encounter, gday);
-          if (b.t.activity && f.points >= cfg.bonds.tiers[0]! && sparsToday === 1) bondAdd(f, cfg.bonds.activityPerHour * ACTIVITY_HOURS, gday);
+          bondAdd(f, won ? cfg.bonds.sparWin : cfg.bonds.spar, gday, b.t.same);
+          if (met) bondAdd(f, cfg.bonds.encounter, gday, b.t.same);
+          if (b.t.activity && f.points >= cfg.bonds.tiers[0]! && sparsToday === 1) {
+            bondAdd(f, cfg.bonds.activityPerHour * ACTIVITY_HOURS, gday, b.t.same);
+            if (metAct) bondAdd(f, cfg.bonds.encounter, gday, b.t.same);
+          }
         }
       }
     }
@@ -315,7 +323,10 @@ function play(habit: Habit, style: (typeof STYLES)[number], seed: number): Resul
     }
     spend();
     // 4) 劇情任務:約每 17 天一個(見 GAME_MECHANICS §25:24 個任務、跨 170–280 年)
-    if (h % Math.round(17 * 24) === 0 && h > 0) addMerit(M.storyQuest, 'story');
+    if (h % Math.round(17 * 24) === 0 && h > 0) {
+      addMerit(M.storyQuest, 'story');
+      for (const b of bonds) if (b.t.story && life.fame >= b.t.gate) bondAdd(b.figs[0]!, cfg.bonds.story, Math.floor((h * SPEED) / 24), b.t.same, false);
+    }
 
     // 記錄
     const day = Math.floor(h / 24) + 1;

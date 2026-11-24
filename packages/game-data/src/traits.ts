@@ -11,9 +11,9 @@ const t = (d: TraitDef): TraitDef => d;
 export const traits: TraitDef[] = [
   // ---- 可傳授 ----
   t({ id: 'tr_charge', name: '陷陣', lore: '第一通鼓還沒停,人已經在敵陣裡了。', fx: { openDmg: 0.1 }, teachable: true, need: { stat: 'bosses', count: 30 } }),
-  t({ id: 'tr_pursue', name: '破竹', lore: '裂開了頭幾節,後面就順著刀勢走。', fx: { execute: 0.2 }, teachable: true, need: { stat: 'wins', count: 300 } }),
-  t({ id: 'tr_keen', name: '驍銳', lore: '兵器不離手的人,出手自然比別人重一分。', fx: { dmg: 0.05 }, teachable: true, need: { stat: 'wins', count: 150 } }),
-  t({ id: 'tr_swift', name: '輕捷', lore: '三日五百,六日一千。快,本身就是兵法。', fx: { agi: 0.12 }, teachable: true, need: { stat: 'wins', count: 200 } }),
+  t({ id: 'tr_pursue', name: '破竹', lore: '裂開了頭幾節,後面就順著刀勢走。', fx: { execute: 0.2 }, teachable: true, need: { stat: 'wins', count: 800 } }),
+  t({ id: 'tr_keen', name: '驍銳', lore: '兵器不離手的人,出手自然比別人重一分。', fx: { dmg: 0.05 }, teachable: true, need: { stat: 'wins', count: 600 } }),
+  t({ id: 'tr_swift', name: '輕捷', lore: '三日五百,六日一千。快,本身就是兵法。', fx: { agi: 0.12 }, teachable: true, need: { stat: 'wins', count: 1000 } }),
   t({ id: 'tr_wall', name: '堅壁', lore: '守得住,才談得上別的。', fx: { taken: 0.05 }, teachable: true, need: { stat: 'dungeons', count: 10 } }),
   t({ id: 'tr_stand', name: '死戰', lore: '退無可退的時候,反而看得最清楚。', fx: { lowHpDmg: 0.25 }, teachable: true, need: { stat: 'bosses', count: 50 } }),
   t({ id: 'tr_steady', name: '持重', lore: '甲要厚,心要穩,腳步不能亂。', fx: { armor: 0.15 }, teachable: true, need: { stat: 'dungeons', count: 5 } }),

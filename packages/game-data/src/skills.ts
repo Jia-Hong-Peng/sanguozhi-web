@@ -82,17 +82,17 @@ export const skills: SkillDef[] = [
   S('p2', '奪氣', '傷害 90%,奪走敵人 25% 的氣力。', 10, 'phys', 'enemy', { pow: 90, spDrain: 0.25 }),
   S('p3', '斷槍', '傷害 140%,50% 機率使敵人暈眩 1 回合。', 18, 'phys', 'enemy', { pow: 140, stun: { chance: 0.5, rounds: 1 } }),
   // ── 方士
-  S('f1', '火計', '火攻三名敵人,各 100%(法術,不會落空)。', 18, 'magic', 'enemies_n', { pow: 100, n: 3 }),
-  S('f2', '烈焰', '烈火燒遍全場,對所有敵人 70%。', 28, 'magic', 'all_enemies', { pow: 70 }),
-  S('f3', '冰錐', '傷害 140%,敵人敏捷 −20%,3 回合。', 14, 'magic', 'enemy', { pow: 140, effect: { stat: 'agi', pct: 0.2, rounds: 3 } }),
-  S('f4', '雷擊', '傷害 150%,30% 機率使敵人暈眩 1 回合。', 16, 'magic', 'enemy', { pow: 150, stun: { chance: 0.3, rounds: 1 } }),
+  S('f1', '火計', '火攻三名敵人,各 60%(法術,不會落空)。', 18, 'magic', 'enemies_n', { pow: 60, n: 3 }),
+  S('f2', '烈焰', '烈火燒遍全場,對所有敵人 50%。', 28, 'magic', 'all_enemies', { pow: 50 }),
+  S('f3', '冰錐', '傷害 125%,敵人敏捷 −20%,3 回合。', 14, 'magic', 'enemy', { pow: 125, effect: { stat: 'agi', pct: 0.2, rounds: 3 } }),
+  S('f4', '雷擊', '傷害 130%,30% 機率使敵人暈眩 1 回合。', 16, 'magic', 'enemy', { pow: 130, stun: { chance: 0.3, rounds: 1 } }),
   S('f5', '回氣', '調息吐納,回復 30% 氣力。', 0, 'magic', 'self', { spGain: 0.3, cd: 5 }),
   // ── 陰陽師
-  S('y1', '天火', '傷害 200%,爆發最強。', 30, 'magic', 'enemy', { pow: 200 }),
-  S('y2', '連環雷', '落雷四次,各 80%,落在隨機敵人身上。', 30, 'magic', 'enemies_n', { pow: 80, n: 4 }),
+  S('y1', '天火', '傷害 170%,爆發最強。', 30, 'magic', 'enemy', { pow: 170 }),
+  S('y2', '連環雷', '落雷四次,各 60%,落在隨機敵人身上。', 30, 'magic', 'enemies_n', { pow: 60, n: 4 }),
   S('y3', '化氣', '把 15% 的生命化成氣力(消耗生命)。', 0, 'magic', 'self', { spGain: 0.3, selfHpCost: 0.15, cd: 5 }),
   // ── 道士
-  S('d1', '靈符', '全隊傷害 +25%,持續 3 回合。', 22, 'magic', 'allies', { effect: { stat: 'dmg', pct: 0.25, rounds: 3 }, cd: 4 }),
+  S('d1', '靈符', '全隊傷害 +12%,持續 3 回合。', 22, 'magic', 'allies', { effect: { stat: 'dmg', pct: 0.12, rounds: 3 }, cd: 4 }),
   S('d2', '護身符', '全隊護甲 +30%,持續 3 回合。', 22, 'magic', 'allies', { effect: { stat: 'armor', pct: 0.3, rounds: 3 }, cd: 4 }),
   // ── 巫蠱
   S('c1', '蠱毒', '下蠱:每回合損失 8% 生命,持續 4 回合。', 16, 'magic', 'enemy', { dot: { pct: 0.08, rounds: 4 } }),

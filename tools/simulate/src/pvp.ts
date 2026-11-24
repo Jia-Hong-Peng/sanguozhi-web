@@ -11,7 +11,15 @@
 process.env.MAX_LEVEL ??= '32';
 const lib = await import('./lib');
 import { applyTraits, buildPlayerCombatant, createRng, mergeFx, runPartyCombat, toPartyUnit, type PartyUnit, type TraitFx } from '@sgz/core';
-import { balance as cfg, skillById, traitById } from '@sgz/data';
+import { balance as baseCfg, skillById, traitById } from '@sgz/data';
+
+/** MAGIC_ARMOR=0.8:試別的「法術吃多少護甲」 */
+const cfg = {
+  ...baseCfg,
+  skills: { ...baseCfg.skills, magicArmor: Number(process.env.MAGIC_ARMOR ?? baseCfg.skills.magicArmor) },
+  // INIT_JITTER=0.15:試別的先攻隨機量
+  party: { ...baseCfg.party, initiativeJitter: Number(process.env.INIT_JITTER ?? baseCfg.party.initiativeJitter) },
+};
 import type { Snapshot } from './lib';
 import { ARCHETYPES, skilledPlayer } from './skilled';
 
@@ -34,6 +42,8 @@ interface Kit {
   per?: Array<Array<string | TraitFx>>;
   /** 第 k 名隊員的職業(預設是五種代表職業) */
   comp?: string[];
+  /** 禁用的技能(找出是哪個技能造成差距用) */
+  ban?: string[];
 }
 
 const fxOf = (x: string | TraitFx): TraitFx => (typeof x === 'string' ? traitById.get(x)!.fx : x);
@@ -45,6 +55,7 @@ function team(L: number, t: number, kit: Kit, side: string): PartyUnit[] | null 
   return Array.from({ length: 5 }, (_, k) => {
     const s = snaps[(t + k * 3) % snaps.length]!;
     let u = skilledPlayer(toPartyUnit(buildPlayerCombatant({ name: `${side}${k}`, level: L, trained: s.trained, equipped: s.equipped }, cfg), 'dps', 'weakest'), L, (kit.comp ?? ARCHETYPES)[k % 5]!);
+    if (kit.ban) u = { ...u, skills: (u.skills ?? []).filter((x) => !kit.ban!.includes(x)), tactics: (u.tactics ?? []).filter((x) => !kit.ban!.includes(x.skill)) };
     if (k < (kit.members ?? 5)) {
       u = applyTraits(u, kit.per ? mergeFx((kit.per[k] ?? []).map(fxOf)) : fx);
       if (kit.chain) u = { ...u, schools: [{ id: 'sim', chance: kit.chain }] };
@@ -230,4 +241,23 @@ if (MODE === 'all' || MODE === 'more') {
     for (let i = 0; i < comps.length; i++) for (let j = 0; j < i; j++) m[i]![j] = 1 - m[j]![i]!;
     comps.forEach(([name], i) => console.log(`(${i + 1}) ${name.split('(')[0]} | ${m[i]!.map(pct).join(' | ')} | ${pct(mean(m[i]!.filter((_, j) => j !== i)))}`));
   }
+}
+
+if (MODE === 'class') {
+  // 職業的相對價值:固定四人(虎衛、先登、神射、太醫),第五人換成各職業,對上「第五人是先登」的隊伍。
+  const ALL = ['wu_hu', 'wu_xian', 'wu_po', 'fang_yin', 'fang_dao', 'fang_gu', 'yi_tai', 'yi_dao', 'gong_shen', 'gong_xia', 'gong_ci'];
+  const core = ['wu_hu', 'wu_xian', 'gong_shen', 'yi_tai'];
+  const ref = [...core, 'wu_xian'];
+  console.log('\n職業的相對價值:虎衛、先登、神射、太醫 + 第五人,對上第五人是先登的隊伍(兩隊都不帶特技)');
+  console.log(`第五人 | ${LEVELS.map((L) => `Lv.${L}`).join(' | ')} | 平均`);
+  for (const c of ALL) {
+    const per = LEVELS.map((L) => winRate({ comp: [...core, c] }, 0, { comp: ref }, [L]));
+    console.log(`${c} | ${per.map(pct).join(' | ')} | ${pct(mean(per))}`);
+  }
+
+  console.log('\n是哪個技能:第五人是陰陽師或道士,禁掉一個技能後對「第五人是先登」的勝率');
+  const bans: Array<[string, string[]]> = [['不禁', []], ['火計', ['f1']], ['烈焰', ['f2']], ['冰錐', ['f3']], ['雷擊', ['f4']], ['回氣', ['f5']], ['天火', ['y1']], ['連環雷', ['y2']], ['火計+烈焰+連環雷(所有範圍法術)', ['f1', 'f2', 'y2']], ['靈符', ['d1']], ['護身符', ['d2']], ['靈符+護身符', ['d1', 'd2']]];
+  console.log('禁用 | 陰陽師 | 道士');
+  for (const [name, ban] of bans) console.log(`${name} | ${pct(winRate({ comp: [...core, 'fang_yin'], ban }, 0, { comp: ref }))} | ${pct(winRate({ comp: [...core, 'fang_dao'], ban }, 0, { comp: ref }))}`);
+  console.log('道士各等級:' + bans.filter(([n]) => ['不禁', '靈符', '靈符+護身符', '回氣'].includes(n)).map(([n, ban]) => `${n} ${LEVELS.map((L) => pct(winRate({ comp: [...core, 'fang_dao'], ban }, 0, { comp: ref }, [L]))).join('/')}`).join(';'));
 }

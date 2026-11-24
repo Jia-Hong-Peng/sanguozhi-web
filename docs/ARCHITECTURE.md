@@ -394,4 +394,5 @@ function runCombat(input: CombatInput): CombatResult;
   - 修正:`GET /api/battles`(戰報清單)在清單裡有隊伍戰(關隘、參戰)時會回 500,因為隊伍戰的戰報沒有 `enemyInfo`。現在隊伍戰回 `party: true`、`enemyName` 用標題。這是在瀏覽器實測新戰報時發現的舊問題。
   - 相依套件:`@fastify/static` 8 → 10、`vitest` 3 → 5(處理 `npm audit` 的 6 個警告,升級後是 0 個)。
   - `economy.ts` 的里程碑另外模擬了交情(每次上線切磋一次,用引擎的 `bondGain`)。`pvp.ts more` 多了兩隊職業組成不同的對戰。
-  - 測試共 513 個。
+  - 職業平衡與先手(BALANCING §29):`balance.party.initiativeJitter`(先攻的隨機量,重用決定平手的亂數,不多擲)、`balance.party.stackBuffs`(同屬性增益是否相乘,現在是 false)、`balance.skills.magicArmor`(法術吃多少護甲,仍是 0.5);六個傷害法術與靈符的倍率、關隘敵人倍率、勢力戰替身係數、三個拜師條件跟著調整。`pvp.ts` 多了 `class` 這一段與 `MAGIC_ARMOR`、`INIT_JITTER` 兩個環境變數。
+  - 測試共 519 個(新增 `rules29.test.ts`:先攻的隨機量、增益不疊加)。

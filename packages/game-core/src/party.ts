@@ -145,9 +145,12 @@ export function runPartyCombat(input: PartyInput): PartyResult {
     return all.length > 0 ? { traits: all } : {};
   };
   const hurt = (def: Live, damage: number) => (def.fx?.taken && damage > 0 ? Math.max(1, Math.floor(damage * (1 - def.fx.taken))) : damage);
-  // 行動順序:敏捷高的先動;相同則在戰鬥開始時隨機決定一次
+  // 行動順序:戰鬥開始時決定一次。先攻值 = 敏捷 ×(1 ± initiativeJitter 內的隨機量),高的先動;相同則看同一個亂數。
+  // 隨機量和平手用的是同一個亂數,所以不多擲;initiativeJitter 是 0 時就是「敏捷高的一定先動」。
   const tie = new Map(all.map((u) => [u, rng.next()]));
-  const order = [...all].sort((x, y) => y.attrs.agi - x.attrs.agi || tie.get(x)! - tie.get(y)!);
+  const J = P.initiativeJitter;
+  const init = (u: Live) => u.attrs.agi * (1 + J * (1 - 2 * tie.get(u)!));
+  const order = [...all].sort((x, y) => init(y) - init(x) || tie.get(x)! - tie.get(y)!);
 
   const events: PartyEvent[] = [];
   const buffUntil: Record<'a' | 'd', number> = { a: 0, d: 0 };
@@ -155,10 +158,18 @@ export function runPartyCombat(input: PartyInput): PartyResult {
 
   /** 某項增益/減益目前的倍率(沒有就是 1) */
   const statMult = (u: Live, stat: BuffStat, round: number): number => {
-    let m = 1;
-    for (const b of u.st.buffs[stat]) if (b.until >= round) m *= 1 + b.pct;
-    for (const d of u.st.debuffs[stat]) if (d.until >= round) m *= 1 - d.pct;
-    return Math.max(0.1, m);
+    // 同一種屬性的增益不疊加,只取最強的一個;減益也一樣。(stackBuffs 開著時是舊規則:全部相乘)
+    if (P.stackBuffs) {
+      let m = 1;
+      for (const b of u.st.buffs[stat]) if (b.until >= round) m *= 1 + b.pct;
+      for (const d of u.st.debuffs[stat]) if (d.until >= round) m *= 1 - d.pct;
+      return Math.max(0.1, m);
+    }
+    let up = 0;
+    let down = 0;
+    for (const b of u.st.buffs[stat]) if (b.until >= round && b.pct > up) up = b.pct;
+    for (const d of u.st.debuffs[stat]) if (d.until >= round && d.pct > down) down = d.pct;
+    return Math.max(0.1, (1 + up) * (1 - down));
   };
   const hasStatus = (u: Live, round: number) =>
     (['dmg', 'armor', 'agi'] as const).some((s) => u.st.buffs[s].some((b) => b.until >= round) || u.st.debuffs[s].some((b) => b.until >= round));
@@ -325,7 +336,7 @@ export function runPartyCombat(input: PartyInput): PartyResult {
     if (sk.school === 'phys') return resolveAttack(u, view(t, round, sk.pierce ?? 0), rng, cfg, mult);
     const c = cfg.combat;
     let raw = rng.int(u.minDamage, Math.max(u.minDamage, u.maxDamage)) * (1 + c.strDamage * u.attrs.int) * mult;
-    raw *= 1 - armorReduction(view(t, round).armor, u.level, cfg) * 0.5 * (1 - (sk.pierce ?? 0));
+    raw *= 1 - armorReduction(view(t, round).armor, u.level, cfg) * cfg.skills.magicArmor * (1 - (sk.pierce ?? 0));
     const crit = rng.chance(critChance(u, cfg));
     if (crit) raw *= c.critMult;
     return { kind: 'hit' as const, damage: Math.max(c.minDamage, Math.floor(raw)), blocked: false, crit };

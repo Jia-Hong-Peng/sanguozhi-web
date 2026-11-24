@@ -308,6 +308,8 @@ export interface BalanceConfig {
     roleCoe: Record<'tank' | 'dps' | 'healer' | 'support', number>;
     /** 部將每隔多少等級自動學會一招(依職位的技能順序) */
     mercUnlockEvery: number;
+    /** 法術吃到多少護甲減傷(1 = 和物理一樣,0.5 = 只算一半)。法術不會落空、不能格擋,所以這個值決定法術對高護甲目標有多痛 */
+    magicArmor: number;
   };
   party: {
     maxRounds: number;
@@ -321,6 +323,10 @@ export interface BalanceConfig {
     healPerInt: number;
     healPct: number;
     /** 軍師每 buffEvery 回合鼓舞一次,持續 buffRounds 回合,全隊傷害 +buffPct */
+    /** 先攻的隨機量:先攻值 = 敏捷 ×(1 ± 這個比例)。0 = 敏捷高的一定先動 */
+    initiativeJitter: number;
+    /** 同一種屬性的增益(減益)是否相乘疊加。false = 只取最強的一個 */
+    stackBuffs: boolean;
     buffEvery: number;
     buffRounds: number;
     buffPct: number;

@@ -244,7 +244,7 @@ export const balance: BalanceConfig = {
     cooldownHours: 24,
     resetHours: 48,
   },
-  guildWar: { teamMax: 5, cooldownHours: 4, shieldHours: 1, goldFights: 4, fame: 3, contribution: 24, rewardCooldownHours: 24, npcGear: { hp: 1.1, dmg: 1.1, armor: 1.2 } },
+  guildWar: { teamMax: 5, cooldownHours: 4, shieldHours: 1, goldFights: 4, fame: 3, contribution: 24, rewardCooldownHours: 24, npcGear: { hp: 1.05, dmg: 1.05, armor: 1.2 } },
   skills: {
     sp: { base: 10, perLevel: 1.2, perInt: 0.2 },
     points: { startLevel: 5, perLevel: 1 },
@@ -252,6 +252,7 @@ export const balance: BalanceConfig = {
     chooseLevel: 8,
     roleCoe: { tank: 0.8, dps: 0.7, healer: 1.4, support: 1.3 },
     mercUnlockEvery: 5,
+    magicArmor: 0.5,
   },
   party: {
     maxRounds: 60,
@@ -260,6 +261,8 @@ export const balance: BalanceConfig = {
     healThreshold: 0.7,
     healPerInt: 0.8,
     healPct: 0.1,
+    initiativeJitter: 0.2,
+    stackBuffs: false,
     buffEvery: 3,
     buffRounds: 3,
     buffPct: 0.15,
@@ -288,8 +291,8 @@ export const balance: BalanceConfig = {
   dungeon: {
     levelSpan: 3,
     reviveHpPct: 0.25,
-    hpMult: 2.05,
-    dmgMult: 1.68,
+    hpMult: 1.98,
+    dmgMult: 1.62,
     tiers: [
       { name: '普通', power: 1, reward: 1, loot: 1, unique: 1 },
       { name: '困難', power: 1.15, reward: 1.5, loot: 1.5, unique: 2 },

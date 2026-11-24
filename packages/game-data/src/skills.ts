@@ -33,7 +33,7 @@ export const classes: ClassDef[] = [
   { id: 'wu_po', name: '破陣', family: 'wu', tier: 1, parent: 'wu', minLevel: 22, coe: 0.8, role: 'dps', desc: '專破堅甲與軍心的攻堅好手。', passive: { dmg: 0.06, armor: 0.06 } },
   { id: 'fang', name: '方士', family: 'fang', tier: 0, minLevel: 8, coe: 1.3, role: 'support', desc: '通曉符籙與奇門的術者。法術不會落空,氣力充沛。', passive: {} },
   { id: 'fang_yin', name: '陰陽師', family: 'fang', tier: 1, parent: 'fang', minLevel: 20, coe: 1.7, role: 'dps', desc: '操縱水火雷電的大術士,範圍與爆發兼具。', passive: { dmg: 0.08 } },
-  { id: 'fang_dao', name: '道士', family: 'fang', tier: 1, parent: 'fang', minLevel: 25, coe: 1.8, role: 'support', desc: '以符籙護佑同袍,為全隊增益。', passive: { armor: 0.05 } },
+  { id: 'fang_dao', name: '道士', family: 'fang', tier: 1, parent: 'fang', minLevel: 25, coe: 1.4, role: 'support', desc: '以符籙護佑同袍,為全隊增益。', passive: { armor: 0.05 } },
   { id: 'fang_gu', name: '巫蠱', family: 'fang', tier: 1, parent: 'fang', minLevel: 22, coe: 1.5, role: 'dps', desc: '下蠱、下咒,讓敵人慢慢耗盡。', passive: {} },
   { id: 'yi', name: '醫官', family: 'yi', tier: 0, minLevel: 8, coe: 1.2, role: 'support', desc: '隨軍的醫者。療傷是第一要務。', passive: {} },
   { id: 'yi_tai', name: '太醫', family: 'yi', tier: 1, parent: 'yi', minLevel: 25, coe: 1.6, role: 'support', desc: '宮廷出身的名醫,大還丹與群療。', passive: {} },
@@ -95,9 +95,9 @@ export const skills: SkillDef[] = [
   S('d1', '靈符', '全隊傷害 +12%,持續 3 回合。', 22, 'magic', 'allies', { effect: { stat: 'dmg', pct: 0.12, rounds: 3 }, cd: 4 }),
   S('d2', '護身符', '全隊護甲 +30%,持續 3 回合。', 22, 'magic', 'allies', { effect: { stat: 'armor', pct: 0.3, rounds: 3 }, cd: 4 }),
   // ── 巫蠱
-  S('c1', '蠱毒', '下蠱:每回合損失 8% 生命,持續 4 回合。', 16, 'magic', 'enemy', { dot: { pct: 0.08, rounds: 4 } }),
+  S('c1', '蠱毒', '下蠱:每回合損失 12% 生命,持續 4 回合。', 16, 'magic', 'enemy', { dot: { pct: 0.12, rounds: 4 } }),
   S('c2', '詛咒', '敵人傷害 −25%,持續 3 回合。', 14, 'magic', 'enemy', { effect: { stat: 'dmg', pct: 0.25, rounds: 3 } }),
-  S('c3', '疫病', '所有敵人每回合損失 5% 生命,持續 3 回合。', 30, 'magic', 'all_enemies', { dot: { pct: 0.05, rounds: 3 } }),
+  S('c3', '疫病', '所有敵人每回合損失 9% 生命,持續 3 回合。', 30, 'magic', 'all_enemies', { dot: { pct: 0.09, rounds: 3 } }),
   // ── 醫官
   S('h1', '療傷', '為最需要的友軍療傷,回復 25% 生命。', 10, 'magic', 'ally', { heal: { pct: 0.25 } }),
   S('h2', '群療', '全隊回復 15% 生命。', 24, 'magic', 'allies', { heal: { pct: 0.15 }, cd: 2 }),

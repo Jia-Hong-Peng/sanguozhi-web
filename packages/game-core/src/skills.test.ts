@@ -229,7 +229,7 @@ describe('技能戰鬥', () => {
     const r = fight(a, [unit('敵', { maxHp: 3000, hp: 3000, minDamage: 1, maxDamage: 1, armor: 0 })], 7);
     const ticks = r.events.filter((e) => e.kind === 'dot');
     expect(ticks.length).toBeGreaterThan(0);
-    for (const t of ticks) expect(t.damage).toBe(Math.round(0.08 * 3000));
+    for (const t of ticks) expect(t.damage).toBe(Math.round(skillById.get('c1')!.dot!.pct * 3000));
     const casts = used(r, 'c1').filter((e) => e.kind === 'debuff');
     expect(casts.length).toBeGreaterThanOrEqual(1);
     for (let i = 1; i < casts.length; i++) expect(casts[i]!.round - casts[i - 1]!.round).toBeGreaterThanOrEqual(5);

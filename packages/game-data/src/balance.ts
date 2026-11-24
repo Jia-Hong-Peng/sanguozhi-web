@@ -291,8 +291,8 @@ export const balance: BalanceConfig = {
   dungeon: {
     levelSpan: 3,
     reviveHpPct: 0.25,
-    hpMult: 1.98,
-    dmgMult: 1.62,
+    hpMult: 2.0,
+    dmgMult: 1.65,
     tiers: [
       { name: '普通', power: 1, reward: 1, loot: 1, unique: 1 },
       { name: '困難', power: 1.15, reward: 1.5, loot: 1.5, unique: 2 },

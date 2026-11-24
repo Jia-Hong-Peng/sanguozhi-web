@@ -395,4 +395,5 @@ function runCombat(input: CombatInput): CombatResult;
   - 相依套件:`@fastify/static` 8 → 10、`vitest` 3 → 5(處理 `npm audit` 的 6 個警告,升級後是 0 個)。
   - `economy.ts` 的里程碑另外模擬了交情(每次上線切磋一次,用引擎的 `bondGain`)。`pvp.ts more` 多了兩隊職業組成不同的對戰。
   - 職業平衡與先手(BALANCING §29):`balance.party.initiativeJitter`(先攻的隨機量,重用決定平手的亂數,不多擲)、`balance.party.stackBuffs`(同屬性增益是否相乘,現在是 false)、`balance.skills.magicArmor`(法術吃多少護甲,仍是 0.5);六個傷害法術與靈符的倍率、關隘敵人倍率、勢力戰替身係數、三個拜師條件跟著調整。`pvp.ts` 多了 `class` 這一段與 `MAGIC_ARMOR`、`INIT_JITTER` 兩個環境變數。
+  - 第二輪(BALANCING §29):道士的氣力係數 1.8 → 1.4、蠱毒與疫病加強、關隘敵人倍率定在 2.0 / 1.65。`economy.ts` 的交情另外模擬了抵達見聞。瀏覽器實測:用畫面註冊、建角後實際操作了 20 個動作(出戰、訓練、三種商店、簽到、行程、住店、醫館、選職業、接任務、招募、關隘、擂台、仕官、玉石商人),沒有伺服器錯誤。
   - 測試共 519 個(新增 `rules29.test.ts`:先攻的隨機量、增益不疊加)。

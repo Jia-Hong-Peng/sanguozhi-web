@@ -25,7 +25,7 @@ import {
   hpPerHour,
   type BalanceConfig,
 } from '@sgz/core';
-import { balance as base, traits as traitDefs } from '@sgz/data';
+import { balance as base, encounters as encounterDefs, traits as traitDefs } from '@sgz/data';
 import { growth, mean, std, winStats } from './lib';
 
 const DAYS = Number(process.argv[2] ?? 60);
@@ -105,18 +105,22 @@ interface Result {
 // 做法:每次上線和目標人物切磋一次(每個遊戲日最多 city.sparDailyMax 次),勝負各半;切磋後有機率遇到見聞(+交情)。
 // 用引擎的 bondGain 結算,所以每位人物每個遊戲日的上限、名望門檻都照實際規則。
 // 「加行程」是另外每個遊戲日在他所在的城做 4 小時行程(相識之後才有交情),行程結束時也有機率遇到見聞。
-// 「劇情任務」是他每 17 天發一個任務(+bonds.story,不受每日上限)。旅行抵達時的見聞沒有模擬(模擬裡的玩家不旅行)。
-const BOND_TRACKS: Array<{ key: string; gate: number; activity: boolean; split: number; same?: boolean; story?: boolean }> = [
+// 「劇情任務」是他每 17 天發一個任務(+bonds.story,不受每日上限)。「旅行」是每個遊戲日抵達他所在的城一次:有 encounters.arrive 的機率遇到見聞,其中需要名將的見聞才加交情(用見聞資料裡抵達時的權重比例)。
+const BOND_TRACKS: Array<{ key: string; gate: number; activity: boolean; split: number; same?: boolean; story?: boolean; travel?: boolean }> = [
   { key: '良才以下,只切磋', gate: 0, activity: false, split: 1 },
   { key: '良才以下,切磋加行程', gate: 0, activity: true, split: 1 },
   { key: '良才以下,同勢力(×' + base.bonds.sameFactionMult + '),只切磋', gate: 0, activity: false, split: 1, same: true },
   { key: '良才以下,切磋加他發的劇情任務', gate: 0, activity: false, split: 1, story: true },
-  { key: '良才以下,全部來源(同勢力、行程、劇情任務)', gate: 0, activity: true, split: 1, same: true, story: true },
+  { key: '良才以下,只切磋,每個遊戲日旅行到他的城一次(抵達見聞)', gate: 0, activity: false, split: 1, travel: true },
+  { key: '良才以下,全部來源(同勢力、行程、劇情任務、抵達見聞)', gate: 0, activity: true, split: 1, same: true, story: true, travel: true },
   { key: '英才(名望 ' + base.bonds.fameGate.A + '),只切磋', gate: base.bonds.fameGate.A, activity: false, split: 1 },
   { key: '奇才(名望 ' + base.bonds.fameGate.S + '),只切磋', gate: base.bonds.fameGate.S, activity: false, split: 1 },
   { key: '同時經營三位(良才以下),只切磋:三位都到', gate: 0, activity: false, split: 3 },
 ];
 const ACTIVITY_HOURS = 4;
+// 抵達時的見聞裡,需要名將(會加交情)的佔多少:照見聞資料的權重算
+const ARRIVE_POOL = encounterDefs.filter((d) => d.triggers.includes('arrive'));
+const ARRIVE_FIGURE_SHARE = ARRIVE_POOL.filter((d) => d.needFigure).reduce((a, d) => a + d.weight, 0) / Math.max(1, ARRIVE_POOL.reduce((a, d) => a + d.weight, 0));
 
 // ---------------------------------------------------------------- 三國人生的里程碑(拜師條件、特技槽、名望門檻、可造之材)
 // 簡化:名望只算出征勝(rewards.fameBase)、擂台勝(arena.fameBase)、關隘通關(10 + 5 × 第幾座,取前三座平均 15);
@@ -215,11 +219,13 @@ function play(habit: Habit, style: (typeof STYLES)[number], seed: number): Resul
         const won = rng.chance(0.5);
         const met = rng.chance(encounterChance('spar', 0, cfg));
         const metAct = rng.chance(encounterChance('activity', ACTIVITY_HOURS, cfg));
+        const metArrive = sparsToday === 1 && rng.chance(encounterChance('arrive', 0, cfg) * ARRIVE_FIGURE_SHARE);
         for (const b of bonds) {
           if (life.fame < b.t.gate) continue;
           const f = b.figs[b.turn++ % b.figs.length]!;
           bondAdd(f, won ? cfg.bonds.sparWin : cfg.bonds.spar, gday, b.t.same);
           if (met) bondAdd(f, cfg.bonds.encounter, gday, b.t.same);
+          if (b.t.travel && metArrive) bondAdd(f, cfg.bonds.encounter, gday, b.t.same);
           if (b.t.activity && f.points >= cfg.bonds.tiers[0]! && sparsToday === 1) {
             bondAdd(f, cfg.bonds.activityPerHour * ACTIVITY_HOURS, gday, b.t.same);
             if (metAct) bondAdd(f, cfg.bonds.encounter, gday, b.t.same);

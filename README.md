@@ -154,6 +154,7 @@ npm run dev
 
 | 文件 | 內容 |
 |---|---|
+| [docs/DESIGN_LIFE.md](docs/DESIGN_LIFE.md) | 下一輪的正式設計「三國人生」(尚未實作):交情、志向、特技、人才、世界、勢力,分五期;素材在 [docs/DESIGN_IDEAS.md](docs/DESIGN_IDEAS.md) |
 | [docs/GAME_DESIGN.md](docs/GAME_DESIGN.md) | 願景、世界觀、參考畫面分析、系統總覽、版本路線圖、待決議事項 |
 | [docs/GAME_MECHANICS.md](docs/GAME_MECHANICS.md) | 角色、屬性、戰鬥、裝備、商店、任務、計時器等規則 |
 | [docs/BALANCING.md](docs/BALANCING.md) | 初始平衡數值、公式、模擬驗收標準 |

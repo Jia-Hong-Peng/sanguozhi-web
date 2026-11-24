@@ -83,6 +83,10 @@ const DUNGEON_STAGE_HP = 0.12; // 每關玩家損失的生命比例(五關共六
 const TRIAL_CLEAR = 0.6;
 // 每次有打仗的上線花在奇策上的玉石:兵書摘要 5 玉石三份、尋寶圖 6 玉石三份,各用一份
 const BOON_SESSION_JADE = 5 / 3 + 6 / 3;
+const INVITE_JADE = 10; // 催請帖
+const CRATE_JADE = 18; // 精華箱
+const CRATE_KEEP = 40; // 留這麼多玉石在手上,多的才拿去買精華箱
+const CRATE_MAX = 4; // 一週最多買幾箱(再多的精華也用不完)
 const DUNGEON_START_HP = 0.8; // 出發前補到這個比例
 const DUNGEON_MIN_HP = 0.15; // 低於這個比例就不能再打下一關
 const DUNGEON_EXP_MULT = 2.2; // 關隘各關經驗與金幣約為同級出征的倍數(取各關平均)
@@ -105,7 +109,7 @@ interface Result {
   /** 累計:勝場、首領、通關關隘、名望、期望發現的可造之材 */
   life: { wins: number; bosses: number; dungeons: number; fame: number; prospects: number };
   /** 玉石收入(整段期間):關隘通關、關隘首次通關、每週試煉、簽到 */
-  jade: { clear: number; first: number; trial: number; daily: number; firsts: number; spent: number };
+  jade: { clear: number; first: number; trial: number; daily: number; firsts: number; spent: number; invite: number; crate: number };
   /** 交情:各種情況下第幾天到相識、拜師與名師(第 2 階)、知交 */
   bond: Record<string, Array<number | null>>;
 }
@@ -173,13 +177,16 @@ function play(habit: Habit, style: (typeof STYLES)[number], seed: number): Resul
     mile: Object.fromEntries(MILES.map((m) => [m.key, null])),
     life: { wins: 0, bosses: 0, dungeons: 0, fame: 0, prospects: 0 },
     bond: Object.fromEntries(BOND_TRACKS.map((t) => [t.key, [null, null, null]])),
-    jade: { clear: 0, first: 0, trial: 0, daily: 0, firsts: 0, spent: 0 },
+    jade: { clear: 0, first: 0, trial: 0, daily: 0, firsts: 0, spent: 0, invite: 0, crate: 0 },
   };
   const firstCleared = new Set<string>();
   let trialWeek = -1;
   let firstWinDay = -1;
   let firstGovDay = -1;
-  const jadeNow = () => res.jade.clear + res.jade.first + res.jade.trial + res.jade.daily + res.jade.firsts - res.jade.spent;
+  const jadeNow = () => res.jade.clear + res.jade.first + res.jade.trial + res.jade.daily + res.jade.firsts - res.jade.spent - res.jade.invite - res.jade.crate;
+  let inviteDay = -1;
+  let crateWeek = -1;
+  const dungeonsBefore = () => life.dungeons;
   const life = res.life;
   const bonds = BOND_TRACKS.map((t) => ({ t, figs: Array.from({ length: t.split }, () => ({ points: 0, day: -1, gain: 0 })), turn: 0 }));
   let sparDay = -1;
@@ -224,6 +231,7 @@ function play(habit: Habit, style: (typeof STYLES)[number], seed: number): Resul
     // ---- 一次上線
     const winsBefore = life.wins;
     const govBefore = spent.gov;
+    const clearsBefore = dungeonsBefore();
     // 簽到的玉石:連續簽到每 jadeEvery 天給一次(假設每天都簽)
     if (h % 24 === 0 && (Math.floor(h / 24) + 1) % cfg.daily.jadeEvery === 0) res.jade.daily += cfg.daily.jadeAmount;
     // 0) 交情:和目標人物切磋一次
@@ -383,6 +391,17 @@ function play(habit: Habit, style: (typeof STYLES)[number], seed: number): Resul
       }
       // 花玉石:這次上線有打仗,而且手上的玉石夠,就用一份經驗奇策和一份掉寶奇策(各是三份一包的三分之一)
       if (life.wins > winsBefore && jadeNow() >= BOON_SESSION_JADE) res.jade.spent += BOON_SESSION_JADE;
+      // 催請帖:有打關隘的那一天買一張(假設有一位知交可以助陣),一個遊戲日最多一張
+      if (life.dungeons > clearsBefore && inviteDay !== gday && jadeNow() >= INVITE_JADE) {
+        inviteDay = gday;
+        res.jade.invite += INVITE_JADE;
+      }
+      // 精華箱:每週一次,手上的玉石多於 CRATE_KEEP 時買到剩 CRATE_KEEP 為止(最多 CRATE_MAX 箱)
+      const wkNow = Math.floor(gday / 7);
+      if (wkNow !== crateWeek) {
+        crateWeek = wkNow;
+        for (let n = 0; n < CRATE_MAX && jadeNow() - CRATE_JADE >= CRATE_KEEP; n++) res.jade.crate += CRATE_JADE;
+      }
     }
     // 4) 劇情任務:約每 17 天一個(見 GAME_MECHANICS §25:24 個任務、跨 170–280 年)
     if (h % Math.round(17 * 24) === 0 && h > 0) {
@@ -478,14 +497,16 @@ console.log('\n=== 結論用的對照:每點行動力的產出 ===');
 
 // ---------------------------------------------------------------- 玉石
 {
-  console.log('\n=== 玉石:每 7 天平均(關隘通關 / 首次通關 / 每週試煉 / 簽到 / 首勝與首次內政 = 收入;花在奇策;期末結餘)===');
-  console.log('沒有算:任務、成就、劇情任務的玉石,以及催請帖、精華箱等其他花費。試煉假設每週都接、通關機率是平常的六成。花費假設每次有打仗的上線用一份經驗奇策加一份掉寶奇策。');
+  console.log('\n=== 玉石:每 7 天平均(收入;花在 奇策 / 催請帖 / 精華箱;期末結餘)===');
+  console.log('收入 = 關隘通關 + 首次通關 + 每週試煉 + 簽到 + 首勝與首次內政;沒有算任務、成就、劇情任務。');
+  console.log('花費的假設:每次有打仗的上線用一份經驗奇策加一份掉寶奇策;有通關關隘的那一天買一張催請帖;每週把超過 40 的玉石拿去買精華箱(最多 4 箱)。');
   for (const st of STYLES) for (const hb of HABITS) {
     const rs = Array.from({ length: SEEDS }, (_, i) => play(hb, st, i + 1));
     const tot = (k: keyof Result['jade']) => mean(rs.map((r) => r.jade[k]));
     const wk = (k: keyof Result['jade']) => (tot(k) / DAYS) * 7;
     const income = wk('clear') + wk('first') + wk('trial') + wk('daily') + wk('firsts');
-    const left = tot('clear') + tot('first') + tot('trial') + tot('daily') + tot('firsts') - tot('spent');
-    console.log(`${st.name}·每天 ${hb.sessions} 次 | ${wk('clear').toFixed(1)} / ${wk('first').toFixed(1)} / ${wk('trial').toFixed(1)} / ${wk('daily').toFixed(1)} / ${wk('firsts').toFixed(1)} = ${income.toFixed(1)} | 花 ${wk('spent').toFixed(1)}(${income > 0 ? Math.round((wk('spent') / income) * 100) : 0}%)| 結餘 ${left.toFixed(0)}`);
+    const out = wk('spent') + wk('invite') + wk('crate');
+    const left = tot('clear') + tot('first') + tot('trial') + tot('daily') + tot('firsts') - tot('spent') - tot('invite') - tot('crate');
+    console.log(`${st.name}·每天 ${hb.sessions} 次 | 收入 ${income.toFixed(1)} | ${wk('spent').toFixed(1)} / ${wk('invite').toFixed(1)} / ${wk('crate').toFixed(1)} = ${out.toFixed(1)}(${income > 0 ? Math.round((out / income) * 100) : 0}%)| 結餘 ${left.toFixed(0)}`);
   }
 }

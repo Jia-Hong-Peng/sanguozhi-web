@@ -244,6 +244,10 @@ describe('關隘', () => {
     expect(r.json.battle.enemies).toHaveLength(2);
     expect(r.json.battle.rounds.length).toBeGreaterThan(0);
     expect(r.json.battle.won).toBe(true);
+    // 戰報清單列得出隊伍戰(沒有單一對手,用標題)
+    const list = await ctx.call('GET', '/api/battles');
+    expect(list.status).toBe(200);
+    expect(list.json.battles[0]).toMatchObject({ id: r.json.battle.id, party: true, enemyName: expect.stringContaining('曹操疑塚') });
     expect(r.json.battle.rewards.gold).toBeGreaterThan(0);
     expect(r.json.dungeons.points.current).toBe(balance.points.action.max - balance.points.dungeonStageCost);
     expect(r.json.dungeons.run.stage).toBe(1);

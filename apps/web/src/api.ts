@@ -126,6 +126,8 @@ export interface BattleSummary {
   id: string;
   createdAt: number;
   won: boolean;
+  /** 隊伍戰(關隘、參戰):enemyName 是標題 */
+  party?: boolean;
   enemyName: string;
   enemyLevel: number;
   rewards: Rewards;

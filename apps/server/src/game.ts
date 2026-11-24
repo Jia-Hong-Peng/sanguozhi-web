@@ -763,7 +763,9 @@ export class Game {
         id: b.id as string,
         createdAt: b.created_at as number,
         won: !!b.won,
-        enemyName: rep.enemyInfo.name as string,
+        // 隊伍戰(關隘、參戰)的戰報沒有單一對手,用標題代替
+        party: !!rep.party,
+        enemyName: (rep.party ? rep.title : rep.enemyInfo.name) as string,
         enemyLevel: b.enemy_level as number,
         rewards: JSON.parse(b.rewards),
       };

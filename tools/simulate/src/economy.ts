@@ -16,6 +16,8 @@
  */
 import {
   addExp,
+  bondGain,
+  encounterChance,
   computeRewards,
   createRng,
   expToNext,
@@ -95,7 +97,22 @@ interface Result {
   mile: Record<string, number | null>;
   /** 累計:勝場、首領、通關關隘、名望、期望發現的可造之材 */
   life: { wins: number; bosses: number; dungeons: number; fame: number; prospects: number };
+  /** 交情:各種情況下第幾天到相識、拜師與名師(第 2 階)、知交 */
+  bond: Record<string, Array<number | null>>;
 }
+
+// ---------------------------------------------------------------- 交情
+// 做法:每次上線和目標人物切磋一次(每個遊戲日最多 city.sparDailyMax 次),勝負各半;切磋後有機率遇到見聞(+交情)。
+// 用引擎的 bondGain 結算,所以每位人物每個遊戲日的上限、名望門檻都照實際規則。
+// 「加行程」是另外每個遊戲日在他所在的城做 4 小時行程(相識之後才有交情)。同勢力 ×1.5 沒有算。
+const BOND_TRACKS: Array<{ key: string; gate: number; activity: boolean; split: number }> = [
+  { key: '良才以下,只切磋', gate: 0, activity: false, split: 1 },
+  { key: '良才以下,切磋加行程', gate: 0, activity: true, split: 1 },
+  { key: '英才(名望 ' + base.bonds.fameGate.A + '),只切磋', gate: base.bonds.fameGate.A, activity: false, split: 1 },
+  { key: '奇才(名望 ' + base.bonds.fameGate.S + '),只切磋', gate: base.bonds.fameGate.S, activity: false, split: 1 },
+  { key: '同時經營三位(良才以下),只切磋:三位都到', gate: 0, activity: false, split: 3 },
+];
+const ACTIVITY_HOURS = 4;
 
 // ---------------------------------------------------------------- 三國人生的里程碑(拜師條件、特技槽、名望門檻、可造之材)
 // 簡化:名望只算出征勝(rewards.fameBase)、擂台勝(arena.fameBase)、關隘通關(10 + 5 × 第幾座,取前三座平均 15);
@@ -138,8 +155,21 @@ function play(habit: Habit, style: (typeof STYLES)[number], seed: number): Resul
     breakdown: { exp: 0, arena: 0, dungeon: 0, gov: 0, story: 0 },
     mile: Object.fromEntries(MILES.map((m) => [m.key, null])),
     life: { wins: 0, bosses: 0, dungeons: 0, fame: 0, prospects: 0 },
+    bond: Object.fromEntries(BOND_TRACKS.map((t) => [t.key, [null, null, null]])),
   };
   const life = res.life;
+  const bonds = BOND_TRACKS.map((t) => ({ t, figs: Array.from({ length: t.split }, () => ({ points: 0, day: -1, gain: 0 })), turn: 0 }));
+  let sparDay = -1;
+  let sparsToday = 0;
+  const bondAdd = (f: { points: number; day: number; gain: number }, amount: number, gday: number) => {
+    if (f.day !== gday) {
+      f.day = gday;
+      f.gain = 0;
+    }
+    const g = bondGain(amount, { sameFaction: false, todayGain: f.gain, points: f.points, capped: true }, cfg);
+    f.points += g;
+    f.gain += g;
+  };
   const apPerHour = (60 / cfg.points.action.regenMinutes) * SPEED;
   const sessionEvery = 24 / habit.sessions;
   const hours = DAYS * 24;
@@ -169,6 +199,26 @@ function play(habit: Habit, style: (typeof STYLES)[number], seed: number): Resul
 
     if (h % Math.max(1, Math.round(sessionEvery)) !== 0) continue;
     // ---- 一次上線
+    // 0) 交情:和目標人物切磋一次
+    {
+      const gday = Math.floor((h * SPEED) / 24);
+      if (gday !== sparDay) {
+        sparDay = gday;
+        sparsToday = 0;
+      }
+      if (sparsToday < cfg.city.sparDailyMax) {
+        sparsToday++;
+        const won = rng.chance(0.5);
+        const met = rng.chance(encounterChance('spar', 0, cfg));
+        for (const b of bonds) {
+          if (life.fame < b.t.gate) continue;
+          const f = b.figs[b.turn++ % b.figs.length]!;
+          bondAdd(f, won ? cfg.bonds.sparWin : cfg.bonds.spar, gday);
+          if (met) bondAdd(f, cfg.bonds.encounter, gday);
+          if (b.t.activity && f.points >= cfg.bonds.tiers[0]! && sparsToday === 1) bondAdd(f, cfg.bonds.activityPerHour * ACTIVITY_HOURS, gday);
+        }
+      }
+    }
     // 2) 擂台:每次上線打最多 2 場(70% 勝率),勝利有 1.5 倍獎勵與戰功,敗了冷卻很長就不再打
     for (let k = 0; k < 2; k++) {
       if (hp < 0.4) break;
@@ -271,6 +321,12 @@ function play(habit: Habit, style: (typeof STYLES)[number], seed: number): Resul
     const day = Math.floor(h / 24) + 1;
     if (h % 24 === 0 && [1, 7, 14, 30, 60, 90].includes(day)) res.levelAt[day] = level;
     for (let i = 0; i < res.rankDay.length; i++) if (res.rankDay[i] === null && rankAt(merit) >= i) res.rankDay[i] = day;
+    for (const b of bonds) {
+      const low = Math.min(...b.figs.map((f) => f.points));
+      cfg.bonds.tiers.forEach((need, i) => {
+        if (res.bond[b.t.key]![i] === null && low >= need) res.bond[b.t.key]![i] = day;
+      });
+    }
     for (const m of MILES) if (res.mile[m.key] === null && (m.stat === 'level' ? level : life[m.stat]) >= m.need) res.mile[m.key] = day;
   }
   res.levelAt[DAYS] = level;
@@ -341,5 +397,8 @@ console.log('\n=== 結論用的對照:每點行動力的產出 ===');
   console.log(`每天平均:名望 | ${all.map((rs) => (mean(rs.map((r) => r.life.fame)) / DAYS).toFixed(1)).join(' | ')}`);
   console.log(`每 30 天期望發現的可造之材 | ${all.map((rs) => ((mean(rs.map((r) => r.life.prospects)) / DAYS) * 30).toFixed(1)).join(' | ')}`);
   const B = cfg.bonds;
-  console.log(`交情(沒有模擬,直接算):每位人物每個遊戲日最多 +${B.dailyCap},到拜師與當名師需要的第 2 階(${B.tiers[1]} 點)最快 ${Math.ceil(B.tiers[1]! / B.dailyCap)} 個遊戲日,到知交(${B.tiers[2]} 點)最快 ${Math.ceil(B.tiers[2]! / B.dailyCap)} 個遊戲日。`);
+  console.log(`\n=== 交情:第幾天到 相識(${B.tiers[0]})/ 可拜師與當名師(${B.tiers[1]})/ 知交(${B.tiers[2]})===`);
+  console.log(`每次上線切磋一次(勝負各半);每位人物每個遊戲日最多 +${B.dailyCap}。理論最快:${Math.ceil(B.tiers[1]! / B.dailyCap)} 個遊戲日到第 2 階、${Math.ceil(B.tiers[2]! / B.dailyCap)} 個遊戲日到知交(一個遊戲日 = ${(24 / SPEED).toFixed(1)} 小時)。`);
+  console.log(`情況 | ${cols.map(({ st, h }) => `${st.name}·每天 ${h.sessions} 次`).join(' | ')}`);
+  for (const t of BOND_TRACKS) console.log(`${t.key} | ${all.map((rs) => [0, 1, 2].map((i) => med(rs.map((r) => r.bond[t.key]![i]!))).join(' / ')).join(' | ')}`);
 }

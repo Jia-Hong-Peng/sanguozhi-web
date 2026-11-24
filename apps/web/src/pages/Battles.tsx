@@ -31,7 +31,7 @@ export function BattleList() {
               {list.map((b) => (
                 <tr key={b.id}>
                   <td>{new Date(b.createdAt).toLocaleString('zh-TW', { hour12: false })}</td>
-                  <td>{b.enemyName}(Lv.{b.enemyLevel})</td>
+                  <td>{b.party ? b.enemyName : `${b.enemyName}(Lv.${b.enemyLevel})`}</td>
                   <td className={b.won ? 'good' : 'bad'}>{b.won ? '勝利' : '落敗'}</td>
                   <td className="small">
                     {b.won ? `經驗 ${b.rewards.exp} · 金幣 ${b.rewards.gold}${b.rewards.item ? ` · ${b.rewards.item.name}` : ''}` : '–'}

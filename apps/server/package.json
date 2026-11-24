@@ -9,7 +9,7 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
-    "@fastify/static": "^8.0.0",
+    "@fastify/static": "^10.1.12",
     "@sgz/core": "*",
     "@sgz/data": "*",
     "fastify": "^5.0.0"

@@ -391,4 +391,7 @@ function runCombat(input: CombatInput): CombatResult;
   - 戰報寫出特技發動:`PartyEvent.traits?: TraitTag[]`(`open`、`low`、`execute`、`guard`、`regen`、`immune`)。只有帶特技的單位才會有這個欄位,標記不擲亂數、不改數值,所以既有種子的戰鬥結果不變。`describePartyRounds` 用 `TRAIT_TAG_TEXT` 寫成文字。不受震懾時多一個 `kind: 'buff'`、`traits: ['immune']` 的事件。
   - 見聞發現可造之材:`EncounterService.prospects`(由 `app.ts` 接上 `ProspectService.fromEncounter`),在見聞結算的同一個交易裡擲;種子帶見聞的戳記,名字寫進 `reward.prospect`。`balance.prospects.find.encounter`。
   - 模擬:`pvp.ts`(`base`、`mix`、`team`、`more` 四段);`economy.ts` 多一段三國人生的里程碑;`dungeons.ts` 支援 `GRADEW=<四個權重>`。
+  - 修正:`GET /api/battles`(戰報清單)在清單裡有隊伍戰(關隘、參戰)時會回 500,因為隊伍戰的戰報沒有 `enemyInfo`。現在隊伍戰回 `party: true`、`enemyName` 用標題。這是在瀏覽器實測新戰報時發現的舊問題。
+  - 相依套件:`@fastify/static` 8 → 10、`vitest` 3 → 5(處理 `npm audit` 的 6 個警告,升級後是 0 個)。
+  - `economy.ts` 的里程碑另外模擬了交情(每次上線切磋一次,用引擎的 `bondGain`)。`pvp.ts more` 多了兩隊職業組成不同的對戰。
   - 測試共 513 個。

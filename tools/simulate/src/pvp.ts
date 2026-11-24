@@ -221,4 +221,13 @@ if (MODE === 'all' || MODE === 'more') {
     const c = (k: Kit): Kit => ({ ...k, comp });
     console.log(`${name} | ${pct(winRate(c({}), 0, c({})))} | ${pct(winRate(c(pure(FAST)), 0, c({})))} | ${pct(winRate(c(BEST), 0, c({})))} | ${pct(winRate(c(BEST), 0, c(pure(FAST))))} | ${pct(winRate(c(pure(BOTH)), 0, c(pure(FAST))))}`);
   }
+
+  console.log('\n補量六:兩隊職業組成不同(列是 A 隊,欄是 B 隊)');
+  for (const [title, kit] of [['兩隊都不帶特技', {} as Kit], ['兩隊都是四人快攻、最後一人光環', BEST]] as Array<[string, Kit]>) {
+    console.log(title);
+    console.log(`A \ B | ${comps.map((_, i) => `(${i + 1})`).join(' | ')} | 對其他組成平均`);
+    const m = comps.map(([, ca], i) => comps.map(([, cb], j) => (j < i ? NaN : winRate({ ...kit, comp: ca }, 0, { ...kit, comp: cb }))));
+    for (let i = 0; i < comps.length; i++) for (let j = 0; j < i; j++) m[i]![j] = 1 - m[j]![i]!;
+    comps.forEach(([name], i) => console.log(`(${i + 1}) ${name.split('(')[0]} | ${m[i]!.map(pct).join(' | ')} | ${pct(mean(m[i]!.filter((_, j) => j !== i)))}`));
+  }
 }

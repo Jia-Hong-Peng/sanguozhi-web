@@ -30,6 +30,8 @@ interface Kit {
   chain?: number;
   /** 只有前幾名隊員有(預設全隊) */
   members?: number;
+  /** 隊內混搭:第 k 名隊員各自裝的特技(有給就蓋過 traits) */
+  per?: string[][];
 }
 
 function team(L: number, t: number, kit: Kit, side: string): PartyUnit[] | null {
@@ -40,7 +42,7 @@ function team(L: number, t: number, kit: Kit, side: string): PartyUnit[] | null 
     const s = snaps[(t + k * 3) % snaps.length]!;
     let u = skilledPlayer(toPartyUnit(buildPlayerCombatant({ name: `${side}${k}`, level: L, trained: s.trained, equipped: s.equipped }, cfg), 'dps', 'weakest'), L, ARCHETYPES[k % ARCHETYPES.length]!);
     if (k < (kit.members ?? 5)) {
-      u = applyTraits(u, fx);
+      u = applyTraits(u, kit.per ? mergeFx((kit.per[k] ?? []).map((id) => traitById.get(id)!.fx)) : fx);
       if (kit.chain) u = { ...u, schools: [{ id: 'sim', chance: kit.chain }] };
     }
     return u;
@@ -98,7 +100,7 @@ const BUILDS: Array<[string, string[]]> = [
 const MODE = process.argv[4] ?? 'all';
 console.log(`玩家對玩家模擬:兩支組成相同的 5 人戰隊,等級 ${LEVELS.join('、')},每格 ${TRIALS} 次`);
 
-if (MODE !== 'mix') {
+if (MODE === 'all' || MODE === 'base') {
   console.log('\nA 隊帶的東西 | A 隊勝率(對同等級、什麼都不帶的 B 隊)');
   for (const [name, kit] of KITS) console.log(`${name} | ${pct(winRate(kit))}`);
 
@@ -109,7 +111,7 @@ if (MODE !== 'mix') {
   for (const gap of [1, 2]) console.log(`B 隊高 ${gap} 級 | A 隊勝率 ${pct(winRate({}, gap))}`);
 }
 
-if (MODE !== 'base') {
+if (MODE === 'all' || MODE === 'mix') {
   // 只算上三角與對角線;下三角用 1 − x(兩邊輪流先手,所以近似對稱)。對角線是同流派對打,應該接近 50%。
   const n = BUILDS.length;
   const m: number[][] = Array.from({ length: n }, () => Array<number>(n).fill(0));
@@ -124,4 +126,48 @@ if (MODE !== 'base') {
     const others = m[i]!.filter((_, j) => j !== i);
     console.log(`${BUILDS[i]![0]} | ${m[i]!.map(pct).join(' | ')} | ${pct(mean(others))} | ${pct(winRate({ traits: BUILDS[i]![1] }))}`);
   }
+}
+
+if (MODE === 'all' || MODE === 'team') {
+  // 隊員順序:武(虎)、武(先)、防、弓、醫。
+  const FAST = ['tr_swift', 'tr_charge'];
+  const BOTH = ['tr_wall', 'tr_charge'];
+  const HOLD = ['tr_wall', 'tr_steady'];
+  const LAST = ['tr_breath', 'tr_medic'];
+  const AURA = ['tr_drum', 'tr_soothe'];
+  const pure = (b: string[]): Kit => ({ traits: b });
+  const row = (name: string, kit: Kit) => console.log(`${name} | ${pct(winRate(kit))} | ${pct(winRate(kit, 0, pure(BOTH)))} | ${pct(winRate(kit, 0, pure(FAST)))}`);
+  const head = '隊伍 | 對不帶的 | 對純攻守 | 對純快攻';
+
+  console.log('\n隊內混搭一:幾個人帶快攻(其餘帶攻守)');
+  console.log(head);
+  for (let n = 0; n <= 5; n++) row(`${n} 人快攻、${5 - n} 人攻守`, { per: Array.from({ length: 5 }, (_, k) => (k < n ? FAST : BOTH)) });
+
+  console.log('\n隊內混搭二:只有一個人帶快攻(其餘攻守),誰帶最有用');
+  console.log(head);
+  ['武(第一名)', '武(第二名)', '防', '弓', '醫'].forEach((who, i) => row(`只有${who}帶快攻`, { per: Array.from({ length: 5 }, (_, k) => (k === i ? FAST : BOTH)) }));
+
+  console.log('\n隊內混搭三:光環只讓一個人帶');
+  console.log(head);
+  row('五人快攻(對照)', pure(FAST));
+  row('四人快攻,醫帶光環', { per: [FAST, FAST, FAST, FAST, AURA] });
+  row('四人快攻,防帶光環', { per: [FAST, FAST, AURA, FAST, FAST] });
+  row('四人快攻,醫帶鼓行、輕捷', { per: [FAST, FAST, FAST, FAST, ['tr_drum', 'tr_swift']] });
+  row('五人攻守(對照)', pure(BOTH));
+  row('四人攻守,醫帶光環', { per: [BOTH, BOTH, BOTH, BOTH, AURA] });
+  row('五人光環(對照)', pure(AURA));
+
+  console.log('\n隊內混搭四:按職責分配');
+  console.log(head);
+  row('武武弓快攻,防全守,醫續戰', { per: [FAST, FAST, HOLD, FAST, LAST] });
+  row('武武弓快攻,防全守,醫光環', { per: [FAST, FAST, HOLD, FAST, AURA] });
+  row('武武弓攻守,防全守,醫續戰', { per: [BOTH, BOTH, HOLD, BOTH, LAST] });
+  row('武武快攻,防弓全守,醫光環', { per: [FAST, FAST, HOLD, HOLD, AURA] });
+  row('五人各帶不同(快攻、全攻、全守、收割、續戰)', { per: [FAST, ['tr_charge', 'tr_keen'], HOLD, ['tr_pursue', 'tr_stand'], LAST] });
+
+  const best: Kit = { per: [FAST, FAST, FAST, FAST, AURA], chain: 0.2 };
+  console.log('\n目前找到最強的混搭(四人快攻、醫帶光環)加上連鎖 20%');
+  console.log(head);
+  row('四人快攻,醫帶光環,連鎖 20%', best);
+  for (const gap of [1, 2]) console.log(`對不帶但高 ${gap} 級的 | ${pct(winRate(best, gap))}`);
 }

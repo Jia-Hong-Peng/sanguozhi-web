@@ -472,3 +472,10 @@ function runCombat(input: CombatInput): CombatResult;
 - **開關**:`buildApp({ approaches: true })` 才會自動擲(測試預設關閉,和見聞一樣);伺服器預設開,環境變數 `APPROACHES=0` 可以關掉。
 - **`BondService.lose()`**:扣交情(不低於 0)。之前交情只會增加。
 - **網頁**:`pages/Approaches.tsx` 的 `ApproachPanel`,放在名將錄最上面。
+
+### 39.1 往事(階段 26,遷移 28)
+
+- 純函式在 `packages/game-core/src/approaches.ts`:`pastKind`(上一次來往留下什麼)、`recallHolds`、`recallPick`(照優先順序挑一件)。
+- 句庫 `APPROACH_RECALLS` 與每件事的簡稱 `memo` 在 `packages/game-data/src/approaches.ts`。
+- `ApproachService.memory()` 從既有的表查出事實(`approaches`、`battles` 的宿敵對決、`visits`、`sworn`、`bonds`),沒有另外的「記憶表」。
+- 遷移 28 在 `approaches` 加兩欄:`recall`(來的時候定下的那句話)、`bond_delta`(了結時交情的增減,日後判斷「待他很厚」或「讓他不好受」用)。

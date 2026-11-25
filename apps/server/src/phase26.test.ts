@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { approachChance, approachWeight, expToNext, goldPerFight, type BalanceConfig } from '@sgz/core';
-import { approaches, balance, cities } from '@sgz/data';
+import { RECALL_KEYS, approachChance, approachWeight, expToNext, goldPerFight, pastKind, recallPick, type ApproachMemory, type BalanceConfig } from '@sgz/core';
+import { APPROACH_RECALLS, approaches, balance, cities } from '@sgz/data';
 import { buildApp, type BuiltApp } from './app';
 
 interface Player {
@@ -443,5 +443,82 @@ describe('每天擲一次', () => {
     await choose(a, c.id, c.options[c.options.length - 1].id);
     expect((await a.call('GET', '/api/goals')).json.approaches.open).toBe(0);
     void w;
+  });
+});
+
+describe('往事:人物來找你時會提起發生過的事', () => {
+  const mem = (over: Partial<ApproachMemory> = {}): ApproachMemory => ({ last: null, duelWon: null, giftDaysAgo: null, visits: 0, daysSinceVisit: null, swornDays: null, knownDays: 0, tier: 1, rival: false, ...over });
+  const M = A.memory;
+
+  it('上一次來往留下什麼:守信、失信、沒回應;當場了結的看交情增減', () => {
+    expect(pastKind('done', 0, balance)).toBe('kept');
+    expect(pastKind('failed', -4, balance)).toBe('broken');
+    expect(pastKind('expired', 0, balance)).toBe('ignored');
+    expect(pastKind('answered', -1, balance)).toBe('slighted');
+    expect(pastKind('answered', M.favoredAt, balance)).toBe('favored');
+    expect(pastKind('answered', M.favoredAt - 1, balance)).toBe('plain');
+  });
+
+  it('提哪一件:上一次來往優先,太久以前的不提;再來是對決、送禮、久未見面、結義、常客、舊識;都沒有就不提', () => {
+    expect(recallPick(mem(), balance)).toBeNull();
+    expect(recallPick(mem({ last: { kind: 'plain', daysAgo: 0 } }), balance)).toBeNull();
+    expect(recallPick(mem({ last: { kind: 'broken', daysAgo: 1 }, knownDays: 99, visits: 9 }), balance)).toBe('broken');
+    expect(recallPick(mem({ last: { kind: 'broken', daysAgo: M.recallDays + 1 }, knownDays: M.oldDays }), balance)).toBe('old');
+    expect(recallPick(mem({ rival: true, duelWon: false, knownDays: 99 }), balance)).toBe('duel_lost');
+    expect(recallPick(mem({ rival: true, duelWon: true }), balance)).toBe('duel_won');
+    expect(recallPick(mem({ duelWon: true }), balance)).toBeNull();
+    expect(recallPick(mem({ giftDaysAgo: M.giftDays, visits: 9 }), balance)).toBe('gift');
+    expect(recallPick(mem({ tier: 2, daysSinceVisit: M.absentDays, swornDays: 5 }), balance)).toBe('absent');
+    expect(recallPick(mem({ tier: 1, daysSinceVisit: M.absentDays, swornDays: 5 }), balance)).toBe('sworn');
+    expect(recallPick(mem({ visits: M.regularVisits, daysSinceVisit: 0, knownDays: 99 }), balance)).toBe('regular');
+  });
+
+  it('每一件事都有簡稱;每一種往事都有句子,佔位符認得', () => {
+    for (const d of approaches) expect(d.memo.length, d.id).toBeGreaterThan(0);
+    for (const k of RECALL_KEYS) {
+      expect(APPROACH_RECALLS[k].length, k).toBeGreaterThan(0);
+      for (const t of APPROACH_RECALLS[k]) for (const m of t.matchAll(/\{(\w+)\}/g)) expect(['name', 'memo', 'n'], t).toContain(m[1]);
+    }
+  });
+
+  it('失信之後他再來,會提起那件事;那句話來的時候就定下,不會變', async () => {
+    const { w, a } = await setup();
+    w.built.db.prepare('UPDATE bonds SET met_at = ? WHERE character_id = ?').run(w.clock.t, a.id);
+    const first = spawn(w, a, 'luzhi', 'plea_message')!;
+    expect((await inbox(a)).open[0].recall).toBeNull();
+    await choose(a, first, 'accept');
+    w.clock.t += 5 * dayMs(w);
+    expect((await inbox(a)).recent[0]).toMatchObject({ id: first, status: 'failed' });
+    const again = spawn(w, a, 'luzhi', 'letter_greet')!;
+    let box = await inbox(a);
+    const line = box.open[0].recall as string;
+    expect(box.open[0].id).toBe(again);
+    expect(line).toContain('上回託你送信');
+    expect(APPROACH_RECALLS.broken.map((t) => t.replaceAll('{name}', '盧植').replaceAll('{memo}', '託你送信'))).toContain(line);
+    w.clock.t += 2 * dayMs(w);
+    box = await inbox(a);
+    expect(box.open[0].recall).toBe(line);
+  });
+
+  it('待他厚、怠慢他、不理他,下次來的時候說的話都不一樣', async () => {
+    const { w, a } = await setup();
+    w.built.db.prepare('UPDATE bonds SET met_at = ? WHERE character_id = ?').run(w.clock.t, a.id);
+    const lineAfter = async (defId: string, option: string | null, memo: string) => {
+      const id = spawn(w, a, 'luzhi', defId)!;
+      if (option) await choose(a, id, option);
+      else w.clock.t += 3 * dayMs(w);
+      await inbox(a);
+      const next = spawn(w, a, 'luzhi', 'letter_advice')!;
+      const c = (await inbox(a)).open.find((x: any) => x.id === next);
+      await choose(a, next, 'read');
+      expect(c.recall, defId).toContain(memo);
+      return c.recall as string;
+    };
+    const pool = (k: 'favored' | 'slighted' | 'ignored', memo: string) => APPROACH_RECALLS[k].map((t) => t.replaceAll('{name}', '盧植').replaceAll('{memo}', memo));
+    expect(pool('favored', '來信問候')).toContain(await lineAfter('letter_greet', 'gift', '來信問候'));
+    w.clock.t += dayMs(w);
+    expect(pool('slighted', '登門坐坐')).toContain(await lineAfter('call_drop_by', 'away', '登門坐坐'));
+    w.clock.t += dayMs(w);
+    expect(pool('ignored', '向你週轉')).toContain(await lineAfter('plea_gold', null, '向你週轉'));
   });
 });

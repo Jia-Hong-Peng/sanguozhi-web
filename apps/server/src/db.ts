@@ -852,6 +852,15 @@ const MIGRATIONS: Array<{ version: number; sql: string }> = [
       );
     `,
   },
+  {
+    version: 28,
+    sql: `
+      -- 往事:recall 是這次來往提起的那句話(來的時候就定下);bond_delta 是這件事了結時交情的增減(日後被提起時用)
+      ALTER TABLE approaches ADD COLUMN recall TEXT;
+      ALTER TABLE approaches ADD COLUMN bond_delta REAL NOT NULL DEFAULT 0;
+      CREATE INDEX approaches_figure ON approaches(character_id, figure_id, ended_at);
+    `,
+  },
 ];
 
 export type Db = DatabaseSync;

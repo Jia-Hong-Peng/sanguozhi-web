@@ -708,6 +708,7 @@ input[type='text'], input:not([type]), input[type='password'], select, .chat-inp
 .approach-call { border-left-color: var(--green); }
 .approach-plea { border-left-color: var(--seal); }
 .approach-active { border-left-color: var(--gold); background: #fbf4dc; }
+.approach-recall { margin: 8px 0 0; padding: 4px 10px; border-left: 3px solid #b8a070; color: #6b5a3a; font-size: .9em; font-style: italic; }
 .approach-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 8px; }
 .approach-options .pledge:disabled { opacity: .55; cursor: not-allowed; }
 .approach-past { padding: 5px 0; border-bottom: 1px dashed #b8a070; }

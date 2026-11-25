@@ -395,6 +395,7 @@ export const balance: BalanceConfig = {
     weightSwornMult: 2,
     weightRival: 2,
     show: 6,
+    memory: { recallDays: 12, favoredAt: 5, giftDays: 3, absentDays: 6, regularVisits: 5, oldDays: 20 },
   },
   relations: {
     visit: { ap: 1, perDay: 3, chat: 4, learn: 2, gift: 8, giftGoldFights: 6, learnExpPct: 0.04, learnTierBonus: 0.25, insight: [0, 0, 0.05, 0.1], rumor: 0.25 },

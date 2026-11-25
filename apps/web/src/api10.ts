@@ -86,6 +86,8 @@ export interface ApproachCard {
   figureCity: string;
   title: string;
   text: string;
+  /** 這次來往提起的往事(沒有就是 null) */
+  recall: string | null;
   status: 'open' | 'active' | 'done' | 'answered' | 'failed' | 'expired';
   createdAt: number;
   expiresAt: number;

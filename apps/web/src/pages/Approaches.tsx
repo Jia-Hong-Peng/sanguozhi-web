@@ -63,6 +63,7 @@ export function ApproachPanel({ data, setData }: { data: ApproachesView; setData
               <div className="small muted">{c.figureName}在{c.figureCity} · {formatDuration(c.expiresAt - now)}內要回應{c.ignored && `;放著不理:${c.ignored}`}</div>
             </div>
           </div>
+          {c.recall && <p className="approach-recall">{c.recall}</p>}
           <p className="story-line">{c.text}</p>
           <div className="approach-options">
             {c.options.map((o) => (

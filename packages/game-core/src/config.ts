@@ -514,6 +514,13 @@ export interface BalanceConfig {
     weightRival: number;
     /** 往來紀錄顯示最近幾筆 */
     show: number;
+    /**
+     * 往事:人物來找你時會提起的事。
+     * recallDays 上一次來往幾個遊戲日內還會被提起;favoredAt 當場了結時交情加到多少算「待他很厚」;
+     * giftDays 送禮幾日內會被提起;absentDays 相熟以上、幾日沒登門算久未見面;
+     * regularVisits 拜訪幾次算常客;oldDays 相識幾日算舊識。
+     */
+    memory: { recallDays: number; favoredAt: number; giftDays: number; absentDays: number; regularVisits: number; oldDays: number };
   };
   /** 人物事件:拜訪、結義、宿敵 */
   relations: {

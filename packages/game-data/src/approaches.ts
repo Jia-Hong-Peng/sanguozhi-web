@@ -1,4 +1,4 @@
-import type { ApproachKind, Role } from '@sgz/core';
+import type { ApproachKind, RecallKey, Role } from '@sgz/core';
 
 /**
  * 人物主動來往的內容:來信、登門、求助。全部原創。
@@ -64,6 +64,8 @@ export interface ApproachDef {
   /** 任務要去的城:從玩家所在城的鄰城挑一座 */
   needTarget?: boolean;
   weight: number;
+  /** 這件事的簡稱,日後被提起時用(「上回{memo}」) */
+  memo: string;
   title: string;
   text: string;
   options: ApproachOption[];
@@ -75,6 +77,7 @@ export const approaches: ApproachDef[] = [
   // ---------------------------------------------------------------- 來信
   {
     id: 'letter_greet',
+    memo: '來信問候',
     kind: 'letter',
     who: 'friend',
     minTier: 1,
@@ -88,6 +91,7 @@ export const approaches: ApproachDef[] = [
   },
   {
     id: 'letter_invite',
+    memo: '邀你去喝酒',
     kind: 'letter',
     who: 'friend',
     minTier: 1,
@@ -115,6 +119,7 @@ export const approaches: ApproachDef[] = [
   },
   {
     id: 'letter_advice',
+    memo: '寄手抄給你',
     kind: 'letter',
     who: 'friend',
     minTier: 2,
@@ -125,6 +130,7 @@ export const approaches: ApproachDef[] = [
   },
   {
     id: 'letter_sworn',
+    memo: '寄盤纏給你',
     kind: 'letter',
     who: 'sworn',
     minTier: 0,
@@ -138,6 +144,7 @@ export const approaches: ApproachDef[] = [
   },
   {
     id: 'letter_challenge',
+    memo: '下戰書',
     kind: 'letter',
     who: 'rival',
     minTier: 0,
@@ -165,6 +172,7 @@ export const approaches: ApproachDef[] = [
   },
   {
     id: 'letter_rival_taunt',
+    memo: '託人帶話',
     kind: 'letter',
     who: 'rival',
     minTier: 0,
@@ -180,6 +188,7 @@ export const approaches: ApproachDef[] = [
   // ---------------------------------------------------------------- 登門
   {
     id: 'call_drop_by',
+    memo: '登門坐坐',
     kind: 'call',
     who: 'friend',
     minTier: 2,
@@ -195,6 +204,7 @@ export const approaches: ApproachDef[] = [
   },
   {
     id: 'call_spar',
+    memo: '找你過招',
     kind: 'call',
     who: 'friend',
     minTier: 2,
@@ -210,6 +220,7 @@ export const approaches: ApproachDef[] = [
   },
   {
     id: 'call_talk',
+    memo: '找你商量事情',
     kind: 'call',
     who: 'friend',
     minTier: 2,
@@ -225,6 +236,7 @@ export const approaches: ApproachDef[] = [
   },
   {
     id: 'call_sworn',
+    memo: '提酒來找你',
     kind: 'call',
     who: 'sworn',
     minTier: 0,
@@ -241,6 +253,7 @@ export const approaches: ApproachDef[] = [
   // ---------------------------------------------------------------- 求助
   {
     id: 'plea_bandits',
+    memo: '請你清賊',
     kind: 'plea',
     who: 'friend',
     minTier: 1,
@@ -269,6 +282,7 @@ export const approaches: ApproachDef[] = [
   },
   {
     id: 'plea_gold',
+    memo: '向你週轉',
     kind: 'plea',
     who: 'friend',
     minTier: 1,
@@ -284,6 +298,7 @@ export const approaches: ApproachDef[] = [
   },
   {
     id: 'plea_message',
+    memo: '託你送信',
     kind: 'plea',
     who: 'friend',
     minTier: 1,
@@ -313,6 +328,7 @@ export const approaches: ApproachDef[] = [
   },
   {
     id: 'plea_spar',
+    memo: '請你當陪練',
     kind: 'plea',
     who: 'friend',
     minTier: 1,
@@ -340,6 +356,7 @@ export const approaches: ApproachDef[] = [
   },
   {
     id: 'plea_sworn',
+    memo: '把事情託給你',
     kind: 'plea',
     who: 'sworn',
     minTier: 0,
@@ -375,4 +392,23 @@ export const APPROACH_TASK_TEXT: Record<ApproachTaskType, (n: number, target: st
   travel: (_n, target) => `走到${target}`,
   visit: (_n, target) => `到${target}登門拜訪他`,
   duel: (_n, target) => `到${target}和他對決一場`,
+};
+
+/**
+ * 往事:人物來找你時,會先提起你們之間發生過的一件事。
+ * {name} 是人物、{memo} 是上一次來往的簡稱、{n} 是天數或次數。
+ */
+export const APPROACH_RECALLS: Record<RecallKey, string[]> = {
+  kept: ['上回{memo},你說到做到,{name}一直記著。', '{name}沒有忘記:上回{memo},你沒讓人失望。'],
+  broken: ['上回{memo},你答應了卻沒有做到。{name}沒有再提,可也沒有忘。', '上回{memo}的事,後來不了了之。{name}這回開口之前,想了很久。'],
+  ignored: ['上回{memo},一直沒等到你的回音。', '上回{memo},你沒有理會。{name}還是又派人來了。'],
+  slighted: ['上回{memo},你的回應讓{name}有些下不了台。', '上回{memo},{name}是掃興回去的。'],
+  favored: ['上回{memo},你的心意{name}還記在心上。', '上回{memo},你待人很厚,{name}逢人就提。'],
+  duel_won: ['上回對決是你贏了,{name}顯然還沒放下。', '上回敗給你的那一場,{name}至今耿耿於懷。'],
+  duel_lost: ['上回對決,你敗在{name}手下。', '上回那一場你輸了,{name}可沒打算讓你忘記。'],
+  gift: ['你前些日子送的禮,{name}還擺在案頭。', '{name}還惦記著你前幾天送來的那份禮。'],
+  absent: ['你已經 {n} 個遊戲日沒有去看{name}了。', '算起來,你有 {n} 個遊戲日沒登{name}的門了。'],
+  sworn: ['你們結義至今已經 {n} 個遊戲日。', '結義 {n} 個遊戲日了,{name}待你還是和當初一樣。'],
+  regular: ['你登門拜訪過{name} {n} 回,門房早就認得你。', '你去過{name}那裡 {n} 回了,茶放在哪裡你都知道。'],
+  old: ['你們相識已有 {n} 個遊戲日。', '認識 {n} 個遊戲日了,{name}和你說話早就不必客套。'],
 };

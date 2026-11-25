@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import { APPROACH_KIND_NAMES, approachChance, approachWeight, bondTier, createRng, expToNext, goldPerFight, seedOf, type ApproachKind } from '@sgz/core';
-import { APPROACH_TASK_TEXT, approachById, approaches, cities, figureActive, figureById, figureCity, type ApproachDef, type ApproachEffect, type ApproachOption, type FigureDef } from '@sgz/data';
+import { APPROACH_KIND_NAMES, approachChance, approachWeight, bondTier, createRng, expToNext, goldPerFight, pastKind, recallPick, seedOf, type ApproachKind, type ApproachMemory } from '@sgz/core';
+import { APPROACH_RECALLS, APPROACH_TASK_TEXT, approachById, approaches, cities, figureActive, figureById, figureCity, type ApproachDef, type ApproachEffect, type ApproachOption, type FigureDef } from '@sgz/data';
 import type { BondService } from './bonds';
 import { GameError } from './errors';
 import type { GameEvent } from './events';
@@ -96,8 +96,8 @@ export class ApproachService {
   private end(row: Row, status: 'done' | 'failed' | 'expired' | 'answered', text: string, applied: Applied, seen: boolean, from: 'open' | 'active'): boolean {
     const sum = this.summary(applied);
     const upd = this.g.db
-      .prepare('UPDATE approaches SET status = ?, ended_at = ?, result = ?, seen = ? WHERE id = ? AND status = ?')
-      .run(status, this.g.now(), sum ? `${text}(${sum})` : text, seen ? 1 : 0, row.id, from);
+      .prepare('UPDATE approaches SET status = ?, ended_at = ?, result = ?, seen = ?, bond_delta = ? WHERE id = ? AND status = ?')
+      .run(status, this.g.now(), sum ? `${text}(${sum})` : text, seen ? 1 : 0, applied.bond, row.id, from);
     return Number(upd.changes) === 1;
   }
 
@@ -122,7 +122,7 @@ export class ApproachService {
         if (def.ignored) {
           const a = this.apply(characterId, d.id, def.ignored);
           const sum = this.summary(a);
-          if (sum) this.g.db.prepare('UPDATE approaches SET result = ? WHERE id = ?').run(`你沒有回應。(${sum})`, r.id);
+          if (sum) this.g.db.prepare('UPDATE approaches SET result = ?, bond_delta = ? WHERE id = ?').run(`你沒有回應。(${sum})`, a.bond, r.id);
         }
       } else if (from === 'active' && r.due_at !== null && (r.due_at as number) <= now) {
         const task = this.optionOf(def, r.option_id as string)?.task;
@@ -130,7 +130,7 @@ export class ApproachService {
         const a = this.apply(characterId, d.id, task?.fail);
         const text = task ? this.fill(task.failText, d, me, r, def) : '期限過了。';
         const sum = this.summary(a);
-        this.g.db.prepare('UPDATE approaches SET result = ? WHERE id = ?').run(sum ? `${text}(${sum})` : text, r.id);
+        this.g.db.prepare('UPDATE approaches SET result = ?, bond_delta = ? WHERE id = ?').run(sum ? `${text}(${sum})` : text, a.bond, r.id);
       }
     }
   }
@@ -144,7 +144,7 @@ export class ApproachService {
     const a = this.apply(characterId, d.id, task.reward);
     const text = this.fill(task.doneText, d, this.g.loadChar(characterId).name as string, r, def);
     const sum = this.summary(a);
-    this.g.db.prepare('UPDATE approaches SET result = ? WHERE id = ?').run(sum ? `${text}(${sum})` : text, r.id);
+    this.g.db.prepare('UPDATE approaches SET result = ?, bond_delta = ? WHERE id = ?').run(sum ? `${text}(${sum})` : text, a.bond, r.id);
   }
 
   private onEvent(e: GameEvent): void {
@@ -174,6 +174,52 @@ export class ApproachService {
       this.g.db.prepare("UPDATE approaches SET progress = ? WHERE id = ? AND status = 'active'").run(progress, r.id);
       if (progress >= (r.amount as number)) this.complete({ ...r, progress }, def, d);
     }
+  }
+
+  // ------------------------------------------------------------ 往事
+
+  /** 這位人物記得你們之間的哪些事(全部從既有的紀錄查出來)。 */
+  memory(characterId: string, d: FigureDef): { m: ApproachMemory; memo: string | null } {
+    const cfg = this.g.cfg;
+    const db = this.g.db;
+    const now = this.g.now();
+    const days = (at: number) => Math.max(0, Math.floor((now - at) / this.dayMs()));
+    const last = db
+      .prepare("SELECT def_id, status, bond_delta, ended_at FROM approaches WHERE character_id = ? AND figure_id = ? AND status NOT IN ('open', 'active') AND ended_at IS NOT NULL ORDER BY ended_at DESC, rowid DESC LIMIT 1")
+      .get(characterId, d.id) as Row | undefined;
+    const lastDef = last ? approachById.get(last.def_id as string) : undefined;
+    const rival = this.rel.rivalOf(characterId) === d.id;
+    const duel = rival ? (db.prepare('SELECT won FROM battles WHERE character_id = ? AND enemy_id = ? ORDER BY created_at DESC LIMIT 1').get(characterId, `rival:${d.id}`) as Row | undefined) : undefined;
+    const v = db.prepare("SELECT COUNT(*) AS n, MAX(at) AS last, MAX(CASE WHEN kind = 'gift' THEN at END) AS gift FROM visits WHERE character_id = ? AND figure_id = ?").get(characterId, d.id) as Row;
+    const sworn = db.prepare('SELECT at FROM sworn WHERE character_id = ? AND figure_id = ?').get(characterId, d.id) as Row | undefined;
+    const bond = db.prepare('SELECT points, met_at FROM bonds WHERE character_id = ? AND figure_id = ?').get(characterId, d.id) as Row | undefined;
+    return {
+      m: {
+        last: last && lastDef ? { kind: pastKind(last.status as string, last.bond_delta as number, cfg), daysAgo: days(last.ended_at as number) } : null,
+        duelWon: duel ? !!duel.won : null,
+        giftDaysAgo: v.gift != null ? days(v.gift as number) : null,
+        visits: v.n as number,
+        daysSinceVisit: v.last != null ? days(v.last as number) : null,
+        swornDays: sworn ? days(sworn.at as number) : null,
+        knownDays: bond ? days(bond.met_at as number) : 0,
+        tier: bond ? bondTier(bond.points as number, cfg) : 0,
+        rival,
+      },
+      memo: lastDef?.memo ?? null,
+    };
+  }
+
+  /** 這次來往要提起的那句往事(沒有可提的就是 null)。來的時候就定下,之後不會變。 */
+  private recallLine(characterId: string, d: FigureDef, rng: { pick: <T>(xs: readonly T[]) => T }): string | null {
+    const { m, memo } = this.memory(characterId, d);
+    const key = recallPick(m, this.g.cfg);
+    if (!key) return null;
+    const n = key === 'absent' ? (m.daysSinceVisit ?? m.knownDays) : key === 'sworn' ? m.swornDays : key === 'regular' ? m.visits : key === 'old' ? m.knownDays : 0;
+    return rng
+      .pick(APPROACH_RECALLS[key])
+      .replaceAll('{name}', d.name)
+      .replaceAll('{memo}', memo ?? '')
+      .replaceAll('{n}', String(n ?? 0));
   }
 
   // ------------------------------------------------------------ 有人來找你
@@ -218,10 +264,11 @@ export class ApproachService {
     const def = rng.weighted(pool, (x) => x.weight);
     let target: string | null = null;
     if (def.needTarget && here) target = rng.pick(cities.find((c) => c.id === here)!.neighbors);
+    const recall = this.recallLine(characterId, d, rng);
     const id = randomUUID();
     this.g.db
-      .prepare("INSERT INTO approaches (id, character_id, figure_id, def_id, kind, status, day_key, city_id, target_city, created_at, expires_at, seen) VALUES (?, ?, ?, ?, ?, 'open', ?, ?, ?, ?, ?, 0)")
-      .run(id, characterId, d.id, def.id, def.kind, this.g.dayKey(now), here ?? ctx.figCity, target, now, now + cfg.approaches.openDays[def.kind] * this.dayMs());
+      .prepare("INSERT INTO approaches (id, character_id, figure_id, def_id, kind, status, day_key, city_id, target_city, created_at, expires_at, seen, recall) VALUES (?, ?, ?, ?, ?, 'open', ?, ?, ?, ?, ?, 0, ?)")
+      .run(id, characterId, d.id, def.id, def.kind, this.g.dayKey(now), here ?? ctx.figCity, target, now, now + cfg.approaches.openDays[def.kind] * this.dayMs(), recall);
     return id;
   }
 
@@ -356,6 +403,7 @@ export class ApproachService {
       figureCity: figCity,
       title: this.fill(def.title, d, me.name, r, def),
       text: this.fill(def.text, d, me.name, r, def),
+      recall: (r.recall ?? null) as string | null,
       status: r.status as string,
       createdAt: r.created_at as number,
       expiresAt: r.expires_at as number,

@@ -760,6 +760,24 @@ const MIGRATIONS: Array<{ version: number; sql: string }> = [
       ALTER TABLE characters ADD COLUMN g_int INTEGER NOT NULL DEFAULT 0;
     `,
   },
+  {
+    version: 25,
+    sql: `
+      -- 志向:目前走哪一條路;每條路立名到第幾階(換路不會消失)
+      CREATE TABLE ambitions (
+        character_id TEXT PRIMARY KEY REFERENCES characters(id),
+        path TEXT NOT NULL,
+        chosen_at INTEGER NOT NULL
+      );
+      CREATE TABLE ambition_stages (
+        character_id TEXT NOT NULL REFERENCES characters(id),
+        path TEXT NOT NULL,
+        stage INTEGER NOT NULL CHECK (stage >= 1),
+        claimed_at INTEGER NOT NULL,
+        PRIMARY KEY (character_id, path, stage)
+      );
+    `,
+  },
 ];
 
 export type Db = DatabaseSync;

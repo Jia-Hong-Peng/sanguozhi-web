@@ -74,6 +74,14 @@ export function councilCounts(m: Pick<CouncilMissionDef, 'kind' | 'target'>, e: 
  * 沒有排程器:期末的考核在你下一次查看或做任何評定動作時補算。進度只訂閱事件。
  */
 export class CouncilService {
+  /** 志向的本行加成(由 app 接上;沒接就是沒有加成) */
+  ambitionBonus: ((characterId: string, kind: CouncilMissionDef['kind']) => number) | null = null;
+
+  private bonusOf(characterId: string, def: CouncilMissionDef | undefined): number {
+    if (!def) return 1;
+    return (def.weight ?? 1) * (this.ambitionBonus ? this.ambitionBonus(characterId, def.kind) : 1);
+  }
+
   constructor(private readonly g: Game) {
     g.events.on((e) => this.onEvent(e));
   }
@@ -195,7 +203,8 @@ export class CouncilService {
     const st = this.state(characterId);
     const r = this.g.loadChar(characterId);
     const inFaction = !!this.factionOf(characterId);
-    const o = councilOutcome({ progress: t.progress, target: t.target, pledge: t.pledge, favor: st.favor, level: r.level, inFaction }, this.g.cfg);
+    const def = councilMissionById.get(t.mission_id);
+    const o = councilOutcome({ progress: t.progress, target: t.target, pledge: t.pledge, favor: st.favor, level: r.level, inFaction, bonus: this.bonusOf(characterId, def) }, this.g.cfg);
     const upd = this.g.db
       .prepare("UPDATE council_terms SET status = 'done', settled_at = ? WHERE character_id = ? AND period_key = ? AND status = 'active'")
       .run(now, characterId, t.period_key);
@@ -211,7 +220,6 @@ export class CouncilService {
     const favorAfter = Math.max(0, Math.min(this.g.cfg.council.favor.max, st.favor + o.favor));
     this.g.db.prepare('UPDATE council_state SET favor = ? WHERE character_id = ?').run(favorAfter, characterId);
 
-    const def = councilMissionById.get(t.mission_id);
     let attr: Attr | null = null;
     if (o.growth && def) {
       const g = this.g.db
@@ -246,8 +254,10 @@ export class CouncilService {
 
   // ------------------------------------------------------------ 檢視
 
-  private missionView(def: CouncilMissionDef, situation: string | null, favor: number, level: number, inFaction: boolean, cityName: string) {
+  private missionView(characterId: string, def: CouncilMissionDef, situation: string | null, favor: number, level: number, inFaction: boolean, cityName: string) {
     const cfg = this.g.cfg;
+    const bonus = this.bonusOf(characterId, def);
+    const own = this.ambitionBonus ? this.ambitionBonus(characterId, def.kind) : 1;
     return {
       id: def.id,
       title: def.title,
@@ -257,9 +267,11 @@ export class CouncilService {
       link: def.link,
       attr: def.attr,
       attrName: ATTR_NAMES[def.attr],
+      /** 是不是志向的本行(賞賜多幾 %;0 = 不是或還沒立名) */
+      ambitionBonus: Math.round((own - 1) * 100),
       pledges: COUNCIL_PLEDGES.map((p) => {
         const target = councilTarget(def.amount, p, cfg);
-        const best = councilOutcome({ progress: target, target, pledge: p, favor, level, inFaction }, cfg);
+        const best = councilOutcome({ progress: target, target, pledge: p, favor, level, inFaction, bonus }, cfg);
         return { id: p, name: COUNCIL_PLEDGE_TEXT[p].name, description: COUNCIL_PLEDGE_TEXT[p].description, target, merit: best.merit, fame: best.fame, gold: best.gold, favor: best.favor, growth: best.growth };
       }),
     };
@@ -343,7 +355,7 @@ export class CouncilService {
         canReroll: !cur && favor >= C.favor.rerollAt && rerolls < 1,
       },
       term: cur ? this.termView(cur) : null,
-      proposals: cur ? [] : this.proposals(characterId, p.key, rerolls, favor).map((x) => this.missionView(x.def, x.situation, favor, r.level, inFaction, cityName)),
+      proposals: cur ? [] : this.proposals(characterId, p.key, rerolls, favor).map((x) => this.missionView(characterId, x.def, x.situation, favor, r.level, inFaction, cityName)),
       /** 上一期的考核結果還沒看過 */
       unseen: unseen ? this.termView(unseen) : null,
       history: last.map((t) => this.termView(t)),

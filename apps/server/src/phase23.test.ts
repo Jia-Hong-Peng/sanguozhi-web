@@ -169,7 +169,7 @@ describe('評定:領命', () => {
     const v = await view(a);
     expect(v.lord.wanderer).toBe(false);
     expect(v.lord.title).toBe('主公');
-    expect(v.proposals[0].pledges[1].merit).toBe(C.reward.merit);
+    expect(v.proposals[0].pledges[1].merit).toBe(Math.round(C.reward.merit * (councilMissionById.get(v.proposals[0].id)!.weight ?? 1)));
   });
 });
 

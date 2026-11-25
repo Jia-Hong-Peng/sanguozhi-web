@@ -44,7 +44,7 @@ export interface CouncilOutcome {
  * 沒仕官的人拿不到戰功,名望改成乘上 wandererFameMult。
  */
 export function councilOutcome(
-  input: { progress: number; target: number; pledge: CouncilPledgeId; favor: number; level: number; inFaction: boolean },
+  input: { progress: number; target: number; pledge: CouncilPledgeId; favor: number; level: number; inFaction: boolean; bonus?: number },
   cfg: BalanceConfig,
 ): CouncilOutcome {
   const C = cfg.council;
@@ -55,7 +55,8 @@ export function councilOutcome(
     return { grade, over: false, vowFailed: true, merit: -C.vowFail.merit, fame: 0, gold: 0, favor: -C.vowFail.favor, growth: false };
   }
   const gm = grade === 'd' ? 0 : C.grades[grade].mult;
-  const mult = gm * P.reward * (over ? C.over.mult : 1);
+  // bonus:這件差事本身的賞賜權重(成本高的差事多一些)乘上志向的本行加成
+  const mult = gm * P.reward * (over ? C.over.mult : 1) * (input.bonus ?? 1);
   const fav = councilFavorMult(input.favor, cfg);
   const favor = grade === 'a' ? (input.pledge === 'vow' ? C.favor.vowA : C.favor.a) : grade === 'b' ? C.favor.b : grade === 'c' ? C.favor.c : C.favor.d;
   return {

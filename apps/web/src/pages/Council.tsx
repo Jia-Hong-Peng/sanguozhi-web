@@ -22,6 +22,7 @@ interface MissionView {
   unit: string;
   link: string;
   attrName: string;
+  ambitionBonus: number;
   pledges: PledgeView[];
 }
 interface ResultView {
@@ -180,6 +181,7 @@ export function Council() {
                   <div className="quest-head">
                     <b>{m.title}</b>
                     <span className="tag">歷練:{m.attrName}</span>
+                    {m.ambitionBonus > 0 && <span className="tag boss">本行 +{m.ambitionBonus}%</span>}
                   </div>
                   <div className="small say">「{m.brief}」</div>
                   {m.situation && <div className="small muted">{m.situation}</div>}

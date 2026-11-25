@@ -35,6 +35,7 @@ import { TraitService } from './traits';
 import { ProspectService } from './prospects';
 import { AssistService } from './assist';
 import { CouncilService } from './council';
+import { AmbitionService } from './ambition';
 import { IntrigueService } from './intrigue';
 import { StrategyService } from './strategy';
 import { WarService } from './war';
@@ -104,6 +105,8 @@ export async function buildApp(opts: AppOptions): Promise<BuiltApp> {
   classSvc.traits = traitSvc;
   const prospectSvc = new ProspectService(game, bonds);
   const council = new CouncilService(game);
+  const ambition = new AmbitionService(game);
+  council.ambitionBonus = (id, kind) => ambition.councilBonus(id, kind);
   classSvc.schools = prospectSvc;
   const encounterSvc = new EncounterService(game, history, bonds, opts.encounters === true);
   encounterSvc.prospects = prospectSvc;
@@ -290,6 +293,22 @@ export async function buildApp(opts: AppOptions): Promise<BuiltApp> {
       return strategy.hall(id);
     });
   });
+  // 志向
+  app.get('/api/ambition', async (req) => ambition.view(charId(req)));
+  app.post('/api/ambition/choose', async (req) => ambition.choose(charId(req), String(body(req).path ?? ''), idem(req)));
+  app.post('/api/ambition/claim', async (req) => ambition.claim(charId(req), idem(req)));
+  // 目標總表:志向(長期)、評定(這幾天)、接下來可以做的事(現在)
+  app.get('/api/goals', async (req) => {
+    const id = charId(req);
+    const a = ambition.view(id);
+    const c = council.view(id);
+    return {
+      serverTime: game.now(),
+      ambition: a.current,
+      council: { lord: c.lord.name, endsAt: c.period.endsAt, favor: c.favor.value, term: c.term, proposals: c.proposals.length, unseen: c.unseen },
+      hints: hintsFor(id).filter((h) => h.id !== 'ambition' && h.id !== 'council'),
+    };
+  });
   // 評定
   app.get('/api/council', async (req) => council.view(charId(req)));
   app.post('/api/council/take', async (req) => council.take(charId(req), String(body(req).missionId ?? ''), String(body(req).pledge ?? ''), idem(req)));
@@ -377,6 +396,8 @@ export async function buildApp(opts: AppOptions): Promise<BuiltApp> {
     const out: Array<{ id: string; text: string; link: string }> = [];
     const add = (hid: string, text: string, link: string) => out.push({ id: hid, text, link });
     const me = game.getOverview(id);
+    const ah = ambition.hint(id);
+    if (ah) add('ambition', ah.text, '#/ambition');
     const ch = council.hint(id);
     if (ch) add('council', ch.text, '#/council');
     if (me.dailyAvailable) add('daily', '今天還沒簽到。', '#/overview');

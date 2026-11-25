@@ -17,3 +17,4 @@ export * from './encounters';
 export * from './traits';
 export * from './trials';
 export * from './council';
+export * from './ambitions';

@@ -419,3 +419,11 @@ function runCombat(input: CombatInput): CombatResult;
 - **遷移 24**:`council_terms`(主鍵是角色、期別)、`council_state`(器重、重議)、`characters.g_str` … `g_int`(屬性歷練)。
 - 屬性:`Game.liveState` 回傳的 `trained` 是「訓練 + 歷練」(所有戰鬥都拿它組戰鬥員);`attributeDetails` 的明細裡兩者分開(`trained`、`growth`),訓練上限與價錢只看 `trained`。
 - 測試:`phase23.test.ts`(16)。冒煙測試 50 項。
+
+### 志向與目標卡(階段 22)
+
+- `packages/game-data/src/ambitions.ts`(四條路、各五階、指標名稱)、`apps/server/src/ambition.ts`(`AmbitionService`:`metrics` 全部從資料庫現況算,不訂閱事件;`claim` 用 `INSERT OR IGNORE` 保證一階只領一次)、`apps/web/src/pages/Ambition.tsx`(志向頁與總覽的 `GoalPanel`,取代原本的 `HintPanel`)。
+- `CouncilService.ambitionBonus` 由 `app.ts` 接上 `AmbitionService.councilBonus`;`councilOutcome` 多了 `bonus`(差事權重 × 本行加成)。
+- `GET /api/goals`:志向摘要、評定摘要、提示(去掉志向與評定那兩條)。
+- **遷移 25**:`ambitions`(目前的路與立志時間)、`ambition_stages`(主鍵是角色、路、階)。
+- 測試:`phase24.test.ts`(7)。冒煙測試 52 項。

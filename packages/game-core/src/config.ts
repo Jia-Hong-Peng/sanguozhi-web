@@ -308,6 +308,8 @@ export interface BalanceConfig {
     /** 每項屬性靠歷練最多加幾點 */
     growthCap: number;
   };
+  /** 志向:改志的冷卻(遊戲日)、各階的獎勵(金幣是幾場出征)、每達成一階本行評定差事多多少賞賜 */
+  ambition: { switchDays: number; stage: { goldFights: number[]; jade: number[]; fame: number[] }; councilBonusPerStage: number };
   /** 助陣:請知交的名將陪闖一趟關隘 */
   assist: {
     /** 需要的交情階級 */

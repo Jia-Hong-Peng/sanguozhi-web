@@ -428,3 +428,5 @@ h3 { margin: 10px 0 4px; font-size: 1rem; }
 /* ---------- 評定 ---------- */
 .quest-actions { display: flex; gap: 8px; flex-wrap: wrap; margin: 6px 0; align-items: center; }
 .btn.on { background: linear-gradient(180deg, var(--bronze-1), var(--bronze-2)); color: #fbe9b8; border-color: #3b2208; }
+.goal { border-top: 1px dashed #b8a070; padding: 6px 0; }
+.goal:first-of-type { border-top: none; }

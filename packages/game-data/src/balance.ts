@@ -259,6 +259,7 @@ export const balance: BalanceConfig = {
     favor: { max: 100, a: 8, b: 4, c: 0, d: -6, vowA: 14, rerollAt: 20, extraAt: 50, rewardPerPoint: 0.005, changeKeep: 0.5 },
     growthCap: 20,
   },
+  ambition: { switchDays: 7, stage: { goldFights: [10, 20, 35, 55, 80], jade: [3, 5, 8, 12, 20], fame: [10, 20, 40, 70, 120] }, councilBonusPerStage: 0.08 },
   assist: { tier: 3, cooldownDays: 3, gear: { hp: 1.35, dmg: 1.35, armor: 1.9 } },
   guildWar: { teamMax: 5, cooldownHours: 4, shieldHours: 1, goldFights: 4, fame: 3, contribution: 24, rewardCooldownHours: 24, rewardsPerPerson: 3, npcGear: { hp: 1.05, dmg: 1.05, armor: 1.2 } },
   skills: {

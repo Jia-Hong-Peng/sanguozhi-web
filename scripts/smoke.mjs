@@ -175,6 +175,12 @@ try {
     check('評定可以領命', tk.status === 200 && tk.json.council.term?.status === 'active');
   }
 
+  // 志向與目標總表
+  const am = await call(a.token, 'POST', '/api/ambition/choose', { path: 'valor' });
+  check('可以立下志向', am.status === 200 && am.json.ambition.current?.id === 'valor');
+  const goals = await call(a.token, 'GET', '/api/goals');
+  check('目標總表可以讀取(志向、評定、提示)', goals.status === 200 && goals.json.ambition?.id === 'valor' && !!goals.json.council && Array.isArray(goals.json.hints));
+
   // NPC:世界有人氣,傳聞可以讀,NPC 不能登入
   const feed = await call(a.token, 'GET', '/api/feed');
   check('江湖傳聞可以讀取', feed.status === 200 && Array.isArray(feed.json.feed));

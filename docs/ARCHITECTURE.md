@@ -457,3 +457,18 @@ function runCombat(input: CombatInput): CombatResult;
 - **事件**:對決會發 `SparDone`(目標是 `fig:<人物>`),所以交情、評定的切磋差事、酒館任務不用改就會算到。
 - **網頁**:`pages/Relations.tsx` 放三塊(做完之後的那一幕、義兄弟與宿敵、城裡的人物)與 `useRelationActions`;`pages/Bonds.tsx` 把它們接進名將錄。
 - **模擬**:`npm run rival` 量對決勝率與平均幾場了結。
+
+## 39. 人物主動來往的結構(階段 25)
+
+- **純函式**:`packages/game-core/src/approaches.ts`。今天有人來的機率、挑人的權重。
+- **內容**:`packages/game-data/src/approaches.ts`。每一件(`ApproachDef`)有種類、誰會來、條件、內文與幾個回應。回應要嘛帶 `effect`(當場了結),要嘛帶 `task`(答應一件事:類型、數量、期限、做到與沒做到的後果)。測試會檢查每個回應恰好是其中一種、佔位符都認得。
+- **服務**:`apps/server/src/approaches.ts` 的 `ApproachService`。
+  - **沒有排程**。`tick()` 在讀取之前呼叫,做兩件事:`settle()` 把過期的結算掉;`roll()` 每個遊戲日擲一次。`roll()` 先用條件寫入在 `approach_state` 記下「今天擲過了」,寫成功才往下做,所以同一天不會擲兩次。
+  - **進度靠事件**。建構時訂閱事件匯流排:`MonsterDefeated`(出征勝利)、`SparDone`、`Arrived`、`Visited`、`RivalDuel`。後兩個是這一階段新增的事件,由 `RelationService` 在拜訪與對決時發出。做滿就在同一個交易裡結算。
+  - **狀態轉換都用條件更新**(`WHERE status = 'open'` 或 `'active'`),先改狀態、改成功才發獎懲,所以重複的請求或重複的結算不會發兩次。
+  - `spawn()` 是「讓某位人物來找你」的單一入口,`roll()` 與測試都用它;可以指定哪一件。
+- **資料表**(遷移 27):`approaches`(一件一列,含狀態、進度、期限、結果文字、是否看過)與 `approach_state`。
+- **路由**:`POST /api/approaches/:id/choose`、`POST /api/approaches/ack`。現況併在 `GET /api/bonds` 的 `approaches`;`GET /api/goals` 多一個 `approaches: { open, unseen }` 給選單紅點用;提示多了 `approach` 與 `approach_result`。
+- **開關**:`buildApp({ approaches: true })` 才會自動擲(測試預設關閉,和見聞一樣);伺服器預設開,環境變數 `APPROACHES=0` 可以關掉。
+- **`BondService.lose()`**:扣交情(不低於 0)。之前交情只會增加。
+- **網頁**:`pages/Approaches.tsx` 的 `ApproachPanel`,放在名將錄最上面。

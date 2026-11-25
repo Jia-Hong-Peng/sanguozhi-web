@@ -106,6 +106,15 @@ export class BondService {
     return gain;
   }
 
+  /** 減少交情(失信、怠慢)。不會低於 0;回傳實際減少的量。必須在交易內呼叫。 */
+  lose(characterId: string, figureId: string, amount: number): number {
+    const r = this.row(characterId, figureId);
+    if (!r || amount <= 0) return 0;
+    const points = Math.max(0, Math.round(((r.points as number) - amount) * 10) / 10);
+    this.g.db.prepare('UPDATE bonds SET points = ? WHERE character_id = ? AND figure_id = ?').run(points, characterId, figureId);
+    return Math.round(((r.points as number) - points) * 10) / 10;
+  }
+
   /** 這座城裡,我已相識、且交情最高的那位人物(請教與同城行程用)。 */
   private mentorAt(characterId: string, cityId: string): FigureDef | null {
     let best: FigureDef | null = null;

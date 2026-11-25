@@ -19,3 +19,4 @@ export * from './trials';
 export * from './council';
 export * from './ambitions';
 export * from './relations';
+export * from './approaches';

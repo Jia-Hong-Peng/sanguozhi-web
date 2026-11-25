@@ -3,6 +3,7 @@ import { api } from '../api';
 import type { BondEntry, BondsView, TraitsView } from '../api10';
 import { Scene } from '../components/Art';
 import { HerePanel, RelationPanel, SceneBox, useRelationActions } from './Relations';
+import { ApproachPanel } from './Approaches';
 
 const TIER_CLASS = ['muted', '', 'good', 'good'];
 
@@ -83,6 +84,7 @@ export function Bonds() {
       </section>
 
       {rel.scene && <SceneBox scene={rel.scene} onClose={() => rel.setScene(null)} />}
+      <ApproachPanel data={data.approaches} setData={setData} />
       <RelationPanel rel={data.relations} now={data.serverTime} busy={rel.busy} onDuel={() => void rel.duel()} onAbandon={() => void rel.abandon()} />
       <HerePanel data={data} busy={rel.busy} onVisit={(f, k) => void rel.visit(f, k)} onSwear={(f) => void rel.swear(f)} />
 

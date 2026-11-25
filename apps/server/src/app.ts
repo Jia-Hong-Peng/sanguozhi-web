@@ -33,6 +33,7 @@ import { EncounterService } from './encounters';
 import { ChronicleService } from './chronicle';
 import { TraitService } from './traits';
 import { RelationService } from './relations';
+import { ApproachService } from './approaches';
 import { ProspectService } from './prospects';
 import { AssistService } from './assist';
 import { CouncilService } from './council';
@@ -57,6 +58,8 @@ export interface AppOptions {
   npc?: boolean;
   /** 開啟見聞(行程、切磋、抵達時的機率小事)。伺服器入口預設開啟;測試預設關閉,免得機率獎勵干擾其他測試的精確數值。 */
   encounters?: boolean;
+  /** 人物會不會主動來找玩家(來信、登門、求助)。測試預設關閉 */
+  approaches?: boolean;
   authRateLimit?: { loginPerMinute: number; registerPerHour: number };
   /** 放在反向代理後面時設為 true,才會用 X-Forwarded-For 取得真實來源 IP */
   trustProxy?: boolean;
@@ -70,6 +73,8 @@ export interface BuiltApp {
   classes: ClassService;
   /** 拔擢(測試用) */
   prospects: ProspectService;
+  /** 人物主動來往(測試用:直接讓某位人物來找玩家) */
+  approaches: ApproachService;
   close: () => Promise<void>;
 }
 
@@ -103,6 +108,7 @@ export async function buildApp(opts: AppOptions): Promise<BuiltApp> {
   const bonds = new BondService(game, history);
   const traitSvc = new TraitService(game, bonds);
   const relations = new RelationService(game, history, bonds, strategy, mail);
+  const approachSvc = new ApproachService(game, bonds, relations, opts.approaches === true);
   const assistSvc = new AssistService(game, bonds, classSvc);
   assistSvc.sworn = (c, f) => relations.isSworn(c, f);
   dungeonSvc.assist = assistSvc;
@@ -310,6 +316,7 @@ export async function buildApp(opts: AppOptions): Promise<BuiltApp> {
       serverTime: game.now(),
       ambition: a.current,
       council: { lord: c.lord.name, endsAt: c.period.endsAt, favor: c.favor.value, term: c.term, proposals: c.proposals.length, unseen: c.unseen },
+      approaches: approachSvc.pending(id),
       hints: hintsFor(id).filter((h) => h.id !== 'ambition' && h.id !== 'council'),
     };
   });
@@ -389,8 +396,17 @@ export async function buildApp(opts: AppOptions): Promise<BuiltApp> {
     const pupils = prospectSvc.pupilCounts(id);
     const rel = relations.view(id, v.figures.map((f) => f.id));
     const { figures: perFigure, ...relRest } = rel;
-    return { ...v, figures: v.figures.map((f) => ({ ...f, trait: traitSvc.ofFigure(id, f.id), pupils: pupils.get(f.id) ?? 0, rel: perFigure[f.id] ?? null })), traits: traitSvc.view(id), relations: relRest };
+    return { ...v, figures: v.figures.map((f) => ({ ...f, trait: traitSvc.ofFigure(id, f.id), pupils: pupils.get(f.id) ?? 0, rel: perFigure[f.id] ?? null })), traits: traitSvc.view(id), relations: relRest, approaches: approachSvc.view(id) };
   };
+  // 人物主動來往:回應一件事、把結果標成看過
+  app.post('/api/approaches/:id/choose', async (req) => {
+    const chosen = approachSvc.choose(charId(req), (req.params as { id: string }).id, String(body(req).option ?? ''), idem(req));
+    return { chosen, bonds: bondsView(charId(req)), character: game.getOverview(charId(req)) };
+  });
+  app.post('/api/approaches/ack', async (req) => {
+    approachSvc.ack(charId(req), idem(req));
+    return { bonds: bondsView(charId(req)) };
+  });
   // 人物事件:拜訪、結義、宿敵
   app.post('/api/relations/visit', async (req) => {
     const b = body(req);
@@ -440,6 +456,9 @@ export async function buildApp(opts: AppOptions): Promise<BuiltApp> {
     if (tq.length > 0) add('quest_ready', `酒館任務「${tq[0]!.title}」可以回去領獎。`, '#/tavern');
     const un = achieve.list(id).unclaimed;
     if (un > 0) add('achievements', `有 ${un} 個成就可以領獎。`, '#/achievements');
+    const ap = approachSvc.pending(id);
+    if (ap.open > 0) add('approach', ap.open > 1 ? `${ap.first},另外還有 ${ap.open - 1} 件事等你回應。` : `${ap.first},等你回應。`, '#/bonds');
+    else if (ap.unseen > 0) add('approach_result', `你答應別人的事有了結果(${ap.unseen} 件)。`, '#/bonds');
     for (const h of relations.hints(id)) add(h.id, h.text, h.link);
     if (me.mailCount > 0) add('mail', `郵箱有 ${me.mailCount} 封信還沒領。`, '#/mailbox');
     const cls = classSvc.view(id);
@@ -564,7 +583,7 @@ export async function buildApp(opts: AppOptions): Promise<BuiltApp> {
     game,
     db,
     classes: classSvc,
-    prospects: prospectSvc,
+    prospects: prospectSvc, approaches: approachSvc,
     close: async () => {
       await app.close();
       db.close();

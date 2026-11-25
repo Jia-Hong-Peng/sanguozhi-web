@@ -702,6 +702,18 @@ input[type='text'], input:not([type]), input[type='password'], select, .chat-inp
 .here-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 10px; margin: 10px 0; }
 .here-grid .quest-progress .bar { flex: 1; }
 
+/* ---------- 人物來往 ---------- */
+.approach { background: #f6ecc8; border: 1px solid #b8a070; border-left: 5px solid var(--bronze-1); border-radius: var(--radius); padding: 10px 14px; margin: 10px 0; animation: reveal .4s ease; }
+.approach-letter { border-left-color: #2c5f7c; }
+.approach-call { border-left-color: var(--green); }
+.approach-plea { border-left-color: var(--seal); }
+.approach-active { border-left-color: var(--gold); background: #fbf4dc; }
+.approach-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 8px; }
+.approach-options .pledge:disabled { opacity: .55; cursor: not-allowed; }
+.approach-past { padding: 5px 0; border-bottom: 1px dashed #b8a070; }
+.approach-past:last-child { border-bottom: none; }
+.approach-past.new { background: #fff6d6; box-shadow: -6px 0 0 #fff6d6, 6px 0 0 #fff6d6; }
+
 /* ---------- 登入與建立角色 ---------- */
 .splash .logo { font-size: 4.4rem; text-shadow: 3px 3px 0 #2a1a12, 0 0 30px #f3d77a55; }
 .splash .logo::after { content: '亂世武將錄'; display: block; font-size: 1rem; letter-spacing: 12px; color: #e8d8b0; text-shadow: none; margin-top: 2px; font-weight: 400; }

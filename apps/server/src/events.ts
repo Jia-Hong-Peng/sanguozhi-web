@@ -28,7 +28,9 @@ export type GameEvent =
   | { type: 'DailyClaimed'; characterId: string; streak: number }
   | { type: 'SparDone'; characterId: string; targetId: string; won: boolean }
   | { type: 'Arrived'; characterId: string; cityId: string; at: number }
-  | { type: 'StoryClaimed'; characterId: string; questId: string; giver: string };
+  | { type: 'StoryClaimed'; characterId: string; questId: string; giver: string }
+  | { type: 'Visited'; characterId: string; figureId: string }
+  | { type: 'RivalDuel'; characterId: string; figureId: string; won: boolean };
 
 export type Handler = (e: GameEvent) => void;
 

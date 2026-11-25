@@ -494,6 +494,27 @@ export interface BalanceConfig {
     discountPerRank: number;
     discountCap: number;
   };
+  /** 人物主動來往:來信、登門、求助 */
+  approaches: {
+    /** 每個遊戲日擲一次:基本機率、每多認識一位(相識以上、還在場)加多少、有義兄弟或宿敵各加多少、上限 */
+    chanceBase: number;
+    chancePerKnown: number;
+    chanceSworn: number;
+    chanceRival: number;
+    chanceMax: number;
+    /** 同時最多幾件還沒了結(等你回應的加上進行中的) */
+    maxOpen: number;
+    /** 同一位人物隔幾個遊戲日才會再來 */
+    figureCooldownDays: number;
+    /** 等你回應的期限(遊戲日),依種類 */
+    openDays: { letter: number; call: number; plea: number };
+    /** 挑人的權重:依交情階級 0–3;義兄弟乘上倍率;宿敵固定 */
+    weightTier: [number, number, number, number];
+    weightSwornMult: number;
+    weightRival: number;
+    /** 往來紀錄顯示最近幾筆 */
+    show: number;
+  };
   /** 人物事件:拜訪、結義、宿敵 */
   relations: {
     visit: {

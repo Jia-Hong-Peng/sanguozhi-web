@@ -29,6 +29,9 @@ interface GoalsView {
   hints: Array<{ id: string; text: string; link: string }>;
 }
 
+/** 提示裡和「人」有關的幾條,在目標卡上標出來 */
+const PEOPLE_HINTS = new Set(['approach', 'approach_result', 'rival_duel', 'visit']);
+
 function Needs({ needs }: { needs: Need[] }) {
   return (
     <>
@@ -102,7 +105,7 @@ export function GoalPanel() {
           <div className="quest-head"><span className="tag">現在</span><b>接下來可以做的事</b></div>
           <ul className="small feed">
             {data.hints.map((h) => (
-              <li key={h.id}>{h.text} <a href={h.link}>前往</a></li>
+              <li key={h.id}>{PEOPLE_HINTS.has(h.id) && <span className="tag boss">人物</span>} {h.text} <a href={h.link}>前往</a></li>
             ))}
           </ul>
         </div>

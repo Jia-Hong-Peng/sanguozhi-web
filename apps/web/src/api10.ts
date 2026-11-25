@@ -76,6 +76,37 @@ export interface VisitResult {
   insight: string | null;
 }
 
+export interface ApproachCard {
+  id: string;
+  kind: 'letter' | 'call' | 'plea';
+  kindName: string;
+  who: 'friend' | 'sworn' | 'rival';
+  figureId: string;
+  figureName: string;
+  figureCity: string;
+  title: string;
+  text: string;
+  status: 'open' | 'active' | 'done' | 'answered' | 'failed' | 'expired';
+  createdAt: number;
+  expiresAt: number;
+  options: Array<{ id: string; label: string; cost: number; canAfford: boolean; effect: string | null; task: { text: string; reward: string; fail: string } | null }>;
+  ignored: string | null;
+  task: { text: string; progress: number; amount: number; dueAt: number; reward: string; fail: string } | null;
+  chosen: string | null;
+  result: string | null;
+  endedAt: number | null;
+  seen: boolean;
+}
+
+export interface ApproachesView {
+  serverTime: number;
+  open: ApproachCard[];
+  active: ApproachCard[];
+  recent: ApproachCard[];
+  unseen: number;
+  rules: { maxOpen: number; openDays: { letter: number; call: number; plea: number } };
+}
+
 export interface RelationsView {
   visit: { ap: number; perDay: number; left: number; giftCost: number; kinds: Array<{ id: string; name: string; text: string; bond: number }> };
   sworn: Array<{ figureId: string; name: string; title: string; cityName: string; at: number; alive: boolean; attrName: string }>;
@@ -98,6 +129,7 @@ export interface BondsView {
   figures: BondEntry[];
   traits: TraitsView;
   relations: RelationsView;
+  approaches: ApproachesView;
   rules: {
     tiers: Array<{ need: number; name: string }>;
     dailyCap: number;

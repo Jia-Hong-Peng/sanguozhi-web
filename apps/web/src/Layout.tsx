@@ -59,12 +59,13 @@ function useHash(): string {
 interface GoalsLite {
   ambition: { canClaim: boolean } | null;
   council: { term: { canReport: boolean; status: string } | null; proposals: number; unseen: unknown | null };
+  approaches?: { open: number; unseen: number };
 }
 
 /** 選單上的提醒:哪幾頁現在有事可以做(換頁或戰績有變化時重新問一次)。 */
 function useBadges(page: string): Record<string, boolean> {
   const { char } = useGame();
-  const [b, setB] = useState<{ ambition: boolean; council: boolean }>({ ambition: false, council: false });
+  const [b, setB] = useState<{ ambition: boolean; council: boolean; bonds: boolean }>({ ambition: false, council: false, bonds: false });
   useEffect(() => {
     let live = true;
     api<GoalsLite>('GET', '/api/goals')
@@ -74,6 +75,7 @@ function useBadges(page: string): Record<string, boolean> {
         setB({
           ambition: !g.ambition || g.ambition.canClaim,
           council: !!g.council.unseen || (t ? t.canReport && t.status === 'active' : g.council.proposals > 0),
+          bonds: !!g.approaches && g.approaches.open + g.approaches.unseen > 0,
         });
       })
       .catch(() => {});
@@ -110,13 +112,13 @@ export function Layout() {
         <nav className={menuOpen ? 'leftmenu open' : 'leftmenu'} aria-label="主選單">
           {GROUPS.map((g) => {
             const isOn = (id: string) => page === id || (page === 'battle' && id === 'battles');
-            const active = g.items.some((m) => isOn(m.id));
+            const active = g.items.some((m) => isOn(m.id)) || g.items.some((m) => m.id === 'bonds' && dot(m.id));
             return (
               <details key={g.title} className="menu-group" open={open[g.title] ?? (active || g.title === '日常')} onToggle={(e) => {
                   const isOpen = (e.currentTarget as HTMLDetailsElement).open;
                   setOpen((o) => (o[g.title] === isOpen ? o : { ...o, [g.title]: isOpen }));
                 }}>
-                <summary>{g.title}</summary>
+                <summary>{g.title}{!(open[g.title] ?? (active || g.title === '日常')) && g.items.some((m) => dot(m.id)) && <i className="dot" style={{ marginLeft: 6 }} />}</summary>
                 {g.items.map((m) => (
                   <a key={m.id} className={isOn(m.id) ? 'menu-item on' : 'menu-item'} href={`#/${m.id}`} aria-current={isOn(m.id) ? 'page' : undefined}>
                     <span>{m.label}</span>

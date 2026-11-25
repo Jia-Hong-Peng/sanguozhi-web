@@ -819,6 +819,39 @@ const MIGRATIONS: Array<{ version: number; sql: string }> = [
       CREATE INDEX rivals_char ON rivals(character_id, figure_id);
     `,
   },
+  {
+    version: 27,
+    sql: `
+      -- 人物主動來往(來信、登門、求助)。
+      -- status:open 等你回應、active 你答應的事進行中、done 做到了、answered 當場了結、failed 失信、expired 沒理會
+      CREATE TABLE approaches (
+        id TEXT PRIMARY KEY,
+        character_id TEXT NOT NULL REFERENCES characters(id),
+        figure_id TEXT NOT NULL,
+        def_id TEXT NOT NULL,
+        kind TEXT NOT NULL,
+        status TEXT NOT NULL CHECK (status IN ('open', 'active', 'done', 'answered', 'failed', 'expired')),
+        day_key INTEGER NOT NULL,
+        city_id TEXT NOT NULL,
+        target_city TEXT,
+        option_id TEXT,
+        progress INTEGER NOT NULL DEFAULT 0,
+        amount INTEGER NOT NULL DEFAULT 0,
+        created_at INTEGER NOT NULL,
+        expires_at INTEGER NOT NULL,
+        due_at INTEGER,
+        ended_at INTEGER,
+        result TEXT,
+        seen INTEGER NOT NULL DEFAULT 1
+      );
+      CREATE INDEX approaches_char ON approaches(character_id, status);
+      -- 每個角色每個遊戲日只擲一次
+      CREATE TABLE approach_state (
+        character_id TEXT PRIMARY KEY REFERENCES characters(id),
+        last_day INTEGER NOT NULL
+      );
+    `,
+  },
 ];
 
 export type Db = DatabaseSync;

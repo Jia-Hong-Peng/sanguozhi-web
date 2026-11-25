@@ -190,6 +190,7 @@ export class RelationService {
       if (Number(ins.changes) !== 1) throw new GameError('VISITED', `今天已經拜訪過${d.name}了,明天再來`);
       const bond = this.bonds.add(characterId, d.id, visitBond(kind, cfg), false);
       const after = this.bonds.tierOf(characterId, d.id);
+      this.g.events.emit({ type: 'Visited', characterId, figureId: d.id });
       return {
         figureId: d.id,
         figureName: d.name,
@@ -209,6 +210,11 @@ export class RelationService {
 
   private swornRows(characterId: string): Row[] {
     return this.g.db.prepare('SELECT * FROM sworn WHERE character_id = ? ORDER BY at').all(characterId) as Row[];
+  }
+
+  /** 進行中的宿敵是誰(沒有就是 null)。 */
+  rivalOf(characterId: string): string | null {
+    return (this.activeRival(characterId)?.figure_id as string | undefined) ?? null;
   }
 
   isSworn(characterId: string, figureId: string): boolean {
@@ -415,6 +421,7 @@ export class RelationService {
         .prepare('INSERT INTO battles (id, character_id, enemy_id, enemy_level, seed, won, report, rewards, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
         .run(bid, characterId, `rival:${d.id}`, opp.level, seed, won ? 1 : 0, JSON.stringify(report), JSON.stringify({ exp, gold: 0, fame: rw.fame ?? 0, item: null, levelsGained: g.levelsGained, newLevel: g.level }), now);
       this.g.events.emit({ type: 'SparDone', characterId, targetId: `fig:${d.id}`, won });
+      this.g.events.emit({ type: 'RivalDuel', characterId, figureId: d.id, won });
       return { battleId: bid, won, settled, wins, need: R.winsNeeded };
     });
   }

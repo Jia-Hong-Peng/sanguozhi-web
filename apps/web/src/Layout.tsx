@@ -18,12 +18,13 @@ import { Bonds } from './pages/Bonds';
 import { GuildWar, GuildWarReport } from './pages/GuildWar';
 import { Tavern } from './pages/Tavern';
 import { Training } from './pages/Training';
+import { Council } from './pages/Council';
 import { Auction } from './pages/Auction';
 import { Market } from './pages/Market';
 import { Achievements, Guild, JadeMerchant, Leaderboard, Mailbox } from './pages/Social';
 
 const GROUPS: Array<{ title: string; items: Array<{ id: string; label: string }> }> = [
-  { title: '日常', items: [{ id: 'overview', label: '總覽' }, { id: 'city', label: '城內' }, { id: 'expedition', label: '出征' }, { id: 'battles', label: '戰報' }, { id: 'mailbox', label: '郵箱' }] },
+  { title: '日常', items: [{ id: 'overview', label: '總覽' }, { id: 'council', label: '評定' }, { id: 'city', label: '城內' }, { id: 'expedition', label: '出征' }, { id: 'battles', label: '戰報' }, { id: 'mailbox', label: '郵箱' }] },
   { title: '天下', items: [{ id: 'world', label: '天下地圖' }, { id: 'hall', label: '官府' }, { id: 'war', label: '軍務' }, { id: 'intrigue', label: '謀略' }, { id: 'history', label: '史書' }, { id: 'bonds', label: '名將錄' }, { id: 'story', label: '劇情任務' }] },
   { title: '戰鬥', items: [{ id: 'dungeons', label: '關隘' }, { id: 'arena', label: '比武擂台' }, { id: 'guildwar', label: '勢力戰' }] },
   { title: '成長', items: [{ id: 'skills', label: '兵法' }, { id: 'training', label: '訓練道場' }, { id: 'tavern', label: '酒館' }, { id: 'mercenaries', label: '部將' }] },
@@ -82,6 +83,7 @@ export function Layout() {
           {page === 'story' && <Story />}
           {page === 'expedition' && <Expedition />}
           {(page === 'world' || page === 'stable') && <WorldMap />}
+          {page === 'council' && <Council />}
           {page === 'hall' && <Hall />}
           {page === 'war' && <WarRoom />}
           {page === 'intrigue' && <Intrigue />}

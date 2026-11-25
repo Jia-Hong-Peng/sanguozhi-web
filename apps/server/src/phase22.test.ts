@@ -251,7 +251,7 @@ describe('師門與連鎖', () => {
   it('遷移 20:部將多了名師與特技欄位;酒館招來的部將兩欄都是空的', async () => {
     const w = await world();
     const v = w.built.db.prepare('SELECT version FROM schema_migrations ORDER BY version').all() as Array<{ version: number }>;
-    expect(v.at(-1)!.version).toBe(23);
+    expect(v.at(-1)!.version).toBe(24);
     for (const t of ['prospects', 'mentor_cooldowns']) expect(w.built.db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?").get(t)).toBeTruthy();
     const a = await w.join('甲君');
     w.built.db.prepare('UPDATE characters SET gold = 9999999 WHERE id = ?').run(a.id);

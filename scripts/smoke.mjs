@@ -167,6 +167,14 @@ try {
   const bl = await call(a.token, 'GET', '/api/battles');
   check('戰報清單可以讀取', bl.status === 200 && bl.json.battles.length >= 1);
 
+  // 評定:有差事可挑,領命後有進行中的差事
+  const cv = await call(a.token, 'GET', '/api/council');
+  check('評定可以讀取,有差事可挑', cv.status === 200 && (cv.json.term || cv.json.proposals.length >= 2));
+  if (!cv.json.term) {
+    const tk = await call(a.token, 'POST', '/api/council/take', { missionId: cv.json.proposals[0].id, pledge: 'safe' });
+    check('評定可以領命', tk.status === 200 && tk.json.council.term?.status === 'active');
+  }
+
   // NPC:世界有人氣,傳聞可以讀,NPC 不能登入
   const feed = await call(a.token, 'GET', '/api/feed');
   check('江湖傳聞可以讀取', feed.status === 200 && Array.isArray(feed.json.feed));

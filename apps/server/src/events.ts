@@ -17,7 +17,7 @@ export type GameEvent =
   | { type: 'SkillLearned'; characterId: string }
   | { type: 'FactionJoined'; characterId: string }
   | { type: 'FactionLeft'; characterId: string }
-  | { type: 'GovCommand'; characterId: string }
+  | { type: 'GovCommand'; characterId: string; command?: string }
   | { type: 'WarFought'; characterId: string; won: boolean }
   | { type: 'WarWon'; characterId: string }
   | { type: 'IntrigueDone'; characterId: string }

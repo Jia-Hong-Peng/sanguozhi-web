@@ -34,6 +34,7 @@ import { ChronicleService } from './chronicle';
 import { TraitService } from './traits';
 import { ProspectService } from './prospects';
 import { AssistService } from './assist';
+import { CouncilService } from './council';
 import { IntrigueService } from './intrigue';
 import { StrategyService } from './strategy';
 import { WarService } from './war';
@@ -102,6 +103,7 @@ export async function buildApp(opts: AppOptions): Promise<BuiltApp> {
   dungeonSvc.assist = new AssistService(game, bonds, classSvc);
   classSvc.traits = traitSvc;
   const prospectSvc = new ProspectService(game, bonds);
+  const council = new CouncilService(game);
   classSvc.schools = prospectSvc;
   const encounterSvc = new EncounterService(game, history, bonds, opts.encounters === true);
   encounterSvc.prospects = prospectSvc;
@@ -288,6 +290,12 @@ export async function buildApp(opts: AppOptions): Promise<BuiltApp> {
       return strategy.hall(id);
     });
   });
+  // 評定
+  app.get('/api/council', async (req) => council.view(charId(req)));
+  app.post('/api/council/take', async (req) => council.take(charId(req), String(body(req).missionId ?? ''), String(body(req).pledge ?? ''), idem(req)));
+  app.post('/api/council/report', async (req) => council.report(charId(req), idem(req)));
+  app.post('/api/council/reroll', async (req) => council.reroll(charId(req), idem(req)));
+  app.post('/api/council/ack', async (req) => council.ack(charId(req)));
   app.post('/api/hall/join', async (req) => strategy.join(charId(req), idem(req)));
   app.post('/api/hall/leave', async (req) => strategy.leave(charId(req), idem(req)));
   app.post('/api/hall/salary', async (req) => strategy.salary(charId(req), idem(req)));
@@ -369,6 +377,8 @@ export async function buildApp(opts: AppOptions): Promise<BuiltApp> {
     const out: Array<{ id: string; text: string; link: string }> = [];
     const add = (hid: string, text: string, link: string) => out.push({ id: hid, text, link });
     const me = game.getOverview(id);
+    const ch = council.hint(id);
+    if (ch) add('council', ch.text, '#/council');
     if (me.dailyAvailable) add('daily', '今天還沒簽到。', '#/overview');
     const pros = prospectSvc.view(id);
     const ready = pros.prospects.filter((x) => x.status === 'training' && x.ready);

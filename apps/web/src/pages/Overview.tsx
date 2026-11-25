@@ -69,7 +69,7 @@ export function Overview() {
             <Bar label="經驗值" pct={expPct} kind="exp" tip={`經驗值:${char.exp} / ${char.expToNext}`} />
             {ATTRS.map((a) => {
               const d = char.attributes[a];
-              const tip = `${ATTR_NAMES[a]}:${d.effective}\n基本:${d.base}\n透過訓練:+${d.trained}(上限 ${d.cap})\n透過物品:+${d.equipment}\n透過藥物:+${d.temporary}\n小提示:${ATTR_HINTS[a]}`;
+              const tip = `${ATTR_NAMES[a]}:${d.effective}\n基本:${d.base}\n透過訓練:+${d.trained}(上限 ${d.cap})\n透過歷練(評定):+${d.growth ?? 0}\n透過物品:+${d.equipment}\n透過藥物:+${d.temporary}\n小提示:${ATTR_HINTS[a]}`;
               return <Bar key={a} label={ATTR_NAMES[a]} pct={Math.round((d.trained / d.cap) * 100)} kind="attr" valueText={String(d.effective)} tip={tip} />;
             })}
             <Row label="防禦值" value={char.combat.armor} />

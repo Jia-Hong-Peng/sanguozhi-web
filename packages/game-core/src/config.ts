@@ -287,6 +287,27 @@ export interface BalanceConfig {
   };
   /** 每週試煉:一週幾個遊戲日;首次通關的額外獎勵(玉石、名望依第幾座關隘遞增;金幣是幾場出征) */
   trial: { weekDays: number; jadeBase: number; jadePerDungeon: number; fameBase: number; famePerDungeon: number; goldFights: number };
+  /** 評定:每隔幾個遊戲日領一件差事,期末考核 */
+  council: {
+    /** 一期幾個遊戲日 */
+    periodDays: number;
+    /** 一次拿出幾件差事;器重到 favor.extraAt 之後多一件 */
+    proposals: number;
+    /** 「照常領命、甲等」的基準賞賜:戰功、名望、金幣(幾場出征);沒仕官的人名望乘上 wandererFameMult */
+    reward: { merit: number; fame: number; goldFights: number; wandererFameMult: number };
+    /** 各等第的完成比例門檻與賞賜倍率(不到丙等就是丁等,沒有賞賜) */
+    grades: { a: { min: number; mult: number }; b: { min: number; mult: number }; c: { min: number; mult: number } };
+    /** 超額:完成比例到 at 倍,賞賜再乘 mult */
+    over: { at: number; mult: number };
+    /** 領命方式:份量倍率、賞賜倍率、甲等有沒有屬性歷練 */
+    pledges: Record<'safe' | 'normal' | 'vow', { target: number; reward: number; growth: boolean }>;
+    /** 軍令狀沒到乙等:扣的戰功與器重 */
+    vowFail: { merit: number; favor: number };
+    /** 器重:上限、各等第的增減、幾點可以重議、幾點多一件差事、每點的賞賜加成、換主公時留下的比例 */
+    favor: { max: number; a: number; b: number; c: number; d: number; vowA: number; rerollAt: number; extraAt: number; rewardPerPoint: number; changeKeep: number };
+    /** 每項屬性靠歷練最多加幾點 */
+    growthCap: number;
+  };
   /** 助陣:請知交的名將陪闖一趟關隘 */
   assist: {
     /** 需要的交情階級 */

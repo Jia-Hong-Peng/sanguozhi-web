@@ -289,6 +289,11 @@ export class Game {
     return r;
   }
 
+  /** 評定的屬性歷練(舊資料沒有這幾欄時當成 0)。 */
+  growthOf(r: Row): AttrRecord {
+    return { str: r.g_str ?? 0, dex: r.g_dex ?? 0, agi: r.g_agi ?? 0, con: r.g_con ?? 0, cha: r.g_cha ?? 0, int: r.g_int ?? 0 };
+  }
+
   trainedOf(r: Row): AttrRecord {
     return { str: r.t_str, dex: r.t_dex, agi: r.t_agi, con: r.t_con, cha: r.t_cha, int: r.t_int };
   }
@@ -338,10 +343,13 @@ export class Game {
 
   /** 套用時間回復後的即時狀態(只算,不寫入)。 */
   liveState(r: Row, equipped: Equipped, now: number) {
-    const trained = this.trainedOf(r);
+    const raw = this.trainedOf(r);
+    const growth = this.growthOf(r);
+    // 回傳的 trained 是「訓練 + 歷練」:所有戰鬥都拿它去組戰鬥員。明細裡兩者分開列。
+    const trained: AttrRecord = { str: raw.str + growth.str, dex: raw.dex + growth.dex, agi: raw.agi + growth.agi, con: raw.con + growth.con, cha: raw.cha + growth.cha, int: raw.int + growth.int };
     const effects = this.loadEffects(r.id);
     const temp = activeTemporary(effects, now);
-    const attrs = attributeDetails({ level: r.level, trained, equipped, temporary: temp }, this.cfg);
+    const attrs = attributeDetails({ level: r.level, trained: raw, growth, equipped, temporary: temp }, this.cfg);
     const max = maxHp(r.level, attrs.con.effective, this.cfg);
     const ap = regenExpeditionPoints({ points: r.exp_points, updatedAt: r.exp_points_updated_at }, now, this.cfg);
     const hp = regenHp({ hp: r.hp, updatedAt: r.hp_updated_at }, now, max, attrs.int.effective, this.cfg);

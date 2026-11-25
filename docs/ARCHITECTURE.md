@@ -410,3 +410,12 @@ function runCombat(input: CombatInput): CombatResult;
   - 每日首勝與首次內政:`DailyService` 訂閱 `BattleWon`、`GovCommand`,用遷移 23 的 `daily_firsts`(主鍵是角色、種類、遊戲日)保證一天只給一次;`GET /api/daily` 多了 `firsts`。`economy.ts` 的玉石那一段加上這兩個來源與奇策的花費。
   - 存檔相容性檢查(遷移 21–23 之後):把試玩伺服器的存檔**複製一份**,在複本裡加一個登入憑證,用暫用伺服器把 35 個查詢介面、最近 30 份戰報、30 個頁面全部打開一遍——全部正常,沒有 4xx/5xx。原本的存檔沒有動,複本與憑證檢查完就刪掉。
   - 測試共 546 個(以下是 519 個時的說明)(新增 `rules29.test.ts`:先攻的隨機量、增益不疊加)。
+
+### 評定(階段 21)
+
+- `packages/game-data/src/council.ts`(差事與領命方式的文字)、`packages/game-core/src/council.ts`(純函式:`councilTarget`、`councilGrade`、`councilOutcome`、`councilFavorMult`)、`apps/server/src/council.ts`(`CouncilService`)、`apps/web/src/pages/Council.tsx`。
+- 期別 = `dayKey ÷ council.periodDays`。進度只訂閱事件(`councilCounts`);`GovCommand` 事件多了 `command` 欄位。期末考核沒有排程器,在 `view` / `take` / `report` / `reroll` 開頭用 `settleDue` 補算;狀態轉換是條件更新(`status = 'active'` → `'done'`),同一筆只會結一次。
+- 差事的抽選用 `seedOf('council|角色|期別|重議次數')`,同一期看到的固定;領命時伺服器重新抽一次驗證那件差事真的在這一期裡。
+- **遷移 24**:`council_terms`(主鍵是角色、期別)、`council_state`(器重、重議)、`characters.g_str` … `g_int`(屬性歷練)。
+- 屬性:`Game.liveState` 回傳的 `trained` 是「訓練 + 歷練」(所有戰鬥都拿它組戰鬥員);`attributeDetails` 的明細裡兩者分開(`trained`、`growth`),訓練上限與價錢只看 `trained`。
+- 測試:`phase23.test.ts`(16)。冒煙測試 50 項。

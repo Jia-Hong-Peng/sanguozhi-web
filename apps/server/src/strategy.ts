@@ -318,7 +318,7 @@ export class StrategyService {
         contribution = commandContribution(command, 0, cfg);
       }
       this.g.db.prepare('UPDATE faction_members SET contribution = contribution + ? WHERE character_id = ?').run(contribution, characterId);
-      this.g.events.emit({ type: 'GovCommand', characterId });
+      this.g.events.emit({ type: 'GovCommand', characterId, command });
       return { command, contribution, ...detail };
     });
     return { result, hall: this.hall(characterId), character: this.g.getOverview(characterId) };

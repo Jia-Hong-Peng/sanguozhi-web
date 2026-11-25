@@ -424,3 +424,7 @@ h3 { margin: 10px 0 4px; font-size: 1rem; }
 .timeline { display: flex; flex-direction: column; gap: 10px; }
 .tl-item { display: grid; grid-template-columns: 110px 1fr; gap: 10px; padding-bottom: 8px; border-bottom: 1px dashed #a8905a; }
 .tl-date { font-weight: 700; color: #7a1e12; }
+
+/* ---------- 評定 ---------- */
+.quest-actions { display: flex; gap: 8px; flex-wrap: wrap; margin: 6px 0; align-items: center; }
+.btn.on { background: linear-gradient(180deg, var(--bronze-1), var(--bronze-2)); color: #fbe9b8; border-color: #3b2208; }

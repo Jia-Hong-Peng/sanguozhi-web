@@ -248,6 +248,17 @@ export const balance: BalanceConfig = {
     resetHours: 48,
   },
   trial: { weekDays: 7, jadeBase: 4, jadePerDungeon: 2, fameBase: 20, famePerDungeon: 10, goldFights: 10 },
+  council: {
+    periodDays: 3,
+    proposals: 3,
+    reward: { merit: 120, fame: 12, goldFights: 8, wandererFameMult: 2 },
+    grades: { a: { min: 1, mult: 1 }, b: { min: 0.7, mult: 0.6 }, c: { min: 0.4, mult: 0.25 } },
+    over: { at: 1.5, mult: 1.5 },
+    pledges: { safe: { target: 0.6, reward: 0.55, growth: false }, normal: { target: 1, reward: 1, growth: true }, vow: { target: 1.5, reward: 2.2, growth: true } },
+    vowFail: { merit: 60, favor: 15 },
+    favor: { max: 100, a: 8, b: 4, c: 0, d: -6, vowA: 14, rerollAt: 20, extraAt: 50, rewardPerPoint: 0.005, changeKeep: 0.5 },
+    growthCap: 20,
+  },
   assist: { tier: 3, cooldownDays: 3, gear: { hp: 1.35, dmg: 1.35, armor: 1.9 } },
   guildWar: { teamMax: 5, cooldownHours: 4, shieldHours: 1, goldFights: 4, fame: 3, contribution: 24, rewardCooldownHours: 24, rewardsPerPerson: 3, npcGear: { hp: 1.05, dmg: 1.05, armor: 1.2 } },
   skills: {

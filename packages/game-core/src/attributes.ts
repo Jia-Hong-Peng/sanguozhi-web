@@ -4,6 +4,8 @@ import { ATTRS, type Attr, type AttrRecord, type Equipped } from './types';
 export interface AttrDetail {
   base: number;
   trained: number;
+  /** 評定的屬性歷練 */
+  growth: number;
   equipment: number;
   temporary: number;
   effective: number;
@@ -41,6 +43,8 @@ export interface AttrInput {
   trained: AttrRecord;
   equipped: Equipped;
   temporary?: Partial<AttrRecord>;
+  /** 評定的屬性歷練(只影響明細的顯示;戰鬥端把它併進 trained 傳進來) */
+  growth?: Partial<AttrRecord>;
 }
 
 export function attributeDetails(input: AttrInput, cfg: BalanceConfig): Record<Attr, AttrDetail> {
@@ -49,11 +53,13 @@ export function attributeDetails(input: AttrInput, cfg: BalanceConfig): Record<A
   const out = {} as Record<Attr, AttrDetail>;
   for (const a of ATTRS) {
     const trained = input.trained[a];
-    const base = cfg.attributes.start + trained;
+    const growth = input.growth?.[a] ?? 0;
+    const base = cfg.attributes.start + trained + growth;
     const temporary = input.temporary?.[a] ?? 0;
     out[a] = {
       base: cfg.attributes.start,
       trained,
+      growth,
       equipment: bonus[a],
       temporary,
       effective: base + bonus[a] + temporary,

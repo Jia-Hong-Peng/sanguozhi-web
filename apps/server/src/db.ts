@@ -727,6 +727,39 @@ const MIGRATIONS: Array<{ version: number; sql: string }> = [
       );
     `,
   },
+  {
+    version: 24,
+    sql: `
+      -- 評定:每期領一件差事(一期一筆);器重;屬性歷練(考核甲等才有,和訓練分開算)
+      CREATE TABLE council_terms (
+        character_id TEXT NOT NULL REFERENCES characters(id),
+        period_key INTEGER NOT NULL,
+        mission_id TEXT NOT NULL,
+        pledge TEXT NOT NULL,
+        target INTEGER NOT NULL CHECK (target >= 1),
+        progress INTEGER NOT NULL DEFAULT 0,
+        status TEXT NOT NULL CHECK (status IN ('active', 'done')),
+        taken_at INTEGER NOT NULL,
+        settled_at INTEGER,
+        result TEXT,
+        seen INTEGER NOT NULL DEFAULT 0,
+        PRIMARY KEY (character_id, period_key)
+      );
+      CREATE TABLE council_state (
+        character_id TEXT PRIMARY KEY REFERENCES characters(id),
+        faction_id TEXT NOT NULL DEFAULT '',
+        favor INTEGER NOT NULL DEFAULT 0 CHECK (favor >= 0),
+        reroll_key INTEGER NOT NULL DEFAULT -1,
+        rerolls INTEGER NOT NULL DEFAULT 0
+      );
+      ALTER TABLE characters ADD COLUMN g_str INTEGER NOT NULL DEFAULT 0;
+      ALTER TABLE characters ADD COLUMN g_dex INTEGER NOT NULL DEFAULT 0;
+      ALTER TABLE characters ADD COLUMN g_agi INTEGER NOT NULL DEFAULT 0;
+      ALTER TABLE characters ADD COLUMN g_con INTEGER NOT NULL DEFAULT 0;
+      ALTER TABLE characters ADD COLUMN g_cha INTEGER NOT NULL DEFAULT 0;
+      ALTER TABLE characters ADD COLUMN g_int INTEGER NOT NULL DEFAULT 0;
+    `,
+  },
 ];
 
 export type Db = DatabaseSync;

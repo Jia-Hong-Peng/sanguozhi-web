@@ -166,7 +166,7 @@ async function capacity(seed0: number, perDay: number, days: number) {
   const periods: Array<Record<string, number>> = [];
   const cur = (): Record<string, number> => {
     const k = Math.floor(built.game.dayKey() / cfg.council.periodDays);
-    return (periods[k] ??= { win: 0, boss: 0, arena: 0, spar: 0, loot: 0, gov: 0, level: 0 });
+    return (periods[k] ??= { win: 0, boss: 0, arena: 0, spar: 0, loot: 0, gov: 0, level: 0, wins: 0, fame: 0 });
   };
   built.game.events.on((e) => {
     if (e.characterId !== id) return;
@@ -231,7 +231,10 @@ async function capacity(seed0: number, perDay: number, days: number) {
       const t = ar.rivals.filter((r: any) => r.challengeable).at(-1);
       if (!t || (await call('POST', '/api/arena/challenge', { rivalId: t.id })).status !== 200) break;
     }
-    cur().level = (await call('GET', '/api/character')).json.level;
+    const meEnd = (await call('GET', '/api/character')).json;
+    cur().level = meEnd.level;
+    cur().wins = meEnd.wins;
+    cur().fame = meEnd.fame;
     clock.t += gap;
   }
   return periods.filter(Boolean);
@@ -241,11 +244,11 @@ describe('各種差事一期的產能', () => {
   it('什麼都做一點的玩家,一期各做得到幾次(印出來核對份量)', async () => {
     const lines: string[] = [];
     for (const perDay of [3, 1]) {
-      const ps = await capacity(5200 + perDay, perDay, 18);
-      for (const [i, p] of ps.entries()) lines.push(`一天 ${perDay} 次·第 ${i + 1} 期(等級 ${p.level}):出征勝 ${p.win} · 首領 ${p.boss} · 擂台勝 ${p.arena} · 切磋 ${p.spar} · 戰利品 ${p.loot} · 內政 ${p.gov}`);
+      const ps = await capacity(5200 + perDay, perDay, Number(process.env.PLAY_DAYS ?? 18));
+      for (const [i, p] of ps.entries()) lines.push(`一天 ${perDay} 次·第 ${i + 1} 期(等級 ${p.level}):出征勝 ${p.win} · 首領 ${p.boss} · 擂台勝 ${p.arena} · 切磋 ${p.spar} · 戰利品 ${p.loot} · 內政 ${p.gov} · 累計勝場 ${p.wins} · 名望 ${p.fame}`);
     }
     console.log(`\n=== 產能 ===\n${lines.join('\n')}\n`);
     expect(lines.length).toBeGreaterThan(0);
-  }, 240_000);
+  }, 900_000);
 });
 

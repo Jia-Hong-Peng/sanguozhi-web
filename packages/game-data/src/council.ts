@@ -37,7 +37,7 @@ export const councilMissions: CouncilMissionDef[] = [
   { id: 'win', kind: 'win', title: '清剿盜匪', amount: 36, unit: '場出征勝利', attr: 'str', minLevel: 1, faction: false, weight: 1.2, brief: '{city}一帶的道路不平靜,商旅和百姓都在抱怨。出去把那些盜匪清一清。', link: 'expedition' },
   { id: 'boss', kind: 'boss', title: '討伐賊首', amount: 4, unit: '個首領', attr: 'dex', minLevel: 12, faction: false, brief: '小股的盜匪殺不完,要打就打帶頭的。去把幾個賊首拿下,其他人自然就散了。', link: 'expedition' },
   { id: 'dungeon', kind: 'dungeon', title: '攻克關隘', amount: 3, unit: '次關隘通關', attr: 'con', minLevel: 10, faction: false, weight: 1.4, brief: '有幾處險要被人佔著,不拔掉遲早是禍患。帶上你的部將,去把它打下來。', link: 'dungeons' },
-  { id: 'arena', kind: 'arena', title: '擂台揚威', amount: 4, unit: '場擂台勝利', attr: 'agi', minLevel: 5, faction: false, brief: '各地的武人都在看擂台。你上去贏幾場,讓人知道這裡有能打的人。', link: 'arena' },
+  { id: 'arena', kind: 'arena', title: '擂台揚威', amount: 5, unit: '場擂台勝利', attr: 'agi', minLevel: 5, faction: false, brief: '各地的武人都在看擂台。你上去贏幾場,讓人知道這裡有能打的人。', link: 'arena' },
   { id: 'spar', kind: 'spar', title: '切磋武藝', amount: 8, unit: '次切磋', attr: 'dex', minLevel: 1, faction: false, weight: 0.7, brief: '刀槍放久了會鈍,人也是。找城裡的人過過招,輸贏不要緊,別生疏了。', link: 'city' },
   { id: 'loot', kind: 'loot', title: '蒐集軍資', amount: 4, unit: '件戰利品(出征掉落的裝備)', attr: 'cha', minLevel: 1, faction: false, weight: 1.1, brief: '庫裡的兵甲不夠用。你出去打仗的時候留意一下,能用的都帶回來。', link: 'expedition' },
   { id: 'intrigue', kind: 'intrigue', title: '行間用計', amount: 4, unit: '次成功的謀略', attr: 'int', minLevel: 5, faction: true, weight: 1.2, brief: '鄰近的城池不是鐵板一塊。你去想想辦法,能讓他們亂一點是一點。', link: 'intrigue' },

@@ -75,10 +75,10 @@ export const ambitions: AmbitionDef[] = [
     kinds: ['win', 'boss', 'arena', 'spar'],
     stages: [
       { title: '勇卒', needs: [n('level', 3), n('wins', 20)] },
-      { title: '驍將', needs: [n('level', 12), n('wins', 150), n('arena', 3)] },
-      { title: '猛將', needs: [n('level', 20), n('wins', 400), n('growth_war', 3)] },
-      { title: '虎臣', needs: [n('level', 30), n('wins', 900), n('arena', 12), n('growth_war', 8)] },
-      { title: '萬人敵', needs: [n('level', 40), n('wins', 1800), n('arena', 18), n('growth_war', 15)] },
+      { title: '驍將', needs: [n('level', 10), n('wins', 150), n('arena', 3)] },
+      { title: '猛將', needs: [n('level', 16), n('wins', 400), n('growth_war', 3)] },
+      { title: '虎臣', needs: [n('level', 24), n('wins', 900), n('arena', 12), n('growth_war', 8)] },
+      { title: '萬人敵', needs: [n('level', 34), n('wins', 1800), n('arena', 18), n('growth_war', 15)] },
     ],
   },
   {

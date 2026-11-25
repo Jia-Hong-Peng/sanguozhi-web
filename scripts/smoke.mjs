@@ -72,9 +72,11 @@ try {
   check('出征一場戰鬥並有戰報', f.status === 200 && f.json.battle.rounds.length > 0);
 
   // 簽到
-  const d = await call(a.token, 'POST', '/api/daily/claim');
-  check('每日簽到', d.status === 200 && d.json.reward.gold > 0);
-  check('重複簽到被擋', (await call(a.token, 'POST', '/api/daily/claim')).status === 400);
+  const gold0 = (await call(a.token, 'GET', '/api/character')).json.gold;
+  const d = await call(a.token, 'POST', '/api/auto');
+  check('每日簽到(自動)', d.status === 200 && d.json.notices.some((n) => n.startsWith('每日簽到')) && d.json.character.gold > gold0);
+  const d2 = await call(a.token, 'POST', '/api/auto');
+  check('同一天不會再簽到', d2.status === 200 && !d2.json.notices.some((n) => n.startsWith('每日簽到')) && d2.json.character.gold === d.json.character.gold);
 
   // 用資料庫補點資源(只改測試資料庫),其餘全部走 HTTP
   const db = new DatabaseSync(dbPath);

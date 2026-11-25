@@ -122,7 +122,7 @@ export interface BalanceConfig {
     fameBase: number;
     fameRankJump: number;
   };
-  quests: { maxActive: number; storyMaxActive: number };
+  quests: { storyMaxActive: number };
   /** 玩家之間的材料市集 */
   market: { maxListings: number; saleFeePct: number; maxQty: number; maxPrice: number };
   /** 防洗錢:同一組買賣雙方在視窗時間內最多成交幾次(拍賣與市集共用) */
@@ -285,8 +285,6 @@ export interface BalanceConfig {
     /** 超過這麼久沒簽到,連續天數歸零(小時) */
     resetHours: number;
   };
-  /** 每週試煉:一週幾個遊戲日;首次通關的額外獎勵(玉石、名望依第幾座關隘遞增;金幣是幾場出征) */
-  trial: { weekDays: number; jadeBase: number; jadePerDungeon: number; fameBase: number; famePerDungeon: number; goldFights: number };
   /** 評定:每隔幾個遊戲日領一件差事,期末考核 */
   council: {
     /** 一期幾個遊戲日 */
@@ -294,7 +292,7 @@ export interface BalanceConfig {
     /** 一次拿出幾件差事;器重到 favor.extraAt 之後多一件 */
     proposals: number;
     /** 「照常領命、甲等」的基準賞賜:戰功、名望、金幣(幾場出征);沒仕官的人名望乘上 wandererFameMult */
-    reward: { merit: number; fame: number; goldFights: number; wandererFameMult: number };
+    reward: { merit: number; fame: number; goldFights: number; jade: number; wandererFameMult: number };
     /** 各等第的完成比例門檻與賞賜倍率(不到丙等就是丁等,沒有賞賜) */
     grades: { a: { min: number; mult: number }; b: { min: number; mult: number }; c: { min: number; mult: number } };
     /** 超額:完成比例到 at 倍,賞賜再乘 mult */

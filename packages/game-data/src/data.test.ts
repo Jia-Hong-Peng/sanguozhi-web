@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { SLOTS, itemAvailableAt } from '@sgz/core';
-import { cities, consumables, dungeons, enemies, itemTemplates, quests, rivals } from './index';
+import { cities, consumables, dungeons, enemies, itemTemplates, rivals, storyQuests } from './index';
 
 describe('內容資料完整性', () => {
   it('每種敵人都屬於某座城的某個出征區域', () => {
@@ -8,16 +8,16 @@ describe('內容資料完整性', () => {
     for (const e of enemies) expect(regionIds.has(e.regionId), e.id).toBe(true);
   });
 
-  it('敵人 id、任務 id、對手 id 都不重複', () => {
-    for (const list of [enemies.map((e) => e.id), quests.map((q) => q.id), rivals.map((r) => r.id)]) {
+  it('敵人 id、劇情任務 id、對手 id 都不重複', () => {
+    for (const list of [enemies.map((e) => e.id), storyQuests.map((q) => q.id), rivals.map((r) => r.id)]) {
       expect(new Set(list).size).toBe(list.length);
     }
   });
 
-  it('任務指向的敵人都存在', () => {
+  it('劇情任務指向的敵人與關隘都存在', () => {
     const ids = new Set([...enemies.map((e) => e.id), ...dungeons.map((d) => `${d.id}:boss`)]);
     const dungeonIds = new Set(dungeons.map((d) => d.id));
-    for (const q of quests) {
+    for (const q of storyQuests) {
       if ((q.type === 'kill' && q.target !== 'any') || (q.type === 'boss' && q.target)) expect(ids.has(q.target), q.id).toBe(true);
       if (q.type === 'dungeon' && q.target !== 'any') expect(dungeonIds.has(q.target), q.id).toBe(true);
     }

@@ -128,7 +128,6 @@ export function City() {
         {data.heading > 0 && <div className="small muted">有 {data.heading} 位武將正在趕來這座城。</div>}
         <div className="row small">
           <a className="btn" href="#/hall">官府</a>
-          <a className="btn" href="#/tavern">酒館</a>
           <a className="btn" href="#/arena">比武擂台</a>
           <a className="btn" href="#/intrigue">謀略</a>
         </div>

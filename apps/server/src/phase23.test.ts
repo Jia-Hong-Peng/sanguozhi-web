@@ -81,11 +81,12 @@ describe('評定的規則(純函式)', () => {
     const a = councilOutcome({ ...base, progress: 10, pledge: 'normal' }, balance);
     expect(a).toMatchObject({ grade: 'a', merit: C.reward.merit, fame: C.reward.fame, favor: C.favor.a, growth: true, vowFailed: false });
     expect(a.gold).toBe(Math.round(goldPerFight(20, balance) * C.reward.goldFights));
+    expect(a.jade).toBe(C.reward.jade);
     const safe = councilOutcome({ ...base, progress: 10, pledge: 'safe' }, balance);
     expect(safe.merit).toBeLessThan(a.merit);
     expect(safe.growth).toBe(false);
     const d = councilOutcome({ ...base, progress: 1, pledge: 'normal' }, balance);
-    expect(d).toMatchObject({ grade: 'd', merit: 0, gold: 0, fame: 0, favor: C.favor.d, growth: false });
+    expect(d).toMatchObject({ grade: 'd', merit: 0, gold: 0, jade: 0, fame: 0, favor: C.favor.d, growth: false });
     const over = councilOutcome({ ...base, progress: 15, pledge: 'normal' }, balance);
     expect(over.merit).toBe(Math.round(C.reward.merit * C.over.mult));
   });
@@ -95,8 +96,9 @@ describe('評定的規則(純函式)', () => {
     const ok = councilOutcome({ ...base, progress: 10, pledge: 'vow' }, balance);
     expect(ok.merit).toBe(Math.round(C.reward.merit * C.pledges.vow.reward));
     expect(ok.favor).toBe(C.favor.vowA);
+    expect(ok.jade).toBe(Math.round(C.reward.jade * C.pledges.vow.reward));
     const fail = councilOutcome({ ...base, progress: 6, pledge: 'vow' }, balance);
-    expect(fail).toMatchObject({ vowFailed: true, merit: -C.vowFail.merit, favor: -C.vowFail.favor, gold: 0, growth: false });
+    expect(fail).toMatchObject({ vowFailed: true, merit: -C.vowFail.merit, favor: -C.vowFail.favor, gold: 0, jade: 0, growth: false });
     expect(councilOutcome({ ...base, progress: 7, pledge: 'vow' }, balance).vowFailed).toBe(false);
     const wander = councilOutcome({ ...base, inFaction: false, progress: 10, pledge: 'normal' }, balance);
     expect(wander.merit).toBe(0);
@@ -195,6 +197,8 @@ describe('評定:進度與考核', () => {
     expect(res.merit).toBeGreaterThanOrEqual(C.reward.merit);
     const after = char(w, a);
     expect(after.gold).toBe(before.gold + res.gold);
+    expect(res.jade).toBeGreaterThanOrEqual(C.reward.jade);
+    expect(after.jade).toBe(before.jade + res.jade);
     expect(after.fame).toBe(before.fame + res.fame);
     expect(after.g_str).toBe(1);
     expect((w.built.db.prepare('SELECT contribution FROM faction_members WHERE character_id = ?').get(a.id) as any).contribution).toBe(meritBefore + res.merit);

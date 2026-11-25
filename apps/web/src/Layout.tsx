@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { api } from './api';
+import { api, type CharacterView } from './api';
 import { Avatar } from './components/Art';
 import { Icon } from './components/Icons';
 import { formatDuration, useGame, useTick } from './game';
@@ -19,7 +19,6 @@ import { Hall, Intrigue, WarRoom } from './pages/Strategy';
 import { Skills } from './pages/Skills';
 import { Bonds } from './pages/Bonds';
 import { GuildWar, GuildWarReport } from './pages/GuildWar';
-import { Tavern } from './pages/Tavern';
 import { Training } from './pages/Training';
 import { Council } from './pages/Council';
 import { Ambition } from './pages/Ambition';
@@ -27,22 +26,60 @@ import { Auction } from './pages/Auction';
 import { Market } from './pages/Market';
 import { Achievements, Guild, JadeMerchant, Leaderboard, Mailbox } from './pages/Social';
 
-const GROUPS: Array<{ title: string; items: Array<{ id: string; label: string }> }> = [
-  { title: '日常', items: [{ id: 'overview', label: '總覽' }, { id: 'ambition', label: '志向' }, { id: 'council', label: '評定' }, { id: 'city', label: '城內' }, { id: 'expedition', label: '出征' }, { id: 'battles', label: '戰報' }, { id: 'mailbox', label: '郵箱' }] },
-  { title: '天下', items: [{ id: 'world', label: '天下地圖' }, { id: 'hall', label: '官府' }, { id: 'war', label: '軍務' }, { id: 'intrigue', label: '謀略' }, { id: 'history', label: '史書' }, { id: 'bonds', label: '名將錄' }, { id: 'story', label: '劇情任務' }] },
-  { title: '戰鬥', items: [{ id: 'dungeons', label: '關隘' }, { id: 'arena', label: '比武擂台' }, { id: 'guildwar', label: '勢力戰' }] },
-  { title: '成長', items: [{ id: 'skills', label: '兵法' }, { id: 'training', label: '訓練道場' }, { id: 'tavern', label: '酒館' }, { id: 'mercenaries', label: '部將' }] },
-  { title: '工坊與商店', items: [{ id: 'weaponsmith', label: '兵器鐵匠' }, { id: 'armorsmith', label: '盔甲鐵匠' }, { id: 'forge', label: '鍛造爐' }, { id: 'general', label: '南北雜貨' }, { id: 'alchemist', label: '藥鋪' }] },
-  { title: '交易', items: [{ id: 'auction', label: '拍賣行' }, { id: 'market', label: '市集' }, { id: 'jade', label: '玉石商人' }] },
-  { title: '社群', items: [{ id: 'guild', label: '小隊' }, { id: 'leaderboard', label: '排行榜' }, { id: 'achievements', label: '成就' }] },
+interface MenuItem {
+  /** 點選單會去的那一頁 */
+  id: string;
+  label: string;
+  /** 這一項底下的分頁(頁面上方的頁籤);沒有就是單獨一頁 */
+  tabs?: Array<{ id: string; label: string }>;
+}
+
+/** 選單:相近的頁面收成一項,進去之後用上方的頁籤切換。舊的網址(#/dungeons、#/story…)都還能用。 */
+const GROUPS: Array<{ title: string; items: MenuItem[] }> = [
+  {
+    title: '日常',
+    items: [
+      { id: 'overview', label: '總覽' },
+      { id: 'ambition', label: '志向' },
+      { id: 'council', label: '評定' },
+      { id: 'city', label: '城內' },
+      { id: 'expedition', label: '戰鬥', tabs: [{ id: 'expedition', label: '出征' }, { id: 'dungeons', label: '關隘' }, { id: 'arena', label: '擂台' }, { id: 'battles', label: '戰報' }] },
+      { id: 'mailbox', label: '郵箱' },
+    ],
+  },
+  {
+    title: '天下',
+    items: [
+      { id: 'world', label: '天下地圖' },
+      { id: 'hall', label: '勢力', tabs: [{ id: 'hall', label: '官府' }, { id: 'war', label: '軍務' }, { id: 'intrigue', label: '謀略' }, { id: 'guild', label: '小隊' }, { id: 'guildwar', label: '勢力戰' }] },
+      { id: 'bonds', label: '人物', tabs: [{ id: 'bonds', label: '名將錄' }, { id: 'story', label: '劇情任務' }, { id: 'history', label: '史書' }] },
+      { id: 'leaderboard', label: '排行與成就', tabs: [{ id: 'leaderboard', label: '排行榜' }, { id: 'achievements', label: '成就' }] },
+    ],
+  },
+  {
+    title: '成長',
+    items: [
+      { id: 'skills', label: '修練', tabs: [{ id: 'skills', label: '兵法' }, { id: 'training', label: '訓練' }] },
+      { id: 'mercenaries', label: '部將' },
+      { id: 'forge', label: '鍛造' },
+    ],
+  },
+  {
+    title: '買賣',
+    items: [
+      { id: 'weaponsmith', label: '商店', tabs: [{ id: 'weaponsmith', label: '兵器' }, { id: 'armorsmith', label: '盔甲' }, { id: 'general', label: '雜貨' }, { id: 'alchemist', label: '藥鋪' }, { id: 'jade', label: '玉石商人' }] },
+      { id: 'auction', label: '交易', tabs: [{ id: 'auction', label: '拍賣行' }, { id: 'market', label: '市集' }] },
+    ],
+  },
 ];
-const MENU = GROUPS.flatMap((g) => g.items);
+const pagesOf = (m: MenuItem): string[] => (m.tabs ? m.tabs.map((t) => t.id) : [m.id]);
+const PAGES = GROUPS.flatMap((g) => g.items).flatMap((m) => m.tabs ?? [{ id: m.id, label: m.label }]);
 
 /** 手機底部的快速列:最常去的四頁,其餘從「全部」打開完整選單。 */
 const TABBAR = [
   { id: 'overview', label: '總覽' },
   { id: 'council', label: '評定' },
-  { id: 'expedition', label: '出征' },
+  { id: 'expedition', label: '戰鬥' },
   { id: 'city', label: '城內' },
 ];
 
@@ -64,7 +101,7 @@ interface GoalsLite {
 
 /** 選單上的提醒:哪幾頁現在有事可以做(換頁或戰績有變化時重新問一次)。 */
 function useBadges(page: string): Record<string, boolean> {
-  const { char } = useGame();
+  const { char, setChar, toast } = useGame();
   const [b, setB] = useState<{ ambition: boolean; council: boolean; bonds: boolean }>({ ambition: false, council: false, bonds: false });
   useEffect(() => {
     let live = true;
@@ -79,11 +116,19 @@ function useBadges(page: string): Record<string, boolean> {
         });
       })
       .catch(() => {});
+    // 簽到與成就是自動的:順手結算,有發東西就跳出來告訴玩家
+    api<{ notices: string[]; character: CharacterView }>('POST', '/api/auto')
+      .then((r) => {
+        if (!live || r.notices.length === 0) return;
+        setChar(r.character, true);
+        for (const n of r.notices) toast('info', n);
+      })
+      .catch(() => {});
     return () => {
       live = false;
     };
-  }, [page, char.wins, char.level, char.fame]);
-  return { ...b, overview: char.dailyAvailable };
+  }, [page, char.wins, char.level, char.fame]); // eslint-disable-line react-hooks/exhaustive-deps
+  return b;
 }
 
 export function Layout() {
@@ -91,6 +136,9 @@ export function Layout() {
   const hash = useHash();
   const route = hash.replace(/^#\//, '').split('/');
   const page = route[0] ?? 'overview';
+  /** 單場戰報算在「戰報」這一頁底下 */
+  const at = page === 'battle' ? 'battles' : page;
+  const tabs = GROUPS.flatMap((g) => g.items).find((m) => pagesOf(m).includes(at))?.tabs ?? null;
   const [open, setOpen] = useState<Record<string, boolean>>({});
   const [menuOpen, setMenuOpen] = useState(false);
   const badges = useBadges(page);
@@ -99,7 +147,7 @@ export function Layout() {
   useEffect(() => {
     setMenuOpen(false);
     window.scrollTo({ top: 0 });
-    const label = page === 'battle' ? '戰報' : MENU.find((m) => m.id === page)?.label ?? '總覽';
+    const label = PAGES.find((m) => m.id === at)?.label ?? '總覽';
     document.title = `${label} · 三國志WEB`;
   }, [hash]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -111,19 +159,20 @@ export function Layout() {
       <div className="main">
         <nav className={menuOpen ? 'leftmenu open' : 'leftmenu'} aria-label="主選單">
           {GROUPS.map((g) => {
-            const isOn = (id: string) => page === id || (page === 'battle' && id === 'battles');
-            const active = g.items.some((m) => isOn(m.id)) || g.items.some((m) => m.id === 'bonds' && dot(m.id));
+            const isOn = (m: MenuItem) => pagesOf(m).includes(at);
+            const has = (m: MenuItem) => pagesOf(m).some(dot);
+            const active = g.items.some(isOn) || g.items.some((m) => m.id === 'bonds' && has(m));
             return (
               <details key={g.title} className="menu-group" open={open[g.title] ?? (active || g.title === '日常')} onToggle={(e) => {
                   const isOpen = (e.currentTarget as HTMLDetailsElement).open;
                   setOpen((o) => (o[g.title] === isOpen ? o : { ...o, [g.title]: isOpen }));
                 }}>
-                <summary>{g.title}{!(open[g.title] ?? (active || g.title === '日常')) && g.items.some((m) => dot(m.id)) && <i className="dot" style={{ marginLeft: 6 }} />}</summary>
+                <summary>{g.title}{!(open[g.title] ?? (active || g.title === '日常')) && g.items.some(has) && <i className="dot" style={{ marginLeft: 6 }} />}</summary>
                 {g.items.map((m) => (
-                  <a key={m.id} className={isOn(m.id) ? 'menu-item on' : 'menu-item'} href={`#/${m.id}`} aria-current={isOn(m.id) ? 'page' : undefined}>
+                  <a key={m.id} className={isOn(m) ? 'menu-item on' : 'menu-item'} href={`#/${m.id}`} aria-current={isOn(m) ? 'page' : undefined}>
                     <span>{m.label}</span>
                     {m.id === 'mailbox' && char.mailCount > 0 && <span className="badge">{char.mailCount}</span>}
-                    {dot(m.id) && <i className="dot" title="有事可以做" />}
+                    {has(m) && <i className="dot" title="有事可以做" />}
                   </a>
                 ))}
               </details>
@@ -131,20 +180,26 @@ export function Layout() {
           })}
         </nav>
         <main className="content" key={hash}>
+          {tabs && (
+            <div className="tabs page-tabs" role="tablist">
+              {tabs.map((t) => (
+                <a key={t.id} role="tab" aria-selected={t.id === at} className={t.id === at ? 'tab on' : 'tab'} href={`#/${t.id}`}>{t.label}{dot(t.id) && <i className="dot" />}</a>
+              ))}
+            </div>
+          )}
           {page === 'overview' && <Overview />}
           {page === 'city' && <City />}
           {page === 'history' && <History />}
           {page === 'bonds' && <Bonds />}
           {page === 'story' && <Story />}
           {page === 'expedition' && <Expedition />}
-          {(page === 'world' || page === 'stable') && <WorldMap />}
+          {page === 'world' && <WorldMap />}
           {page === 'ambition' && <Ambition />}
           {page === 'council' && <Council />}
           {page === 'hall' && <Hall />}
           {page === 'war' && <WarRoom />}
           {page === 'intrigue' && <Intrigue />}
           {page === 'arena' && <Arena />}
-          {page === 'tavern' && <Tavern />}
           {page === 'mercenaries' && <Mercenaries />}
           {page === 'dungeons' && <Dungeons />}
           {page === 'forge' && <Forge />}
@@ -164,7 +219,7 @@ export function Layout() {
           {page === 'mailbox' && <Mailbox />}
           {page === 'battles' && <BattleList />}
           {page === 'battle' && route[1] && <BattleReport id={route[1]} />}
-          {![...MENU.map((m) => m.id), 'battle', 'stable'].includes(page) && <Overview />}
+          {![...PAGES.map((m) => m.id), 'battle'].includes(page) && <Overview />}
         </main>
       </div>
       <footer className="foot">

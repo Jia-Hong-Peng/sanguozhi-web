@@ -11,6 +11,7 @@ interface PledgeView {
   merit: number;
   fame: number;
   gold: number;
+  jade: number;
   favor: number;
   growth: boolean;
 }
@@ -33,6 +34,7 @@ interface ResultView {
   merit: number;
   fame: number;
   gold: number;
+  jade: number;
   favor: number;
   favorAfter: number;
   attrName: string | null;
@@ -76,6 +78,7 @@ function ResultLine({ r }: { r: ResultView }) {
     r.merit > 0 ? `戰功 +${r.merit}` : null,
     r.fame > 0 ? `名望 +${r.fame}` : null,
     r.gold > 0 ? `金幣 +${r.gold}` : null,
+    r.jade > 0 ? `玉石 +${r.jade}` : null,
     r.favor !== 0 ? `器重 ${r.favor > 0 ? '+' : ''}${r.favor}` : null,
     r.attrName ? `${r.attrName} +1(歷練)` : null,
   ].filter(Boolean);
@@ -223,7 +226,7 @@ export function Council() {
                       <button key={x.id} role="radio" aria-checked={x.id === sel} className={`pledge pledge-${x.id}${x.id === sel ? ' on' : ''}`} title={x.description} onClick={() => setPick({ ...pick, [m.id]: x.id })}>
                         <b>{x.name}</b>
                         <span className="pledge-target">{x.target} <small>{m.unit}</small></span>
-                        <span className="small">{x.merit > 0 && `戰功 ${x.merit} · `}名望 {x.fame} · 金幣 {x.gold}</span>
+                        <span className="small">{x.merit > 0 && `戰功 ${x.merit} · `}名望 {x.fame} · 金幣 {x.gold}{x.jade > 0 && ` · 玉石 ${x.jade}`}</span>
                         <span className="small">器重 +{x.favor}{x.growth ? ` · ${m.attrName} +1` : ' · 沒有歷練'}</span>
                       </button>
                     ))}

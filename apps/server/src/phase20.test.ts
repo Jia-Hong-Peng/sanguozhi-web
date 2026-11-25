@@ -346,7 +346,7 @@ describe('名望與遷移', () => {
   it('遷移 18 建立交情、見聞錄、年表三張表', async () => {
     const w = await world();
     const v = w.built.db.prepare('SELECT version FROM schema_migrations ORDER BY version').all() as any[];
-    expect(v.at(-1)!.version).toBe(28);
+    expect(v.at(-1)!.version).toBe(29);
     for (const t of ['bonds', 'encounter_log', 'chronicle']) expect(w.built.db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?").get(t)).toBeTruthy();
   });
 });

@@ -20,7 +20,7 @@ import {
   type PartyUnit,
   type TargetPriority,
 } from '@sgz/core';
-import { affixes, skillById, dungeonById, dungeons, itemTemplates, trialById, trials, type DungeonDef } from '@sgz/data';
+import { affixes, skillById, dungeonById, dungeons, itemTemplates, type DungeonDef } from '@sgz/data';
 import { GameError } from './errors';
 import type { Game } from './game';
 import type { MercenaryService } from './mercenaries';
@@ -36,8 +36,6 @@ interface RunRow {
   tier: number;
   priority: TargetPriority;
   party: Array<{ mercId: string; hp: number }>;
-  /** 這趟接受的每週試煉(沒有就是 null) */
-  trial: string | null;
 }
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
@@ -56,34 +54,12 @@ export class DungeonService {
   private loadRun(characterId: string): RunRow | null {
     const r = this.g.db.prepare('SELECT * FROM dungeon_runs WHERE character_id = ?').get(characterId) as Row | undefined;
     if (!r) return null;
-    return { dungeon_id: r.dungeon_id, stage: r.stage, level: r.level, tier: r.tier ?? 0, priority: r.priority, party: JSON.parse(r.party), trial: (r.trial as string | null) ?? null };
+    return { dungeon_id: r.dungeon_id, stage: r.stage, level: r.level, tier: r.tier ?? 0, priority: r.priority, party: JSON.parse(r.party) };
   }
 
   private progress(characterId: string, dungeonId: string) {
     const r = this.g.db.prepare('SELECT * FROM dungeon_progress WHERE character_id = ? AND dungeon_id = ?').get(characterId, dungeonId) as Row | undefined;
     return { completions: (r?.completions ?? 0) as number, attempts: (r?.attempts ?? 0) as number, bestStage: (r?.best_stage ?? 0) as number, tierCleared: (r?.tier_cleared ?? 0) as number };
-  }
-
-  /** 現在是第幾週(每 trial.weekDays 個遊戲日一週),這一週的試煉是哪一個,這一週什麼時候結束。 */
-  private week(now: number = this.g.now()) {
-    const days = Math.max(1, this.g.cfg.trial.weekDays);
-    const key = Math.floor(this.g.dayKey(now) / days);
-    const dayMs = 86_400_000 / Math.max(0.0001, this.g.cfg.gameSpeed);
-    const def = trials[((key % trials.length) + trials.length) % trials.length]!;
-    return { key, def, endsAt: this.g.worldEpoch() + (key + 1) * days * dayMs };
-  }
-
-  /** 每週試煉的獎勵:依關隘的順序遞增。 */
-  private trialReward(d: DungeonDef, level: number) {
-    const T = this.g.cfg.trial;
-    const i = dungeons.indexOf(d);
-    return { jade: T.jadeBase + T.jadePerDungeon * i, fame: T.fameBase + T.famePerDungeon * i, gold: Math.round(goldPerFight(level, this.g.cfg) * T.goldFights) };
-  }
-
-  private trialView(characterId: string) {
-    const w = this.week();
-    const done = this.g.db.prepare('SELECT dungeon_id FROM trial_clears WHERE character_id = ? AND week_key = ?').get(characterId, w.key) as { dungeon_id: string } | undefined;
-    return { id: w.def.id, name: w.def.name, description: w.def.description, hp: w.def.hp, dmg: w.def.dmg, endsAt: w.endsAt, cleared: !!done, clearedDungeon: done ? (dungeonById.get(done.dungeon_id)?.name ?? null) : null };
   }
 
   private stageLevel(d: DungeonDef, runLevel: number, offset: number): number {
@@ -103,7 +79,6 @@ export class DungeonService {
       level: run.level,
       tier: run.tier,
       tierName: this.g.cfg.dungeon.tiers[run.tier]?.name ?? '普通',
-      trial: run.trial ? (trialById.get(run.trial)?.name ?? null) : null,
       priority: run.priority,
       party: run.party.map((p) => {
         if (isAssist(p.mercId)) {
@@ -129,7 +104,6 @@ export class DungeonService {
       points: { current: live.ap.points, max: this.g.cfg.points.action.max, cost: this.g.cfg.points.dungeonStageCost },
       minHp: Math.ceil(live.max * this.g.cfg.hp.minFightPct),
       run: run ? this.runView(dungeonById.get(run.dungeon_id)!, run, characterId) : null,
-      trial: this.trialView(characterId),
       assists: this.assist ? this.assist.list(characterId) : [],
       assistRules: this.assist ? this.assist.rules() : null,
       dungeons: dungeons.map((d) => {
@@ -150,14 +124,13 @@ export class DungeonService {
             boss: !!s.boss,
             enemies: s.enemies.map((x) => ({ name: x.name, art: x.art, role: x.role, roleName: ROLE_NAMES[x.role], ability: x.ability ?? null })),
           })),
-          trialReward: this.trialReward(d, r.level as number),
           reward: { jade: d.reward.jade, materials: d.reward.materials, itemRarity: d.reward.item.rarity, uniqueChance: d.reward.unique?.chance ?? 0, firstClear: p.completions === 0 ? d.firstClear : null },
         };
       }),
     };
   }
 
-  enter(characterId: string, dungeonId: string, mercIds: string[], priority: string, tierRaw: number, key?: string, assistId?: string, trial = false) {
+  enter(characterId: string, dungeonId: string, mercIds: string[], priority: string, tierRaw: number, key?: string, assistId?: string) {
     const tier = Math.floor(Number(tierRaw) || 0);
     if (tier < 0 || tier >= this.g.cfg.dungeon.tiers.length) throw new GameError('BAD_TIER', '未知的難度');
     const d = dungeonById.get(dungeonId);
@@ -189,8 +162,8 @@ export class DungeonService {
       }
       const level = clamp(r.level, d.minLevel, d.minLevel + cfg.dungeon.levelSpan);
       this.g.db
-        .prepare('INSERT INTO dungeon_runs (character_id, dungeon_id, stage, level, priority, party, started_at, tier, trial) VALUES (?, ?, 0, ?, ?, ?, ?, ?, ?)')
-        .run(characterId, dungeonId, level, priority, JSON.stringify(party), this.g.now(), tier, trial ? this.week().def.id : null);
+        .prepare('INSERT INTO dungeon_runs (character_id, dungeon_id, stage, level, priority, party, started_at, tier) VALUES (?, ?, 0, ?, ?, ?, ?, ?)')
+        .run(characterId, dungeonId, level, priority, JSON.stringify(party), this.g.now(), tier);
       return { ok: true };
     });
     return { dungeons: this.list(characterId), character: this.g.getOverview(characterId) };
@@ -253,12 +226,7 @@ export class DungeonService {
         allies.push(this.classes.mercUnit(m, buildMercenaryUnit(m, equipment.get(m.id) ?? {}, cfg, p.hp), characterId));
       }
       const stageLevel = this.stageLevel(d, run.level, stage.levelOffset);
-      const baseEnemies = stage.enemies.map((x) => buildEnemyUnit({ name: x.name, role: x.role, hp: x.hp, dmg: x.dmg, armor: x.armor, attrs: x.attrs, ability: x.ability, priority: x.priority }, stageLevel, cfg, d.power * tierCfg.power));
-      // 每週試煉:敵人的生命與傷害乘上這趟接受的試煉的倍率
-      const tr = run.trial ? trialById.get(run.trial) : undefined;
-      const enemies = tr
-        ? baseEnemies.map((u) => ({ ...u, maxHp: Math.round(u.maxHp * tr.hp), hp: Math.round(u.maxHp * tr.hp), minDamage: Math.max(1, Math.round(u.minDamage * tr.dmg)), maxDamage: Math.max(1, Math.round(u.maxDamage * tr.dmg)) }))
-        : baseEnemies;
+      const enemies = stage.enemies.map((x) => buildEnemyUnit({ name: x.name, role: x.role, hp: x.hp, dmg: x.dmg, armor: x.armor, attrs: x.attrs, ability: x.ability, priority: x.priority }, stageLevel, cfg, d.power * tierCfg.power));
 
       const seed = this.g.seedSource();
       const rng = createRng(seed);
@@ -294,19 +262,6 @@ export class DungeonService {
           if (prog.completions === 0) {
             jade += d.firstClear.jade;
             rewards.firstClear = d.firstClear;
-          }
-          // 每週試煉:這一週第一次通關才有額外獎勵(先寫紀錄,寫得進去才給;試煉要是「這一週」的那一個)
-          if (run.trial && run.trial === this.week().def.id) {
-            const wk = this.week();
-            const ins = this.g.db.prepare('INSERT OR IGNORE INTO trial_clears (character_id, week_key, trial_id, dungeon_id, cleared_at) VALUES (?, ?, ?, ?, ?)').run(characterId, wk.key, run.trial, d.id, this.g.now());
-            if (Number(ins.changes) === 1) {
-              const tw = this.trialReward(d, r.level as number);
-              jade += tw.jade;
-              fame += tw.fame;
-              gold += tw.gold;
-              rewards.trial = { name: wk.def.name, ...tw };
-              this.g.addChronicle('trial', `${r.name}成為這一週第一位通過試煉「${wk.def.name}」的人(${d.name})。`, { characterId, uniq: `trial:${wk.key}` });
-            }
           }
           const mats = Object.fromEntries(Object.entries(d.reward.materials).map(([k, v]) => [k, Math.round((v as number) * jadeBonus)])) as Partial<Materials>;
           this.g.addMaterials(characterId, mats);

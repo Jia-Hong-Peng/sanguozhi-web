@@ -1325,6 +1325,8 @@ PTRAITS=tr_wall,tr_charge CHAIN=0.2 npm run guildwar
 
 ## 32. 每週試煉
 
+> **階段 27 起已拿掉。** `balance.trial` 與 `TRIAL=` 的模擬參數都不存在了。下面的內容只留作紀錄。
+
 參數:`balance.trial = { weekDays: 7, jadeBase: 4, jadePerDungeon: 2, fameBase: 20, famePerDungeon: 10, goldFights: 10 }`;四種試煉的倍率在 `packages/game-data/src/trials.ts`。
 
 **量法**:`TRIAL=<試煉 id> npm run dungeons`,看五座關隘平均的通關率(標準配置、部將穿裝)。
@@ -1622,3 +1624,18 @@ PTRAITS=tr_wall,tr_charge CHAIN=0.2 npm run guildwar
 | `oldDays` | 20 | 相識幾個遊戲日算舊識 |
 
 這些門檻沒有試玩過。
+
+## 38. 簡化之後的獎勵搬移(階段 27)
+
+拿掉酒館任務與每週試煉之後,它們的玉石與金幣搬到評定:`balance.council.reward = { merit: 200, fame: 20, goldFights: 16, jade: 3, wandererFameMult: 2 }`(原本 `goldFights: 12`,沒有 `jade`)。
+
+| 來源(拿掉的) | 原本大約給多少 | 現在 |
+|---|---|---|
+| 每週試煉 | 每 7 個遊戲日一次:玉石 4–12、名望 20–60、金幣 10 場出征 | 沒有 |
+| 酒館任務 | 多數是一次性的(整套合計玉石約 20);可重複的三個只給金幣與經驗 | 沒有 |
+| 評定(每 3 個遊戲日) | 甲等:金幣 12 場出征,沒有玉石 | 甲等:金幣 16 場出征、玉石 3 |
+
+- 7 個遊戲日約 2.3 期評定,每期甲等 3 玉石,一週約 7 玉石,落在原本試煉 4–12 的範圍中間。
+- 玉石和名望用同一個倍率(等第 × 領命方式 × 超額),不吃器重加成;軍令狀失敗是 0。
+- 酒館任務的經驗與保證裝備沒有搬到別處。新角色前幾級會比以前少一些金幣、經驗與一兩件裝備。
+- **沒有量過**:這次搬移是照上面的對照估的,經濟模擬(`npm run economy`)只拿掉了試煉的玉石收入,沒有加上評定的玉石,所以模擬出來的玉石收入會偏低。

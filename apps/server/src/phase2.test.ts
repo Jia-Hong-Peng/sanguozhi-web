@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { itemPrice, maxHp, type BalanceConfig, type Item } from '@sgz/core';
-import { balance, quests as questDefs } from '@sgz/data';
+import { balance } from '@sgz/data';
 import { buildApp, type BuiltApp } from './app';
+import { delta } from './quests';
 
 interface Ctx {
   built: BuiltApp;
@@ -322,142 +323,39 @@ describe('藥鋪與道具', () => {
   });
 });
 
-describe('任務(酒館)', () => {
-  const win = async (ctx: Ctx, enemyId = 'rat') => {
-    topUp(ctx);
-    const r = await ctx.call('POST', '/api/expedition/fight', { enemyId });
-    return r.json;
-  };
+describe('任務進度(劇情任務共用)', () => {
+  const id = 'c1';
 
-  it('只列出等級夠的任務', async () => {
-    const ctx = await setup();
-    const q = (await ctx.call('GET', '/api/quests')).json;
-    expect(q.maxActive).toBe(2);
-    const ids = q.quests.map((x: any) => x.id);
-    expect(ids).toContain('q_rats');
-    expect(ids).not.toContain('q_wolves');
-    expect(q.quests.every((x: any) => x.levelReq <= 1)).toBe(true);
+  it('擊敗類:指定怪物才算,any 都算;首領類只算首領', () => {
+    const rat = { type: 'MonsterDefeated', characterId: id, enemyId: 'rat', boss: false } as const;
+    expect(delta({ type: 'kill', target: 'rat' }, rat)).toEqual({ add: 1 });
+    expect(delta({ type: 'kill', target: 'boar' }, rat)).toBeNull();
+    expect(delta({ type: 'kill', target: 'any' }, rat)).toEqual({ add: 1 });
+    expect(delta({ type: 'boss', target: '' }, rat)).toBeNull();
+    const boss = { type: 'MonsterDefeated', characterId: id, enemyId: 'cao_tomb:boss', boss: true } as const;
+    expect(delta({ type: 'boss', target: '' }, boss)).toEqual({ add: 1 });
+    expect(delta({ type: 'boss', target: 'cao_tomb:boss' }, boss)).toEqual({ add: 1 });
+    expect(delta({ type: 'boss', target: 'other:boss' }, boss)).toBeNull();
   });
 
-  it('同時最多接 2 個任務', async () => {
-    const ctx = await setup();
-    expect((await ctx.call('POST', '/api/quests/q_rats/accept')).status).toBe(200);
-    expect((await ctx.call('POST', '/api/quests/q_first_wins/accept')).status).toBe(200);
-    const third = await ctx.call('POST', '/api/quests/q_any_kills/accept');
-    expect(third.json.error.code).toBe('TOO_MANY');
-    // 重複接同一個也不行
-    expect((await ctx.call('POST', '/api/quests/q_rats/accept')).json.error.code).toBe('ALREADY_ACTIVE');
+  it('勝場、出征、擂台、關隘各看各的事件;等級類直接設成目前等級;取得物品照數量加', () => {
+    expect(delta({ type: 'win', target: '' }, { type: 'BattleWon', characterId: id, source: 'expedition' })).toEqual({ add: 1 });
+    expect(delta({ type: 'win', target: '' }, { type: 'ArenaWon', characterId: id })).toBeNull();
+    expect(delta({ type: 'expedition', target: '' }, { type: 'ExpeditionCompleted', characterId: id })).toEqual({ add: 1 });
+    expect(delta({ type: 'arena', target: '' }, { type: 'ArenaWon', characterId: id })).toEqual({ add: 1 });
+    expect(delta({ type: 'dungeon', target: 'cao_tomb' }, { type: 'DungeonCompleted', characterId: id, dungeonId: 'cao_tomb' })).toEqual({ add: 1 });
+    expect(delta({ type: 'dungeon', target: 'cao_tomb' }, { type: 'DungeonCompleted', characterId: id, dungeonId: 'hulao_pass' })).toBeNull();
+    expect(delta({ type: 'dungeon', target: 'any' }, { type: 'DungeonCompleted', characterId: id, dungeonId: 'hulao_pass' })).toEqual({ add: 1 });
+    expect(delta({ type: 'level', target: '' }, { type: 'LevelReached', characterId: id, level: 7 })).toEqual({ set: 7 });
+    expect(delta({ type: 'item', target: '' }, { type: 'ItemObtained', characterId: id, count: 3 })).toEqual({ add: 3 });
+    expect(delta({ type: 'reach', target: 'luoyang' }, { type: 'Arrived', characterId: id, cityId: 'luoyang', at: 0 })).toBeNull();
   });
 
-  it('等級不足不能接', async () => {
+  it('酒館任務的路由已經拿掉', async () => {
     const ctx = await setup();
-    expect((await ctx.call('POST', '/api/quests/q_wolves/accept')).json.error.code).toBe('LEVEL_TOO_LOW');
-  });
-
-  it('擊敗指定怪物會推進進度,其他怪物不算,完成後可領獎', async () => {
-    const ctx = await setup();
-    strong(ctx, 6);
-    await ctx.call('POST', '/api/quests/q_rats/accept');
-    // 打一隻野豬:不算
-    let r = await win(ctx, 'boar');
-    const q0 = (await ctx.call('GET', '/api/quests')).json.quests.find((x: any) => x.id === 'q_rats');
-    expect(q0.progress).toBe(0);
-    let wins = 0;
-    for (let i = 0; i < 12 && wins < 3; i++) {
-      r = await win(ctx, 'rat');
-      if (r.battle?.won) wins++;
-    }
-    const q1 = (await ctx.call('GET', '/api/quests')).json.quests.find((x: any) => x.id === 'q_rats');
-    expect(q1.progress).toBe(wins);
-    expect(q1.state).toBe('active');
-  });
-
-  it('完成後領獎:金幣、經驗入帳,且只能領一次', async () => {
-    const ctx = await setup();
-    strong(ctx, 6);
-    await ctx.call('POST', '/api/quests/q_rats/accept');
-    for (let i = 0; i < 40; i++) {
-      const q = (await ctx.call('GET', '/api/quests')).json.quests.find((x: any) => x.id === 'q_rats');
-      if (q.state === 'ready') break;
-      await win(ctx, 'rat');
-    }
-    const ready = (await ctx.call('GET', '/api/quests')).json.quests.find((x: any) => x.id === 'q_rats');
-    expect(ready.state).toBe('ready');
-    expect(ready.progress).toBe(6);
-    // 沒完成的任務不能領
-    await ctx.call('POST', '/api/quests/q_first_wins/accept');
-    expect((await ctx.call('POST', '/api/quests/q_first_wins/claim')).json.error.code).toBe('NOT_READY' );
-    const gold0 = (await ctx.call('GET', '/api/character')).json.gold;
-    const [a, b] = await Promise.all([ctx.call('POST', '/api/quests/q_rats/claim'), ctx.call('POST', '/api/quests/q_rats/claim')]);
-    expect([a.status, b.status].sort()).toEqual([200, 400]);
-    const gold1 = (await ctx.call('GET', '/api/character')).json.gold;
-    expect(gold1).toBe(gold0 + 60);
-    const done = (await ctx.call('GET', '/api/quests')).json.quests.find((x: any) => x.id === 'q_rats');
-    expect(done.state).toBe('claimed');
-    expect((await ctx.call('POST', '/api/quests/q_rats/accept')).json.error.code).toBe('ALREADY_DONE');
-  });
-
-  it('到達等級類的任務,接下時以目前等級計算,夠高就直接可領', async () => {
-    const ctx = await setup();
-    setChar(ctx, { level: 7 });
-    await ctx.call('POST', '/api/quests/q_level5/accept');
-    const q = (await ctx.call('GET', '/api/quests')).json.quests.find((x: any) => x.id === 'q_level5');
-    expect(q.state).toBe('ready');
-  });
-
-  it('裝備獎勵進背包;背包滿了不能領,狀態也不會改變', async () => {
-    const ctx = await setup();
-    setChar(ctx, { level: 7 });
-    await ctx.call('POST', '/api/quests/q_level5/accept');
-    const cap = balance.inventory.pages * balance.inventory.cols * balance.inventory.rows;
-    const per = cap / balance.inventory.pages;
-    const junk = JSON.stringify({ id: 'x', templateId: 'x', name: '雜物', slot: 'boots', rarity: 'common', itemLevel: 1, levelReq: 1, minDamage: 0, maxDamage: 0, armor: 1, block: 0, attrs: {}, crit: 0, prefix: null, suffix: null, sellValue: 1 });
-    for (let i = 0; i < cap; i++) {
-      ctx.built.db.prepare("INSERT INTO items (id, character_id, data, location, page, cell, created_at) VALUES (?, ?, ?, 'bag', ?, ?, 0)").run(`j${i}`, ctx.charId, junk, Math.floor(i / per), i % per);
-    }
-    expect((await ctx.call('POST', '/api/quests/q_level5/claim')).json.error.code).toBe('BAG_FULL');
-    expect((await ctx.call('GET', '/api/quests')).json.quests.find((x: any) => x.id === 'q_level5').state).toBe('ready');
-    ctx.built.db.prepare("DELETE FROM items WHERE id = 'j0'").run();
-    const r = await ctx.call('POST', '/api/quests/q_level5/claim');
-    expect(r.status).toBe(200);
-    expect(r.json.item.slot).toBe('chest');
-    expect(r.json.item.rarity).toBe('uncommon');
-    const inv = (await ctx.call('GET', '/api/inventory')).json;
-    expect(inv.bag.find((b: any) => b.item.id === r.json.item.id)).toBeTruthy();
-  });
-
-  it('可重複的任務領完後要等冷卻才能再接', async () => {
-    const ctx = await setup();
-    strong(ctx, 6);
-    await ctx.call('POST', '/api/quests/q_any_kills/accept');
-    for (let i = 0; i < 60; i++) {
-      const q = (await ctx.call('GET', '/api/quests')).json.quests.find((x: any) => x.id === 'q_any_kills');
-      if (q.state === 'ready') break;
-      await win(ctx, 'rat');
-    }
-    expect((await ctx.call('POST', '/api/quests/q_any_kills/claim')).status).toBe(200);
-    const cool = (await ctx.call('GET', '/api/quests')).json.quests.find((x: any) => x.id === 'q_any_kills');
-    expect(cool.state).toBe('cooldown');
-    expect((await ctx.call('POST', '/api/quests/q_any_kills/accept')).json.error.code).toBe('COOLDOWN');
-    ctx.clock.t += (questDefs.find((q) => q.id === 'q_any_kills')!.repeatMinutes! * 60_000) + 1;
-    expect((await ctx.call('POST', '/api/quests/q_any_kills/accept')).status).toBe(200);
-  });
-
-  it('旅行中不能接任務', async () => {
-    const ctx = await setup();
-    await ctx.call('POST', '/api/world/travel', { cityId: 'xiangyang' });
-    expect((await ctx.call('POST', '/api/quests/q_rats/accept')).json.error.code).toBe('TRAVELING');
-  });
-
-  it('任務進度不會超過目標,贏得戰鬥與出征次數也會累計', async () => {
-    const ctx = await setup();
-    strong(ctx, 6);
-    await ctx.call('POST', '/api/quests/q_first_wins/accept');
-    for (let i = 0; i < 12; i++) await win(ctx, 'rat');
-    const q = (await ctx.call('GET', '/api/quests')).json.quests.find((x: any) => x.id === 'q_first_wins');
-    expect(q.progress).toBeLessThanOrEqual(5);
-    expect(['ready', 'active']).toContain(q.state);
-    if (q.state === 'ready') expect(q.progress).toBe(5);
+    expect((await ctx.call('GET', '/api/quests')).status).toBe(404);
+    expect((await ctx.call('POST', '/api/quests/q_rats/accept')).status).toBe(404);
+    expect((await ctx.call('POST', '/api/quests/q_rats/claim')).status).toBe(404);
   });
 });
 
@@ -535,13 +433,10 @@ describe('比武擂台', () => {
     expect(r.json.character.hp).toBeGreaterThanOrEqual(1);
   });
 
-  it('擂台勝利會推進任務,冷卻在重新整理後仍有效', async () => {
+  it('擂台的冷卻在重新整理後仍有效', async () => {
     const ctx = await setup();
     strong(ctx, 12);
-    await ctx.call('POST', '/api/quests/q_arena3/accept');
     await ctx.call('POST', '/api/arena/challenge', { rivalId: 'rival_20' });
-    const q = (await ctx.call('GET', '/api/quests')).json.quests.find((x: any) => x.id === 'q_arena3');
-    expect(q.progress).toBe(1);
     expect((await ctx.call('GET', '/api/arena')).json.onCooldown).toBe(true);
   });
 

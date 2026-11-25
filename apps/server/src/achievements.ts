@@ -1,5 +1,4 @@
 import { achievementById, achievements, type AchievementDef, type AchievementMetric } from '@sgz/data';
-import { GameError } from './errors';
 import type { GameEvent } from './events';
 import type { Game } from './game';
 
@@ -123,18 +122,27 @@ export class AchievementService {
     };
   }
 
-  claim(characterId: string, achievementId: string, key?: string) {
-    const a = achievementById.get(achievementId);
-    if (!a) throw new GameError('NOT_FOUND', '找不到這個成就', 404);
-    this.g.run(characterId, key, () => {
-      // 條件更新:只有「已達成、未領取」才能領,獎勵只會發一次
+  /**
+   * 把已達成、還沒發的成就獎勵全部發掉,回傳要告訴玩家的話。必須在交易內呼叫。
+   * 成就不用自己去領:玩家打開畫面時順手結算。
+   */
+  settle(characterId: string): string[] {
+    if (this.g.isNpc(characterId)) return [];
+    this.sync(characterId);
+    const rows = this.g.db.prepare('SELECT achievement_id FROM achievements WHERE character_id = ? AND done_at IS NOT NULL AND claimed_at IS NULL').all(characterId) as Array<{ achievement_id: string }>;
+    const out: string[] = [];
+    for (const r of rows) {
+      const a = achievementById.get(r.achievement_id);
+      if (!a) continue;
+      // 條件更新:只有「已達成、未發」才會成功,獎勵只會發一次
       const res = this.g.db
         .prepare('UPDATE achievements SET claimed_at = ? WHERE character_id = ? AND achievement_id = ? AND done_at IS NOT NULL AND claimed_at IS NULL')
-        .run(this.g.now(), characterId, achievementId);
-      if (Number(res.changes) !== 1) throw new GameError('NOT_READY', '這個成就還不能領獎,或已經領過了');
+        .run(this.g.now(), characterId, a.id);
+      if (Number(res.changes) !== 1) continue;
       this.g.award(characterId, { gold: a.reward.gold, jade: a.reward.jade });
-      return { ok: true };
-    });
-    return { ...this.list(characterId), character: this.g.getOverview(characterId) };
+      const parts = [a.reward.gold ? `金幣 +${a.reward.gold.toLocaleString()}` : null, a.reward.jade ? `玉石 +${a.reward.jade}` : null].filter(Boolean);
+      out.push(`達成成就「${a.name}」${parts.length > 0 ? `:${parts.join('、')}` : ''}`);
+    }
+    return out;
   }
 }

@@ -278,16 +278,7 @@ export function Leaderboard() {
 
 /* ───────── 成就 ───────── */
 export function Achievements() {
-  const { setChar } = useGame();
-  const { data, setData, err, load } = useLoad<AchievementsView>('/api/achievements');
-  const { run, busy, error } = useAction();
-  const claim = async (id: string) => {
-    const r = await run(() => api<AchievementsView & { character: CharacterView }>('POST', '/api/achievements/claim', { id }));
-    if (r) {
-      setData(r);
-      setChar(r.character);
-    }
-  };
+  const { data, err, load } = useLoad<AchievementsView>('/api/achievements');
   if (err) return <div className="panel"><div className="error">{err}</div><button className="btn" onClick={() => void load()}>重試</button></div>;
   if (!data) return <div className="panel muted loading">讀取中…</div>;
   const cats = [...new Set(data.achievements.map((a) => a.category))];
@@ -295,21 +286,18 @@ export function Achievements() {
     <div>
       <Scene kind="peak" title="成就" />
       <section className="panel">
-        <div>已完成 <b>{data.done}</b> / {data.total} · 可領取 {data.unclaimed}</div>
-        {error && <div className="error">{error}</div>}
+        <div>已完成 <b>{data.done}</b> / {data.total}。達成的時候獎勵會自動發給你,不用來這裡領。</div>
         {cats.map((c) => (
           <div key={c}>
             <h3>{c}</h3>
             <table className="table">
               <tbody>
                 {data.achievements.filter((a) => a.category === c).map((a) => (
-                  <tr key={a.id} style={{ opacity: a.claimed ? 0.6 : 1 }}>
+                  <tr key={a.id} style={{ opacity: a.done ? 0.6 : 1 }}>
                     <td><b>{a.name}</b><div className="small muted">{a.description}</div></td>
                     <td className="small">{a.progress.toLocaleString()} / {a.target.toLocaleString()}</td>
                     <td className="small">{a.reward.jade > 0 && `${a.reward.jade} 玉石 `}{a.reward.gold > 0 && `${a.reward.gold.toLocaleString()} 金幣`}</td>
-                    <td>
-                      {a.claimed ? <span className="muted">已領取</span> : <button className="btn primary" disabled={busy || !a.done} onClick={() => void claim(a.id)}>領取</button>}
-                    </td>
+                    <td>{a.done ? <span className="pill win">已達成</span> : <span className="muted small">未達成</span>}</td>
                   </tr>
                 ))}
               </tbody>
@@ -342,7 +330,7 @@ export function JadeMerchant() {
     <div>
       <Scene kind="market" title="玉石商人" />
       <section className="panel">
-        <p>玉石無法用金幣購買,只能從任務、關隘、成就與簽到取得。持有玉石:<b>{char.jade}</b></p>
+        <p>玉石無法用金幣購買,只能從評定、劇情任務、關隘、成就與簽到取得。持有玉石:<b>{char.jade}</b></p>
         {error && <div className="error">{error}</div>}
         {note && <div className="notice-travel">{note}</div>}
         <table className="table">
@@ -366,67 +354,29 @@ export function JadeMerchant() {
   );
 }
 
-/* ───────── 簽到與活動(總覽頂端) ───────── */
+/* ───────── 今日(總覽頂端):簽到是自動的,這裡只顯示狀態 ───────── */
 export function DailyBanner() {
-  const { char, setChar, fetchedAt } = useGame();
-  const { data, setData } = useLoad<DailyView>('/api/daily');
-  const { run, busy, error } = useAction();
-  const [msg, setMsg] = useState<string | null>(null);
-  useTick();
+  const { char } = useGame();
+  const { data } = useLoad<DailyView>('/api/daily');
   if (!data) return null;
-  const claim = async () => {
-    const r = await run(() => api<{ reward: { gold: number; jade: number; streak: number }; daily: DailyView; character: CharacterView }>('POST', '/api/daily/claim'));
-    if (r) {
-      setData(r.daily);
-      setChar(r.character);
-      setMsg(`簽到成功:${r.reward.gold.toLocaleString()} 金幣${r.reward.jade ? `、${r.reward.jade} 玉石` : ''}(連續 ${r.reward.streak} 天)`);
-    }
-  };
-  const remain = data.readyAt - (char.serverTime + (Date.now() - fetchedAt));
   return (
     <section className="panel">
       {char.guild && <div className="small">小隊:<b>{char.guild.name}</b>(Lv.{char.guild.level})</div>}
       {char.events.map((e) => <div key={e.id} className="notice-travel"><b>{e.name}</b>:{e.description}</div>)}
-      <div className="row" style={{ marginTop: 0 }}>
-        <b>每日簽到</b>
-        <span className="small muted">連續 {data.currentStreak} 天(最長 {data.bestStreak}),今天可得 {data.preview.gold.toLocaleString()} 金幣{data.preview.jade ? `、${data.preview.jade} 玉石` : ''}</span>
-        <button className="btn primary" disabled={busy || !data.available} onClick={() => void claim()}>
-          {data.available ? '簽到' : `${formatDuration(Math.max(0, remain))} 後可再簽`}
-        </button>
+      <div className="small muted">
+        每日簽到自動完成,已連續 {data.currentStreak} 天(最長 {data.bestStreak})。
+        {data.firsts && (
+          <>
+            {' '}今日首勝 +{data.firsts.win.jade} 玉石:{data.firsts.win.done ? '已得' : '還沒'}
+            {char.faction && <> · 今日第一道內政指令 +{data.firsts.gov.jade} 玉石:{data.firsts.gov.done ? '已得' : '還沒'}</>}
+          </>
+        )}
       </div>
-      {data.firsts && (
-        <div className="small muted">
-          今日首勝(任何一場勝利)+{data.firsts.win.jade} 玉石:{data.firsts.win.done ? '已領' : '還沒'}
-          {char.faction && <> · 今日第一道內政指令 +{data.firsts.gov.jade} 玉石:{data.firsts.gov.done ? '已領' : '還沒'}</>}
-        </div>
-      )}
-      {msg && <div className="good small">{msg}</div>}
-      {error && <div className="error">{error}</div>}
     </section>
   );
 }
 
 /* ───────── 江湖傳聞(總覽) ───────── */
-/** 下一步建議:各系統現在可以做、但容易漏掉的事。沒有建議時不顯示。 */
-export function HintPanel() {
-  const { data, load } = useLoad<{ hints: Array<{ id: string; text: string; link: string }> }>('/api/hints');
-  useEffect(() => {
-    const t = setInterval(() => void load(), 60_000);
-    return () => clearInterval(t);
-  }, [load]);
-  if (!data || data.hints.length === 0) return null;
-  return (
-    <section className="panel">
-      <h3 style={{ marginTop: 0 }}>接下來可以做的事</h3>
-      <ul className="small feed">
-        {data.hints.map((h) => (
-          <li key={h.id}>{h.text} <a href={h.link}>前往</a></li>
-        ))}
-      </ul>
-    </section>
-  );
-}
-
 export function FeedPanel() {
   const { data, load } = useLoad<FeedView>('/api/feed?limit=8');
   useTick(30_000);

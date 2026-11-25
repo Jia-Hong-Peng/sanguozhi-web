@@ -479,3 +479,11 @@ function runCombat(input: CombatInput): CombatResult;
 - 句庫 `APPROACH_RECALLS` 與每件事的簡稱 `memo` 在 `packages/game-data/src/approaches.ts`。
 - `ApproachService.memory()` 從既有的表查出事實(`approaches`、`battles` 的宿敵對決、`visits`、`sworn`、`bonds`),沒有另外的「記憶表」。
 - 遷移 28 在 `approaches` 加兩欄:`recall`(來的時候定下的那句話)、`bond_delta`(了結時交情的增減,日後判斷「待他很厚」或「讓他不好受」用)。
+
+## 40. 簡化(階段 27,遷移 29)
+
+- **選單**:`apps/web/src/Layout.tsx` 的 `GROUPS` 每一項可以帶 `tabs`;頁面仍然用原本的 hash(`#/dungeons`、`#/story`…)決定,頁籤只是同一項底下幾個 hash 的連結。
+- **酒館任務**:`QuestService`、`/api/quests*`、資料 `quests` 都刪了。`apps/server/src/quests.ts` 只剩 `delta()`(劇情任務還在用)。`quests` 表保留但清空;遷移 29 先把進行中任務的金幣補發。
+- **每週試煉**:`balance.trial`、`packages/game-data/src/trials.ts` 與 `DungeonService` 裡的試煉都刪了。`dungeon_runs.trial` 欄與 `trial_clears` 表保留,不再讀寫。
+- **自動發放**:`POST /api/auto` 在一個交易裡呼叫 `DailyService.settle()` 與 `AchievementService.settle()`,回傳要顯示的通知。網頁在換頁時呼叫它。`/api/daily/claim` 與 `/api/achievements/claim` 刪了。
+- **評定**:`councilOutcome` 多回傳 `jade`。

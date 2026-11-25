@@ -80,7 +80,6 @@ const DUNGEON_STAGE_WIN = 0.85; // 單關勝率(npm run dungeons 的校準值大
 const DUNGEON_STAGES = 5;
 const DUNGEON_STAGE_HP = 0.12; // 每關玩家損失的生命比例(五關共六成)
 // 接受試煉時通關的機率相對於平常的比例(BALANCING §32:最低等級 18–26% 對 56%,高 4 級 71–79% 對 91%,取中間)
-const TRIAL_CLEAR = 0.6;
 // 每次有打仗的上線花在奇策上的玉石:兵書摘要 5 玉石三份、尋寶圖 6 玉石三份,各用一份
 const BOON_SESSION_JADE = 5 / 3 + 6 / 3;
 const INVITE_JADE = 10; // 催請帖
@@ -180,7 +179,6 @@ function play(habit: Habit, style: (typeof STYLES)[number], seed: number): Resul
     jade: { clear: 0, first: 0, trial: 0, daily: 0, firsts: 0, spent: 0, invite: 0, crate: 0 },
   };
   const firstCleared = new Set<string>();
-  let trialWeek = -1;
   let firstWinDay = -1;
   let firstGovDay = -1;
   const jadeNow = () => res.jade.clear + res.jade.first + res.jade.trial + res.jade.daily + res.jade.firsts - res.jade.spent - res.jade.invite - res.jade.crate;
@@ -344,7 +342,7 @@ function play(habit: Habit, style: (typeof STYLES)[number], seed: number): Resul
               addMerit(M.dungeonClear + M.bossKill, 'dungeon');
               life.dungeons++;
               life.bosses++;
-              // 玉石:打等級到得了的最後一座關隘。每週試煉:這一週還沒過的話,以 TRIAL_CLEAR 的機率算通過(試煉比平常難)
+              // 玉石:打等級到得了的最後一座關隘
               const open = dungeonDefs.filter((d) => level >= d.minLevel);
               const dd = open.at(-1);
               if (dd) {
@@ -352,11 +350,6 @@ function play(habit: Habit, style: (typeof STYLES)[number], seed: number): Resul
                 if (!firstCleared.has(dd.id)) {
                   firstCleared.add(dd.id);
                   res.jade.first += dd.firstClear.jade;
-                }
-                const wk = Math.floor((h * SPEED) / 24 / cfg.trial.weekDays);
-                if (wk !== trialWeek && rng.chance(TRIAL_CLEAR)) {
-                  trialWeek = wk;
-                  res.jade.trial += cfg.trial.jadeBase + cfg.trial.jadePerDungeon * dungeonDefs.indexOf(dd);
                 }
               }
               life.fame += DUNGEON_FAME;

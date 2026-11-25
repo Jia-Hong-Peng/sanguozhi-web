@@ -417,22 +417,6 @@ describe('關隘', () => {
     expect(run.party[0].hp).toBeGreaterThan(0);
   });
 
-  it('關隘任務:通關後推進並可以領獎', async () => {
-    const ctx = await setup();
-    hero(ctx, 14);
-    await ctx.call('POST', '/api/quests/q_cao_tomb/accept');
-    await ctx.call('POST', '/api/quests/q_tomb_lord/accept');
-    await enter(ctx);
-    for (let i = 0; i < 5; i++) {
-      heal(ctx);
-      await ctx.call('POST', '/api/dungeons/fight');
-    }
-    const qs = (await ctx.call('GET', '/api/quests')).json.quests;
-    expect(qs.find((q: any) => q.id === 'q_cao_tomb').state).toBe('ready');
-    expect(qs.find((q: any) => q.id === 'q_tomb_lord').state).toBe('ready');
-    expect((await ctx.call('POST', '/api/quests/q_cao_tomb/claim')).status).toBe(200);
-  });
-
   it('旅行中不能進關隘', async () => {
     const ctx = await setup();
     hero(ctx);
@@ -650,6 +634,6 @@ describe('遷移', () => {
     const inv = (await ctx.call('GET', '/api/inventory')).json;
     expect(inv.equipped.weapon.name).toBe('環首刀');
     const versions = ctx.built.db.prepare('SELECT version FROM schema_migrations ORDER BY version').all() as Array<{ version: number }>;
-    expect(versions.map((v) => v.version)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28]);
+    expect(versions.map((v) => v.version)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29]);
   });
 });

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { auctionMinBid, auctionSaleSplit, type BalanceConfig, type Item } from '@sgz/core';
+import { auctionMinBid, auctionSaleSplit, dailyReward, type BalanceConfig, type Item } from '@sgz/core';
 import { achievements, balance, jadeShop } from '@sgz/data';
 import { buildApp, type BuiltApp } from './app';
 
@@ -58,6 +58,20 @@ function giveItem(w: World, p: Player, over: Partial<Item> = {}, page = 0, cell 
 }
 
 const gold = async (p: Player) => (await p.call('GET', '/api/character')).json.gold as number;
+/** 自動結算(簽到與成就):回傳要告訴玩家的話。 */
+const auto = async (p: Player) => {
+  const r = await p.call('POST', '/api/auto');
+  expect(r.status).toBe(200);
+  return r.json.notices as string[];
+};
+const isDaily = (n: string) => n.startsWith('每日簽到');
+/** 已經發過獎勵的成就 id。 */
+const paidIds = async (p: Player) => ((await p.call('GET', '/api/achievements')).json.achievements as any[]).filter((x) => x.claimed).map((x) => x.id as string);
+/** 這些成就的獎勵加總。 */
+const rewardOf = (ids: string[]) => ids.reduce((acc, id) => {
+  const def = achievements.find((q) => q.id === id)!;
+  return { gold: acc.gold + def.reward.gold, jade: acc.jade + def.reward.jade };
+}, { gold: 0, jade: 0 });
 
 describe('拍賣', () => {
   it('上架:物品離開背包、扣上架費、出現在拍賣列表', async () => {
@@ -439,11 +453,13 @@ describe('公會', () => {
 });
 
 describe('成就', () => {
-  it('事件推進進度,達成後可以領獎一次', async () => {
+  it('事件推進進度,達成後自動發獎,而且只發一次', async () => {
     const w = await world();
     const p = await w.join('勇者');
     w.set(p, { level: 12, hp: 99999, hp_updated_at: w.clock.t, t_str: 100, t_dex: 100, t_agi: 100, t_con: 100, gold: 100000 });
     w.built.db.prepare("UPDATE items SET data = json_set(data, '$.minDamage', 300, '$.maxDamage', 400) WHERE character_id = ? AND location = 'equip'").run(p.id);
+    // 先把今天的簽到結算掉,後面的金幣與玉石只會來自成就
+    expect((await auto(p)).some(isDaily)).toBe(true);
     for (let i = 0; i < 12; i++) {
       w.set(p, { hp: 99999, hp_updated_at: w.clock.t, exp_points: 20, exp_points_updated_at: w.clock.t });
       await p.call('POST', '/api/expedition/fight', { enemyId: 'rat' });
@@ -452,20 +468,47 @@ describe('成就', () => {
     const win10 = a.achievements.find((x: any) => x.id === 'win_10');
     expect(win10.progress).toBe(10);
     expect(win10.done).toBe(true);
-    expect(win10.claimed).toBe(false);
-    const lv10 = a.achievements.find((x: any) => x.id === 'lv_10');
-    expect(lv10.done).toBe(true); // 12 級:從目前狀態補算
-    expect(a.unclaimed).toBeGreaterThanOrEqual(2);
+    expect(win10.claimed).toBe(false); // 只看列表不會發獎
+    const due = (a.achievements as any[]).filter((x) => x.done && !x.claimed).map((x) => x.id as string);
+    expect(due).toContain('win_10');
+    expect(a.unclaimed).toBe(due.length);
+    const expected = rewardOf(due);
     const jade0 = (await p.call('GET', '/api/character')).json.jade;
     const g0 = await gold(p);
-    const [x, y] = await Promise.all([p.call('POST', '/api/achievements/claim', { id: 'win_10' }), p.call('POST', '/api/achievements/claim', { id: 'win_10' })]);
-    expect([x.status, y.status].sort()).toEqual([200, 400]);
-    const ch = (await p.call('GET', '/api/character')).json;
+    // 同時送出兩次:每個成就只發一次
+    const [x, y] = await Promise.all([p.call('POST', '/api/auto'), p.call('POST', '/api/auto')]);
+    expect([x.status, y.status]).toEqual([200, 200]);
+    const notices = [...x.json.notices, ...y.json.notices] as string[];
+    expect(notices.some(isDaily)).toBe(false);
+    expect(notices).toHaveLength(due.length);
     const def = achievements.find((q) => q.id === 'win_10')!;
-    expect(ch.jade).toBe(jade0 + def.reward.jade);
-    expect(ch.gold).toBe(g0 + def.reward.gold);
-    expect((await p.call('POST', '/api/achievements/claim', { id: 'win_100' })).json.error.code).toBe('NOT_READY');
-    expect((await p.call('POST', '/api/achievements/claim', { id: 'nope' })).status).toBe(404);
+    expect(notices.filter((n) => n.startsWith(`達成成就「${def.name}」`))).toEqual([`達成成就「${def.name}」:金幣 +${def.reward.gold.toLocaleString()}、玉石 +${def.reward.jade}`]);
+    const ch = (await p.call('GET', '/api/character')).json;
+    expect(ch.jade).toBe(jade0 + expected.jade);
+    expect(ch.gold).toBe(g0 + expected.gold);
+    const after = (await p.call('GET', '/api/achievements')).json;
+    expect(after.unclaimed).toBe(0);
+    expect(after.achievements.find((q: any) => q.id === 'win_10').claimed).toBe(true);
+    // 還沒達成的不會發;再結算一次什麼都沒有
+    expect(after.achievements.find((q: any) => q.id === 'win_100')).toMatchObject({ done: false, claimed: false });
+    expect(await auto(p)).toEqual([]);
+    expect(await gold(p)).toBe(ch.gold);
+    // 舊的手動領獎路由已經拿掉
+    expect((await p.call('POST', '/api/achievements/claim', { id: 'win_10' })).status).toBe(404);
+  });
+
+  it('從目前狀態補算的成就(等級)第一次結算就會發', async () => {
+    const w = await world();
+    const p = await w.join('老手');
+    w.set(p, { level: 12 });
+    const g0 = await gold(p);
+    const me = (await p.call('GET', '/api/character')).json;
+    const notices = await auto(p);
+    const lv10 = achievements.find((q) => q.id === 'lv_10')!;
+    expect(notices.filter(isDaily)).toHaveLength(1);
+    expect(notices.some((n) => n.startsWith(`達成成就「${lv10.name}」`))).toBe(true);
+    const paid = rewardOf(await paidIds(p));
+    expect(await gold(p)).toBe(g0 + dailyReward(me.level, 1, balance).gold + paid.gold);
   });
 
   it('每個成就的目標與獎勵合理,id 不重複', () => {
@@ -481,7 +524,7 @@ describe('成就', () => {
     const p = await w.join('社交');
     w.set(p, { level: 10, gold: 1_000_000 });
     await p.call('POST', '/api/guild/create', { name: '成就會' });
-    await p.call('POST', '/api/daily/claim');
+    expect((await auto(p)).some(isDaily)).toBe(true);
     const m = (await p.call('GET', '/api/mercenaries')).json;
     await p.call('POST', '/api/mercenaries/hire', { candidateId: m.candidates[0].id });
     const a = (await p.call('GET', '/api/achievements')).json.achievements;
@@ -533,41 +576,61 @@ describe('排行榜', () => {
 });
 
 describe('簽到與活動', () => {
-  it('簽到:發金幣,冷卻內不能再簽,連續簽到加成,第 7 天給玉石', async () => {
+  it('簽到是自動的:發金幣,同一天不會再簽,連續簽到加成,第 7 天給玉石', async () => {
     const w = await world();
     const p = await w.join('勤快');
     const cd = balance.daily.cooldownHours * 3_600_000;
     let prevGold = 0;
+    let achJade = 0;
     for (let day = 1; day <= 7; day++) {
       const s = (await p.call('GET', '/api/daily')).json;
       expect(s.available).toBe(true);
-      const g0 = await gold(p);
-      const r = await p.call('POST', '/api/daily/claim');
-      expect(r.status).toBe(200);
-      expect(r.json.reward.streak).toBe(day);
-      expect(r.json.reward.gold).toBeGreaterThan(prevGold - 1);
-      prevGold = r.json.reward.gold;
-      expect(await gold(p)).toBe(g0 + r.json.reward.gold);
-      if (day === 7) expect(r.json.reward.jade).toBe(balance.daily.jadeAmount);
-      else expect(r.json.reward.jade).toBe(0);
-      expect((await p.call('POST', '/api/daily/claim')).json.error.code).toBe('NOT_READY');
+      const me = (await p.call('GET', '/api/character')).json;
+      const paid0 = await paidIds(p);
+      const reward = dailyReward(me.level, day, balance);
+      expect(s.preview).toEqual(reward);
+      const notices = await auto(p);
+      expect(notices.filter(isDaily)).toEqual([`每日簽到(連續 ${day} 天):金幣 +${reward.gold.toLocaleString()}${day === 7 ? `、玉石 +${balance.daily.jadeAmount}` : ''}`]);
+      expect(reward.gold).toBeGreaterThan(prevGold - 1);
+      prevGold = reward.gold;
+      expect(reward.jade).toBe(day === 7 ? balance.daily.jadeAmount : 0);
+      // 同一次結算裡順手發掉的成就(例如連續簽到的成就)另外算
+      const paid1 = await paidIds(p);
+      const ach = rewardOf(paid1.filter((id) => !paid0.includes(id)));
+      achJade += ach.jade;
+      expect(notices).toHaveLength(1 + paid1.length - paid0.length);
+      expect(await gold(p)).toBe(me.gold + reward.gold + ach.gold);
+      // 同一天再結算:沒有簽到的訊息,也不會多拿
+      expect((await p.call('GET', '/api/daily')).json).toMatchObject({ available: false, currentStreak: day });
+      const g1 = await gold(p);
+      expect(await auto(p)).toEqual([]);
+      expect(await gold(p)).toBe(g1);
       w.clock.t += cd + 1;
     }
-    expect((await p.call('GET', '/api/character')).json.jade).toBe(balance.daily.jadeAmount);
+    expect((await p.call('GET', '/api/character')).json.jade).toBe(balance.daily.jadeAmount + achJade);
+    // 舊的手動簽到路由已經拿掉
+    expect((await p.call('POST', '/api/daily/claim')).status).toBe(404);
   });
 
-  it('間隔太久,連續天數歸零;同時簽到只會領一次', async () => {
+  it('間隔太久,連續天數歸零;同時結算只會簽到一次', async () => {
     const w = await world();
     const p = await w.join('偷懶');
-    await p.call('POST', '/api/daily/claim');
-    w.clock.t += (balance.daily.resetHours + 1) * 3_600_000;
-    const r = await p.call('POST', '/api/daily/claim');
-    expect(r.json.reward.streak).toBe(1);
+    expect((await auto(p)).filter(isDaily)).toHaveLength(1);
     w.clock.t += balance.daily.cooldownHours * 3_600_000 + 1;
-    const g0 = await gold(p);
-    const [x, y] = await Promise.all([p.call('POST', '/api/daily/claim'), p.call('POST', '/api/daily/claim')]);
-    expect([x.status, y.status].sort()).toEqual([200, 400]);
-    expect((await gold(p)) - g0).toBe((x.status === 200 ? x : y).json.reward.gold);
+    expect((await auto(p)).find(isDaily)).toContain('連續 2 天');
+    w.clock.t += (balance.daily.resetHours + 1) * 3_600_000;
+    expect((await auto(p)).find(isDaily)).toContain('連續 1 天');
+    expect((await p.call('GET', '/api/daily')).json).toMatchObject({ currentStreak: 1, bestStreak: 2 });
+    w.clock.t += balance.daily.cooldownHours * 3_600_000 + 1;
+    const me = (await p.call('GET', '/api/character')).json;
+    const paid0 = await paidIds(p);
+    const [x, y] = await Promise.all([p.call('POST', '/api/auto'), p.call('POST', '/api/auto')]);
+    expect([x.status, y.status]).toEqual([200, 200]);
+    const daily = ([...x.json.notices, ...y.json.notices] as string[]).filter(isDaily);
+    expect(daily).toHaveLength(1);
+    expect(daily[0]).toContain('連續 2 天');
+    const ach = rewardOf((await paidIds(p)).filter((id) => !paid0.includes(id)));
+    expect((await gold(p)) - me.gold).toBe(dailyReward(me.level, 2, balance).gold + ach.gold);
   });
 
   it('遊戲曆的月份決定活動:正月有新春慶典,獎勵倍率會套用', async () => {

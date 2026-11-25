@@ -9,7 +9,6 @@ import { GameError } from './errors';
 import { Game } from './game';
 import { ArenaService } from './arena';
 import { ConsumableService } from './consumables';
-import { QuestService } from './quests';
 import { ShopService } from './shops';
 import { TravelService } from './travel';
 import { DungeonService } from './dungeons';
@@ -86,7 +85,6 @@ export async function buildApp(opts: AppOptions): Promise<BuiltApp> {
   const consumablesSvc = new ConsumableService(game);
   const travel = new TravelService(game);
   const shops = new ShopService(game, consumablesSvc);
-  const questSvc = new QuestService(game);
   const arena = new ArenaService(game);
   const mercSvc = new MercenaryService(game);
   const classSvc = new ClassService(game, mercSvc);
@@ -232,10 +230,6 @@ export async function buildApp(opts: AppOptions): Promise<BuiltApp> {
     return shops.buyItem(charId(req), merchant, String(b.itemId ?? ''), idem(req));
   });
 
-  // ---- 任務(酒館)
-  app.get('/api/quests', async (req) => questSvc.list(charId(req)));
-  app.post('/api/quests/:id/accept', async (req) => questSvc.accept(charId(req), (req.params as { id: string }).id, idem(req)));
-  app.post('/api/quests/:id/claim', async (req) => questSvc.claim(charId(req), (req.params as { id: string }).id, idem(req)));
 
   // ---- 比武擂台
   app.get('/api/arena', async (req) => arena.getArena(charId(req)));
@@ -260,7 +254,7 @@ export async function buildApp(opts: AppOptions): Promise<BuiltApp> {
     const b = body(req);
     const ids = Array.isArray(b.mercIds) ? b.mercIds.map(String) : [];
     const assist = typeof b.assistFigureId === 'string' && b.assistFigureId ? b.assistFigureId : undefined;
-    return dungeonSvc.enter(charId(req), String(b.dungeonId ?? ''), ids, String(b.priority ?? 'weakest'), Number(b.tier ?? 0), idem(req), assist, b.trial === true);
+    return dungeonSvc.enter(charId(req), String(b.dungeonId ?? ''), ids, String(b.priority ?? 'weakest'), Number(b.tier ?? 0), idem(req), assist);
   });
   app.post('/api/dungeons/fight', async (req) => dungeonSvc.fight(charId(req), idem(req)));
   app.post('/api/dungeons/abandon', async (req) => dungeonSvc.abandon(charId(req), idem(req)));
@@ -444,7 +438,6 @@ export async function buildApp(opts: AppOptions): Promise<BuiltApp> {
     if (ah) add('ambition', ah.text, '#/ambition');
     const ch = council.hint(id);
     if (ch) add('council', ch.text, '#/council');
-    if (me.dailyAvailable) add('daily', '今天還沒簽到。', '#/overview');
     const pros = prospectSvc.view(id);
     const ready = pros.prospects.filter((x) => x.status === 'training' && x.ready);
     if (ready.length > 0) add('prospect_ready', `門生「${ready[0]!.name}」學成了,可以出師。`, '#/mercenaries');
@@ -452,10 +445,6 @@ export async function buildApp(opts: AppOptions): Promise<BuiltApp> {
     if (waiting.length > 0 && !pros.prospects.some((x) => x.status === 'training')) add('prospect_found', `有 ${waiting.length} 名可造之材還沒開始培養。`, '#/mercenaries');
     const sq = story.list(id).quests.filter((q) => q.state === 'ready');
     if (sq.length > 0) add('story_ready', `劇情任務「${sq[0]!.title}」可以回報領獎。`, '#/story');
-    const tq = questSvc.list(id).quests.filter((q) => q.state === 'ready');
-    if (tq.length > 0) add('quest_ready', `酒館任務「${tq[0]!.title}」可以回去領獎。`, '#/tavern');
-    const un = achieve.list(id).unclaimed;
-    if (un > 0) add('achievements', `有 ${un} 個成就可以領獎。`, '#/achievements');
     const ap = approachSvc.pending(id);
     if (ap.open > 0) add('approach', ap.open > 1 ? `${ap.first},另外還有 ${ap.open - 1} 件事等你回應。` : `${ap.first},等你回應。`, '#/bonds');
     else if (ap.unseen > 0) add('approach_result', `你答應別人的事有了結果(${ap.unseen} 件)。`, '#/bonds');
@@ -550,10 +539,17 @@ export async function buildApp(opts: AppOptions): Promise<BuiltApp> {
 
   // ---- 成就、排行榜、簽到與活動、玉石商人
   app.get('/api/achievements', async (req) => achieve.list(charId(req)));
-  app.post('/api/achievements/claim', async (req) => achieve.claim(charId(req), String(body(req).id ?? ''), idem(req)));
   app.get('/api/leaderboard/:board', async (req) => board.top(charId(req), (req.params as { board: string }).board));
   app.get('/api/daily', async (req) => daily.state(charId(req)));
-  app.post('/api/daily/claim', async (req) => daily.claim(charId(req), idem(req)));
+  // 簽到與成就都是自動的:玩家打開畫面時順手結算,回傳要告訴他的話
+  app.post('/api/auto', async (req) => {
+    const id = charId(req);
+    const notices = game.run(id, undefined, () => {
+      const first = daily.settle(id);
+      return [...(first ? [first] : []), ...achieve.settle(id)];
+    });
+    return { notices, character: game.getOverview(id) };
+  });
   app.get('/api/jade', async (req) => jade.list(charId(req)));
   app.post('/api/jade/buy', async (req) => jade.buy(charId(req), String(body(req).skuId ?? ''), { name: String(body(req).name ?? '') }, idem(req)));
 

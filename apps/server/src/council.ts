@@ -216,7 +216,7 @@ export class CouncilService {
       this.g.db.prepare('UPDATE faction_members SET contribution = MAX(0, contribution - ?) WHERE character_id = ?').run(-o.merit, characterId);
       meritApplied = o.merit;
     }
-    if (o.gold > 0 || o.fame > 0) this.g.award(characterId, { gold: o.gold, fame: o.fame });
+    if (o.gold > 0 || o.fame > 0 || o.jade > 0) this.g.award(characterId, { gold: o.gold, fame: o.fame, jade: o.jade });
     const favorAfter = Math.max(0, Math.min(this.g.cfg.council.favor.max, st.favor + o.favor));
     this.g.db.prepare('UPDATE council_state SET favor = ? WHERE character_id = ?').run(favorAfter, characterId);
 
@@ -272,7 +272,7 @@ export class CouncilService {
       pledges: COUNCIL_PLEDGES.map((p) => {
         const target = councilTarget(def.amount, p, cfg);
         const best = councilOutcome({ progress: target, target, pledge: p, favor, level, inFaction, bonus }, cfg);
-        return { id: p, name: COUNCIL_PLEDGE_TEXT[p].name, description: COUNCIL_PLEDGE_TEXT[p].description, target, merit: best.merit, fame: best.fame, gold: best.gold, favor: best.favor, growth: best.growth };
+        return { id: p, name: COUNCIL_PLEDGE_TEXT[p].name, description: COUNCIL_PLEDGE_TEXT[p].description, target, merit: best.merit, fame: best.fame, gold: best.gold, jade: best.jade, favor: best.favor, growth: best.growth };
       }),
     };
   }
@@ -315,6 +315,7 @@ export class CouncilService {
       merit: res.meritApplied,
       fame: res.fame,
       gold: res.gold,
+      jade: res.jade ?? 0,
       favor: res.favor,
       favorAfter: res.favorAfter,
       attrName: res.attr ? ATTR_NAMES[res.attr] : null,

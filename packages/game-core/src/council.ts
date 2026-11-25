@@ -35,6 +35,8 @@ export interface CouncilOutcome {
   merit: number;
   fame: number;
   gold: number;
+  /** 玉石(原本酒館任務與每週試煉給的,併到這裡) */
+  jade: number;
   /** 器重的增減 */
   favor: number;
   /** 這次有沒有屬性歷練 */
@@ -54,7 +56,7 @@ export function councilOutcome(
   const P = C.pledges[input.pledge];
   const vowFailed = input.pledge === 'vow' && (grade === 'c' || grade === 'd');
   if (vowFailed) {
-    return { grade, over: false, great: false, vowFailed: true, merit: -C.vowFail.merit, fame: 0, gold: 0, favor: -C.vowFail.favor, growth: false };
+    return { grade, over: false, great: false, vowFailed: true, merit: -C.vowFail.merit, fame: 0, gold: 0, jade: 0, favor: -C.vowFail.favor, growth: false };
   }
   const gm = grade === 'd' ? 0 : C.grades[grade].mult;
   // bonus:這件差事本身的賞賜權重(成本高的差事多一些)乘上志向的本行加成
@@ -69,6 +71,7 @@ export function councilOutcome(
     merit: input.inFaction ? Math.round(C.reward.merit * mult * fav) : 0,
     fame: Math.round(C.reward.fame * mult * (input.inFaction ? 1 : C.reward.wandererFameMult)),
     gold: Math.round(goldPerFight(input.level, cfg) * C.reward.goldFights * mult * fav),
+    jade: Math.round(C.reward.jade * mult),
     favor,
     growth: grade === 'a' && P.growth,
   };

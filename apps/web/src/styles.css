@@ -777,3 +777,8 @@ input[type='text'], input:not([type]), input[type='password'], select, .chat-inp
   *, *::before, *::after { animation-duration: .001s !important; animation-iteration-count: 1 !important; transition-duration: .001s !important; }
   .toast { animation: none; }
 }
+
+/* 頁面上方的頁籤:同一項選單底下的幾頁 */
+.page-tabs { flex-wrap: wrap; margin: 0 0 10px; }
+.page-tabs .tab { text-decoration: none; border-radius: 6px 6px 0 0; padding: 5px 16px; position: relative; }
+.page-tabs .tab .dot { margin-left: 5px; }

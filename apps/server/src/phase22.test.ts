@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { buildEnemyUnit, type BalanceConfig, type Mercenary, type PartyUnit } from '@sgz/core';
-import { balance, traitOfFigure } from '@sgz/data';
+import { achievementById, balance, traitOfFigure } from '@sgz/data';
 import { buildApp, type BuiltApp } from './app';
 
 interface Player {
@@ -251,7 +251,7 @@ describe('師門與連鎖', () => {
   it('遷移 20:部將多了名師與特技欄位;酒館招來的部將兩欄都是空的', async () => {
     const w = await world();
     const v = w.built.db.prepare('SELECT version FROM schema_migrations ORDER BY version').all() as Array<{ version: number }>;
-    expect(v.at(-1)!.version).toBe(28);
+    expect(v.at(-1)!.version).toBe(29);
     for (const t of ['prospects', 'mentor_cooldowns']) expect(w.built.db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?").get(t)).toBeTruthy();
     const a = await w.join('甲君');
     w.built.db.prepare('UPDATE characters SET gold = 9999999 WHERE id = ?').run(a.id);
@@ -369,8 +369,22 @@ describe('三國人生的成就', () => {
     expect(after.get('close_5')).toMatchObject({ progress: 1, done: false });
     expect(after.get('assist_1')).toMatchObject({ progress: 1, done: true });
     expect(after.get('dungeon_all')).toMatchObject({ progress: 2, done: false }); // 通關次數是 0 的不算
-    const claim = await a.call('POST', '/api/achievements/claim', { id: 'trait_1' });
-    expect(claim.status).toBe(200);
+    // 成就不用自己領:結算時自動發,每個只發一次
+    const j0 = (await a.call('GET', '/api/character')).json.jade as number;
+    const auto = await a.call('POST', '/api/auto');
+    expect(auto.status).toBe(200);
+    const notices = auto.json.notices as string[];
+    for (const id of ['trait_1', 'pupil_1', 'close_1', 'assist_1']) {
+      expect(notices.filter((n) => n.startsWith(`達成成就「${achievementById.get(id)!.name}」`)), id).toHaveLength(1);
+    }
+    expect(notices.some((n) => n.includes(`「${achievementById.get('dungeon_all')!.name}」`))).toBe(false);
+    const paid = [...(await ach(a)).values()].filter((x) => x.claimed);
+    expect(paid.map((x) => x.id)).toEqual(expect.arrayContaining(['trait_1', 'pupil_1', 'close_1', 'assist_1']));
+    const daily = notices.find((n) => n.startsWith('每日簽到')) ?? '';
+    const dailyJade = Number(/玉石 \+(\d+)/.exec(daily)?.[1] ?? 0);
+    expect(auto.json.character.jade).toBe(j0 + dailyJade + paid.reduce((n, x) => n + achievementById.get(x.id)!.reward.jade, 0));
+    expect((await ach(a)).get('trait_4')).toMatchObject({ done: false, claimed: false });
+    expect((await a.call('POST', '/api/auto')).json.notices).toEqual([]);
   });
 });
 
@@ -378,25 +392,23 @@ describe('下一步建議', () => {
   const hints = async (p: Player) => ((await p.call('GET', '/api/hints')).json.hints as Array<{ id: string; text: string; link: string }>);
   const ids = async (p: Player) => (await hints(p)).map((h) => h.id);
 
-  it('新角色:提醒簽到;每一條都有文字與連結;最多六條', async () => {
+  it('新角色:每一條都有文字與連結;最多六條;簽到與成就是自動的,不再提醒', async () => {
     const w = await world();
     const a = await w.join('甲君');
     const hs = await hints(a);
-    expect(hs.map((h) => h.id)).toContain('daily');
+    expect(hs.length).toBeGreaterThan(0);
+    for (const gone of ['daily', 'quest_ready', 'achievements']) expect(hs.map((h) => h.id)).not.toContain(gone);
     for (const h of hs) {
       expect(h.text.length).toBeGreaterThan(0);
       expect(h.link).toMatch(/^#\//);
     }
     expect(hs.length).toBeLessThanOrEqual(6);
-    await a.call('POST', '/api/daily/claim');
-    expect(await ids(a)).not.toContain('daily');
   });
 
   it('可以選職業、可以拜師、有空的特技槽、名將可助陣、門生可出師時各有一條;做完就消失', async () => {
     const w = await world();
     const a = await w.join('甲君');
     goto(w, 185, 1);
-    await a.call('POST', '/api/daily/claim');
     w.built.db.prepare('UPDATE characters SET level = 30, exp = 0, hp = 99999, hp_updated_at = ?, exp_points = 0, exp_points_updated_at = ? WHERE id = ?').run(w.clock.t, w.clock.t, a.id);
     expect(await ids(a)).toContain('class');
     await a.call('POST', '/api/skills/class', { classId: 'wu' });
@@ -441,70 +453,21 @@ describe('下一步建議', () => {
   });
 });
 
-describe('每週試煉', () => {
-  const T = balance.trial;
-  const strong = (w: World, p: Player) => w.built.db.prepare('UPDATE characters SET level = 40, exp = 0, hp = 999999, hp_updated_at = ?, exp_points = 30, exp_points_updated_at = ? WHERE id = ?').run(w.clock.t, w.clock.t, p.id);
-  const view = async (p: Player) => (await p.call('GET', '/api/dungeons')).json;
-  // 把關隘的敵人調得很弱,保證打得過(這裡要測的是試煉的獎勵,不是難度)
-  const easy = { dungeon: { ...balance.dungeon, hpMult: 0.005, dmgMult: 0.01 } };
-  const clear = async (w: World, p: Player, body: Record<string, unknown>) => {
-    strong(w, p);
-    expect((await p.call('POST', '/api/dungeons/enter', { dungeonId: 'cao_tomb', tier: 0, ...body })).status).toBe(200);
-    let last: any = null;
-    for (let i = 0; i < 5; i++) {
-      strong(w, p);
-      last = await p.call('POST', '/api/dungeons/fight');
-      expect(last.status).toBe(200);
-      expect(last.json.battle.won).toBe(true);
-    }
-    return last.json.battle.rewards;
-  };
-
-  it('關隘頁列出這一週的試煉與各關隘的獎勵;一週後換一種', async () => {
+describe('每週試煉(已拿掉)', () => {
+  it('關隘頁不再有試煉;進關隘帶 trial 也只是一般的一趟', async () => {
     const w = await world();
     const a = await w.join('甲君');
-    const v = await view(a);
-    expect(v.trial).toMatchObject({ id: expect.any(String), name: expect.any(String), cleared: false, clearedDungeon: null });
-    expect(v.trial.endsAt).toBeGreaterThan(w.clock.t);
-    expect(v.dungeons[0].trialReward).toEqual({ jade: T.jadeBase, fame: T.fameBase, gold: expect.any(Number) });
-    expect(v.dungeons[4].trialReward.jade).toBe(T.jadeBase + T.jadePerDungeon * 4);
-    w.clock.t = v.trial.endsAt + 1000;
-    const next = await view(a);
-    expect(next.trial.id).not.toBe(v.trial.id);
-    expect(next.trial.endsAt - v.trial.endsAt).toBe(gameHours(w, T.weekDays * 24));
+    w.built.db.prepare('UPDATE characters SET level = 40, exp = 0, hp = 999999, hp_updated_at = ?, exp_points = 30, exp_points_updated_at = ? WHERE id = ?').run(w.clock.t, w.clock.t, a.id);
+    const v = (await a.call('GET', '/api/dungeons')).json;
+    expect(v.trial).toBeUndefined();
+    for (const d of v.dungeons) expect(d.trialReward).toBeUndefined();
+    const r = await a.call('POST', '/api/dungeons/enter', { dungeonId: 'cao_tomb', tier: 0, trial: true });
+    expect(r.status).toBe(200);
+    expect(r.json.dungeons.run.trial).toBeUndefined();
+    expect((w.built.db.prepare('SELECT trial FROM dungeon_runs WHERE character_id = ?').get(a.id) as any).trial).toBeNull();
   });
 
-  it('接受試煉:敵人變強;這一週第一次通關有額外獎勵,第二次沒有,下一週又有;不接受就沒有', async () => {
-    const w = await world(easy);
-    const a = await w.join('甲君');
-    strong(w, a);
-    // 敵人的生命或傷害照試煉的倍率變了
-    const plain = await a.call('POST', '/api/dungeons/enter', { dungeonId: 'cao_tomb', tier: 0 });
-    expect(plain.json.dungeons.run.trial).toBeNull();
-    const f0 = await a.call('POST', '/api/dungeons/fight');
-    const hp0 = f0.json.battle.enemies[0].maxHp as number;
-    await a.call('POST', '/api/dungeons/abandon');
-    strong(w, a);
-    const withTrial = await a.call('POST', '/api/dungeons/enter', { dungeonId: 'cao_tomb', tier: 0, trial: true });
-    const tv = withTrial.json.dungeons.trial;
-    expect(withTrial.json.dungeons.run.trial).toBe(tv.name);
-    const f1 = await a.call('POST', '/api/dungeons/fight');
-    expect(f1.json.battle.enemies[0].maxHp).toBe(Math.round(hp0 * tv.hp));
-    await a.call('POST', '/api/dungeons/abandon');
-
-    const none = await clear(w, a, {});
-    expect(none.trial).toBeUndefined();
-    const first = await clear(w, a, { trial: true });
-    expect(first.trial).toMatchObject({ name: tv.name, jade: T.jadeBase, fame: T.fameBase });
-    expect((await view(a)).trial).toMatchObject({ cleared: true, clearedDungeon: '曹操疑塚' });
-    const second = await clear(w, a, { trial: true });
-    expect(second.trial).toBeUndefined();
-    w.clock.t = (await view(a)).trial.endsAt + 1000;
-    const nextWeek = await clear(w, a, { trial: true });
-    expect(nextWeek.trial).toMatchObject({ jade: T.jadeBase });
-  });
-
-  it('遷移 22:試煉的紀錄表,同一人同一週只有一筆', async () => {
+  it('遷移 22:試煉的紀錄表還留著,同一人同一週只有一筆', async () => {
     const w = await world();
     const a = await w.join('甲君');
     const ins = w.built.db.prepare("INSERT INTO trial_clears (character_id, week_key, trial_id, dungeon_id, cleared_at) VALUES (?, 1, 'iron_wall', 'cao_tomb', 0)");
@@ -585,7 +548,6 @@ describe('每日首勝與第一道內政指令的玉石', () => {
   it('第一道內政指令另外算一次;提示裡會提醒還沒領的', async () => {
     const w = await world();
     const a = await w.join('甲君');
-    await a.call('POST', '/api/daily/claim');
     const hintIds = async () => ((await a.call('GET', '/api/hints')).json.hints as Array<{ id: string }>).map((h) => h.id);
     expect(await hintIds()).toContain('first_win');
     expect(await hintIds()).not.toContain('first_gov'); // 還沒仕官

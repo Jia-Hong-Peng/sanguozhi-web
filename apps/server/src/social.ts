@@ -148,24 +148,25 @@ export class DailyService {
     };
   }
 
-  claim(characterId: string, key?: string) {
-    const res = this.g.run(characterId, key, () => {
-      const r = this.g.loadChar(characterId);
-      const now = this.g.now();
-      const last: number | null = r.daily_last_at ?? null;
-      const streak = nextStreak(r.daily_streak, last, now, this.g.cfg);
-      const reward = dailyReward(r.level, streak, this.g.cfg);
-      const cd = dailyCooldownMs(this.g.cfg);
-      // 條件更新:冷卻沒到就不會成功,同時送出兩次也只會領一次
-      const upd = this.g.db
-        .prepare('UPDATE characters SET daily_last_at = ?, daily_streak = ?, daily_best = MAX(daily_best, ?) WHERE id = ? AND (daily_last_at IS NULL OR daily_last_at <= ?)')
-        .run(now, streak, streak, characterId, now - cd);
-      if (Number(upd.changes) !== 1) throw new GameError('NOT_READY', '今天已經簽到過了');
-      this.g.award(characterId, { gold: reward.gold, jade: reward.jade });
-      this.g.events.emit({ type: 'DailyClaimed', characterId, streak });
-      return { reward };
-    });
-    return { reward: res.reward, daily: this.state(characterId), character: this.g.getOverview(characterId) };
+  /**
+   * 簽到是自動的:今天還沒簽就簽,回傳要告訴玩家的話;簽過了回傳 null。必須在交易內呼叫。
+   */
+  settle(characterId: string): string | null {
+    if (this.g.isNpc(characterId)) return null;
+    const r = this.g.loadChar(characterId);
+    const now = this.g.now();
+    const last: number | null = r.daily_last_at ?? null;
+    const streak = nextStreak(r.daily_streak, last, now, this.g.cfg);
+    const reward = dailyReward(r.level, streak, this.g.cfg);
+    const cd = dailyCooldownMs(this.g.cfg);
+    // 條件更新:冷卻沒到就不會成功,同時送出兩次也只會簽一次
+    const upd = this.g.db
+      .prepare('UPDATE characters SET daily_last_at = ?, daily_streak = ?, daily_best = MAX(daily_best, ?) WHERE id = ? AND (daily_last_at IS NULL OR daily_last_at <= ?)')
+      .run(now, streak, streak, characterId, now - cd);
+    if (Number(upd.changes) !== 1) return null;
+    this.g.award(characterId, { gold: reward.gold, jade: reward.jade });
+    this.g.events.emit({ type: 'DailyClaimed', characterId, streak });
+    return `每日簽到(連續 ${streak} 天):金幣 +${reward.gold.toLocaleString()}${reward.jade ? `、玉石 +${reward.jade}` : ''}`;
   }
 }
 

@@ -106,7 +106,7 @@ export const balance: BalanceConfig = {
     fameBase: 3,
     fameRankJump: 5,
   },
-  quests: { maxActive: 2, storyMaxActive: 3 },
+  quests: { storyMaxActive: 3 },
   market: { maxListings: 10, saleFeePct: 0.05, maxQty: 999, maxPrice: 100_000_000 },
   trade: { pairLimit: 3, windowHours: 24 },
   auction: {
@@ -247,11 +247,10 @@ export const balance: BalanceConfig = {
     cooldownHours: 24,
     resetHours: 48,
   },
-  trial: { weekDays: 7, jadeBase: 4, jadePerDungeon: 2, fameBase: 20, famePerDungeon: 10, goldFights: 10 },
   council: {
     periodDays: 3,
     proposals: 3,
-    reward: { merit: 200, fame: 20, goldFights: 12, wandererFameMult: 2 },
+    reward: { merit: 200, fame: 20, goldFights: 16, jade: 3, wandererFameMult: 2 },
     grades: { a: { min: 1, mult: 1 }, b: { min: 0.7, mult: 0.6 }, c: { min: 0.4, mult: 0.25 } },
     over: { at: 1.5, mult: 1.5 },
     great: { at: 2.5, mult: 2.2 },

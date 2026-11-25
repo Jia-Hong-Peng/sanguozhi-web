@@ -861,6 +861,17 @@ const MIGRATIONS: Array<{ version: number; sql: string }> = [
       CREATE INDEX approaches_figure ON approaches(character_id, figure_id, ended_at);
     `,
   },
+  {
+    version: 29,
+    sql: `
+      -- 酒館任務拿掉了(獎勵併進評定)。進行中的任務直接補發金幣獎勵,然後清空。
+      UPDATE characters SET gold = gold + COALESCE((
+        SELECT SUM(CASE template_id WHEN 'q_rats' THEN 60 WHEN 'q_first_wins' THEN 50 WHEN 'q_boars' THEN 120 WHEN 'q_level5' THEN 100 WHEN 'q_wolves' THEN 220 WHEN 'q_arena3' THEN 250 WHEN 'q_find_gear' THEN 150 WHEN 'q_bandits' THEN 420 WHEN 'q_tiger' THEN 480 WHEN 'q_chief' THEN 900 WHEN 'q_level10' THEN 300 WHEN 'q_turban' THEN 800 WHEN 'q_win25' THEN 700 WHEN 'q_expedition15' THEN 400 WHEN 'q_turban_chief' THEN 2500 WHEN 'q_arena10' THEN 1000 WHEN 'q_level20' THEN 1500 WHEN 'q_forge_first' THEN 300 WHEN 'q_cao_tomb' THEN 1200 WHEN 'q_tomb_lord' THEN 800 WHEN 'q_altar' THEN 3000 WHEN 'q_any_kills' THEN 150 ELSE 0 END)
+        FROM quests WHERE quests.character_id = characters.id AND quests.status IN ('active', 'ready')
+      ), 0);
+      DELETE FROM quests;
+    `,
+  },
 ];
 
 export type Db = DatabaseSync;

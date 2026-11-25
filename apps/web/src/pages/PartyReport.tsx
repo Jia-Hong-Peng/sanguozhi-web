@@ -57,7 +57,6 @@ export function PartyReport({ b, guildWar }: { b: PartyBattleView; guildWar?: { 
               {r.fame > 0 && <div>名望:<b>+{r.fame}</b></div>}
               {r.jade > 0 && <div>玉石:<b>+{r.jade}</b></div>}
               {r.firstClear && <div className="good">首次通關獎勵:{r.firstClear.gold} 金幣、{r.firstClear.jade} 玉石</div>}
-              {r.trial && <div className="good">通過本週試煉「{r.trial.name}」:另外得到 {r.trial.gold} 金幣、{r.trial.jade} 玉石、{r.trial.fame} 名望</div>}
               {mats.length > 0 && <div>材料:{mats.map(([k, v]) => `${MATERIAL_NAMES[k as keyof typeof MATERIAL_NAMES]} ${v}`).join('、')}</div>}
               {r.levelsGained > 0 && <div className="good">升級了!現在是 {r.newLevel} 級。</div>}
               {r.item && (

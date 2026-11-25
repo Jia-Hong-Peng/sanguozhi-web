@@ -53,6 +53,43 @@ export interface BondEntry extends BondState {
   cityName: string | null;
   here: boolean;
   met: boolean;
+  /** 人物事件:現在能不能拜訪、結義、立為宿敵,以及我們是什麼關係 */
+  rel: {
+    visit: { can: boolean; block: string | null; free: boolean };
+    swear: { can: boolean; block: string | null };
+    rival: { can: boolean; block: string | null };
+    relation: 'sworn' | 'rival' | 'settled' | null;
+    relationText: string | null;
+  } | null;
+}
+
+export interface VisitResult {
+  figureId: string;
+  figureName: string;
+  kind: 'chat' | 'learn' | 'gift';
+  kindName: string;
+  lines: string[];
+  bond: number;
+  tierUp: string | null;
+  exp: number;
+  gold: number;
+  insight: string | null;
+}
+
+export interface RelationsView {
+  visit: { ap: number; perDay: number; left: number; giftCost: number; kinds: Array<{ id: string; name: string; text: string; bond: number }> };
+  sworn: Array<{ figureId: string; name: string; title: string; cityName: string; at: number; alive: boolean; attrName: string }>;
+  rival: {
+    figureId: string; name: string; level: number; wins: number; losses: number; need: number; resolvePct: number;
+    cityName: string; here: boolean; canDuel: boolean; block: string | null; abandonFame: number;
+  } | null;
+  rivalReadyAt: number | null;
+  settled: string[];
+  rules: {
+    sworn: { max: number; minPoints: number; cost: number; growth: number; assistCooldownDays: number; normalAssistDays: number };
+    rival: { need: number; ap: number; resolvePct: number; resolveMaxPct: number; expMult: number; settle: { fame: number; jade: number; bond: number; growth: number }; cooldownDays: number };
+    insightPct: number[];
+  };
 }
 
 export interface BondsView {
@@ -60,6 +97,7 @@ export interface BondsView {
   fame: number;
   figures: BondEntry[];
   traits: TraitsView;
+  relations: RelationsView;
   rules: {
     tiers: Array<{ need: number; name: string }>;
     dailyCap: number;

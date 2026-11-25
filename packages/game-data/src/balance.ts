@@ -382,6 +382,11 @@ export const balance: BalanceConfig = {
     fameGate: { A: 500, S: 1500 },
     chronicleTier: 3,
   },
+  relations: {
+    visit: { ap: 1, perDay: 3, chat: 4, learn: 2, gift: 8, giftGoldFights: 6, learnExpPct: 0.04, learnTierBonus: 0.25, insight: [0, 0, 0.05, 0.1], rumor: 0.25 },
+    sworn: { max: 2, minPoints: 80, goldFights: 20, growth: 2, assistCooldownDays: 1, mournFame: 30, mournGoldFights: 15 },
+    rival: { winsNeeded: 3, ap: 2, resolvePerLoss: 0.08, resolveMax: 0.4, expMult: 3, settle: { fame: 120, jade: 8, bond: 15, growth: 2 }, abandonFamePct: 0.05, abandonFameMin: 10, cooldownDays: 3 },
+  },
   encounters: { activityPerHour: 0.08, activityMax: 0.3, arrive: 0.15, spar: 0.06, dailyMax: 5, show: 5 },
   chronicle: { cityShow: 3, pageSize: 60, fameFirstFrom: 1500 },
   traits: { slotLevels: [15, 35], learnTier: 2, openRounds: 3, lowHpBelow: 0.4, executeBelow: 0.3 },

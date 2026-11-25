@@ -70,7 +70,9 @@ export function BattleReport({ id }: { id: string }) {
 
   const r = b.rewards;
   // 出征的對手可以直接再打一場(擂台對手不行:名次會變)
-  const canRematch = r.rankFrom === undefined && b.enemy.tag !== 'NPC 武將';
+  const canRematch = r.rankFrom === undefined && b.enemy.tag !== 'NPC 武將' && !b.enemy.id.includes(':');
+  const duel = b.enemy.id.startsWith('rival:');
+  const sparring = b.enemy.id.includes(':');
   const rematch = async () => {
     const res = await run(() => api<{ battle: BattleView; character: CharacterView }>('POST', '/api/expedition/fight', { enemyId: b.enemy.id }));
     if (res) {
@@ -101,12 +103,12 @@ export function BattleReport({ id }: { id: string }) {
             <ResultBanner
               won={b.won}
               text={b.won ? `擊敗了${b.enemy.name}` : `敗給了${b.enemy.name}`}
-              sub={b.timedOut ? '回合上限已到,依剩餘生命比例判定。' : b.won ? undefined : lossAdvice(b)}
+              sub={b.timedOut ? '回合上限已到,依剩餘生命比例判定。' : b.won || sparring ? undefined : lossAdvice(b)}
             />
             {b.won && (
               <div className="loot">
                 <span className="chip-reward"><Icon kind="exp" />經驗 +{r.exp}</span>
-                <span className="chip-reward"><Icon kind="gold" />金幣 +{r.gold}</span>
+                {r.gold > 0 && <span className="chip-reward"><Icon kind="gold" />金幣 +{r.gold}</span>}
                 {r.fame > 0 && <span className="chip-reward"><Icon kind="fame" />名望 +{r.fame}</span>}
                 {mats.map(([k, v]) => (
                   <span key={k} className="chip-reward">{MATERIAL_NAMES[k as keyof typeof MATERIAL_NAMES]} +{v}</span>
@@ -120,7 +122,12 @@ export function BattleReport({ id }: { id: string }) {
                 <ItemCard item={r.item} />
               </div>
             )}
-            {b.won && !r.item && <div className="small muted">這次沒有掉落裝備。</div>}
+            {b.won && !r.item && !sparring && <div className="small muted">這次沒有掉落裝備。</div>}
+            {b.epilogue && b.epilogue.length > 0 && (
+              <div className="story-scene inline">
+                {b.epilogue.map((l, i) => <p key={i} className="story-line">{l}</p>)}
+              </div>
+            )}
             {actError && <div className="error">{actError}</div>}
             <div className="row">
               {canRematch && (
@@ -128,8 +135,9 @@ export function BattleReport({ id }: { id: string }) {
                   {busy ? '戰鬥中…' : lowHp ? '生命太低,先休息' : noAp ? '行動力用完了' : `再戰${b.enemy.name}`}
                 </button>
               )}
-              <a className={canRematch ? 'btn' : 'btn primary'} href="#/expedition">{canRematch ? '換個對手' : '去出征'}</a>
-              {!b.won && <a className="btn" href="#/training">去訓練</a>}
+              {sparring && <a className="btn primary" href={duel ? '#/bonds' : '#/city'}>{duel ? '回名將錄' : '回城內'}</a>}
+              {!sparring && <a className={canRematch ? 'btn' : 'btn primary'} href="#/expedition">{canRematch ? '換個對手' : '去出征'}</a>}
+              {!b.won && !sparring && <a className="btn" href="#/training">去訓練</a>}
               {lowHp && <a className="btn" href="#/city">回城休息</a>}
               <a className="btn" href="#/overview">總覽</a>
               <a className="btn" href="#/battles">戰報列表</a>

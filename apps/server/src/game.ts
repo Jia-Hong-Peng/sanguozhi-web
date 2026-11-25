@@ -826,6 +826,8 @@ export class Game {
       finalHp: rep.result.finalHp as { a: number; d: number },
       timedOut: !!rep.result.timedOut,
       rewards: JSON.parse(b.rewards),
+      /** 戰後的幾句話(宿敵對決才有) */
+      epilogue: (rep.epilogue ?? null) as string[] | null,
     };
   }
 

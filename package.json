@@ -20,6 +20,7 @@
     "economy": "npm run economy -w @sgz/simulate",
     "traits": "npm run traits -w @sgz/simulate",
     "pvp": "npm run pvp -w @sgz/simulate",
+    "rival": "npm run rival -w @sgz/simulate",
     "smoke": "node scripts/smoke.mjs"
   },
   "devDependencies": {

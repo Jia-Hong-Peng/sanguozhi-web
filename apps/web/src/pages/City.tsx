@@ -238,6 +238,7 @@ export function City() {
                       <button className="btn" disabled={busy || sparLeft < 1 || wait > 0} title={sparLeft < 1 ? '今天的切磋次數用完了' : wait > 0 ? `還要 ${formatDuration(wait)}` : '友好比試,不會受傷'} onClick={() => void spar(x.npc ? `npc:${x.name}` : x.id)}>
                         {wait > 0 ? `切磋(${formatDuration(wait)})` : '切磋'}
                       </button>
+                      {x.figure && <a className="btn" href="#/bonds" title="到名將錄登門拜訪:敘談、請益或贈禮">拜訪</a>}
                       {!x.npc && !x.figure && !isPartner && (
                         <button className="btn" disabled={busy || !!partner || invited} title={partner ? '你已經有伴侶了' : invited ? '已送出邀請' : `結伴後同城時行程獎勵 +${data.companion?.bonusPct ?? 0}%`} onClick={() => void post('/api/city/companion/invite', { targetId: x.id })}>
                           {invited ? '已邀請' : '結伴'}

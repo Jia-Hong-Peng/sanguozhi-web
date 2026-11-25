@@ -39,6 +39,7 @@ npm run dev
 | `npm run pvp` | 玩家對玩家模擬:帶特技與連鎖的戰隊對不帶的戰隊、換算成幾級,以及八種流派兩兩對打(第三個參數 `base`、`mix`、`team`、`more`、`class` 可以只跑其中一段;`class` 是職業的相對價值) |
 | `CHAIN=0.2 npm run dungeons` | 讓全隊同門、以指定機率連鎖,量連鎖對通關率的影響(`guildwar` 也支援) |
 | `PTRAITS=… MTRAITS=… CHAIN=… TIER=… npm run dungeons` | 量特技、師承、連鎖疊加後的強度(見 BALANCING §23) |
+| `npm run rival` | 宿敵對決的勝率與平均幾場了結 |
 | `npm run smoke` | 端對端冒煙測試(需先 `npm run build`):啟動真正的伺服器,用 HTTP 走完主要流程 |
 | `npm run dungeons` | 關隘模擬,輸出各關隘在各等級、各種隊伍下的通關率 |
 
@@ -191,6 +192,16 @@ npm run dev
 - 新的場景圖(議事大堂、登高望遠)與輕微的動畫。
 
 詳細說明在 [docs/GAME_MECHANICS.md](docs/GAME_MECHANICS.md) 第 37 節。
+
+### 階段 24:人物事件(拜訪、結義、宿敵)
+
+讓玩家和歷史人物之間有「發生過的事」,都在「名將錄」頁操作。
+
+- **拜訪**:到他所在的城登門,選敘談、請益或贈禮。交情不受每日上限限制;請益有經驗,交情深了有機會領悟、得到屬性歷練。
+- **結義**:交情夠深就能結為異姓兄弟(最多兩位)。有信物的歷練、拜訪免行動力、助陣的冷卻變短;他離世時會留下遺贈。
+- **宿敵**:在切磋裡敗給過的人可以立為宿敵。對決每輸一場就多一分鬥志,贏滿三場了結,化敵為友。
+
+詳細說明在 [docs/GAME_MECHANICS.md](docs/GAME_MECHANICS.md) 第 38 節,數值與量測在 [docs/BALANCING.md](docs/BALANCING.md) 第 36 節。
 
 ## 文件
 

@@ -121,6 +121,8 @@ export interface BattleView {
   rounds: ReportRound[];
   finalHp: { a: number; d: number };
   timedOut: boolean;
+  /** 戰後的幾句話(宿敵對決才有) */
+  epilogue?: string[] | null;
   rewards: Rewards & { rankFrom?: number; rankTo?: number };
 }
 

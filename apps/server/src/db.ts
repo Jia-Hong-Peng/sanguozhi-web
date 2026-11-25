@@ -778,6 +778,47 @@ const MIGRATIONS: Array<{ version: number; sql: string }> = [
       );
     `,
   },
+  {
+    version: 26,
+    sql: `
+      -- 拜訪:同一位人物一個遊戲日只能拜訪一次
+      CREATE TABLE visits (
+        character_id TEXT NOT NULL REFERENCES characters(id),
+        figure_id TEXT NOT NULL,
+        day_key INTEGER NOT NULL,
+        kind TEXT NOT NULL,
+        text TEXT NOT NULL,
+        at INTEGER NOT NULL,
+        PRIMARY KEY (character_id, figure_id, day_key)
+      );
+      CREATE INDEX visits_day ON visits(character_id, day_key);
+      -- 結義:elder = 1 表示對方是兄姊;mourned_at 是他離世後寄出遺贈的時間
+      CREATE TABLE sworn (
+        character_id TEXT NOT NULL REFERENCES characters(id),
+        figure_id TEXT NOT NULL,
+        elder INTEGER NOT NULL,
+        city_id TEXT NOT NULL,
+        at INTEGER NOT NULL,
+        mourned_at INTEGER,
+        PRIMARY KEY (character_id, figure_id)
+      );
+      -- 宿敵:同時只有一位進行中;streak 是敗給他的場數(鬥志用),last_day 是上次對決的遊戲日
+      CREATE TABLE rivals (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        character_id TEXT NOT NULL REFERENCES characters(id),
+        figure_id TEXT NOT NULL,
+        status TEXT NOT NULL CHECK (status IN ('active', 'settled', 'abandoned', 'lapsed')),
+        wins INTEGER NOT NULL DEFAULT 0,
+        losses INTEGER NOT NULL DEFAULT 0,
+        streak INTEGER NOT NULL DEFAULT 0,
+        last_day INTEGER NOT NULL DEFAULT -1,
+        started_at INTEGER NOT NULL,
+        ended_at INTEGER
+      );
+      CREATE UNIQUE INDEX rivals_active ON rivals(character_id) WHERE status = 'active';
+      CREATE INDEX rivals_char ON rivals(character_id, figure_id);
+    `,
+  },
 ];
 
 export type Db = DatabaseSync;

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { api } from '../api';
 import type { BondEntry, BondsView, TraitsView } from '../api10';
 import { Scene } from '../components/Art';
+import { HerePanel, RelationPanel, SceneBox, useRelationActions } from './Relations';
 
 const TIER_CLASS = ['muted', '', 'good', 'good'];
 
@@ -15,6 +16,7 @@ export function Bonds() {
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const rel = useRelationActions(setData);
 
   /** 拜師與換特技:伺服器會把更新後的名將錄一起回傳 */
   const act = async (url: string, body: unknown, done: (r: { teacher?: string; trait?: { name: string } }) => string) => {
@@ -57,8 +59,11 @@ export function Bonds() {
           <span>見過 <b>{data.figures.filter((f) => f.met).length}</b> 位 · 相識以上 <b>{known}</b> 位</span>
           <span className="muted small">你的名望 {data.fame.toLocaleString()}</span>
         </div>
-        <p className="muted small">
-          和歷史人物的交情來自你本來就在做的事:和他切磋(+{R.spar},贏了 +{R.sparWin})、完成他發的劇情任務(+{R.story})、
+        <details className="rules">
+          <summary>交情怎麼來?有什麼用?</summary>
+          <div>
+        <p className="muted small" style={{ marginTop: 0 }}>
+          登門拜訪是最直接的方法(看下面「城裡的人物」)。另外,交情也來自你本來就在做的事:和他切磋(+{R.spar},贏了 +{R.sparWin})、完成他發的劇情任務(+{R.story})、
           在他所在的城領取行程獎勵(每小時 +{R.activityPerHour},只算已相識且交情最高的一位)、見聞(+{R.encounter})。
           同一位人物每天最多 +{R.dailyCap}(劇情任務不受限);和他同勢力時 ×{R.sameFactionMult}。
         </p>
@@ -72,8 +77,14 @@ export function Bonds() {
             </li>
           ))}
         </ul>
-        <div className="muted small">英才級的人物要名望 {R.fameGate.A.toLocaleString()}、奇才級要 {R.fameGate.S.toLocaleString()} 才會把你放在眼裡;沒到之前可以切磋,但交情不會增加。</div>
+        <div className="muted small">英才級的人物要名望 {R.fameGate.A.toLocaleString()}、奇才級要 {R.fameGate.S.toLocaleString()} 才會把你放在眼裡;沒到之前可以切磋,但交情不會增加,登門也會吃閉門羹。</div>
+          </div>
+        </details>
       </section>
+
+      {rel.scene && <SceneBox scene={rel.scene} onClose={() => rel.setScene(null)} />}
+      <RelationPanel rel={data.relations} now={data.serverTime} busy={rel.busy} onDuel={() => void rel.duel()} onAbandon={() => void rel.abandon()} />
+      <HerePanel data={data} busy={rel.busy} onVisit={(f, k) => void rel.visit(f, k)} onSwear={(f) => void rel.swear(f)} />
 
       {msg && <div className={msg.ok ? 'notice-travel' : 'error'} style={{ marginBottom: 12 }}>{msg.text}</div>}
       <TraitPanel traits={data.traits} busy={busy} onEquip={(slot, traitId) => void act('/api/traits/equip', { slot, traitId }, () => (traitId ? '特技已換上。' : '已卸下特技。'))} />
@@ -91,7 +102,9 @@ export function Bonds() {
                   {f.status === 'gone' && <span className="tag">故交</span>}
                   {f.sameFaction && f.status === 'active' && <span className="tag boss">同勢力</span>}
                   {f.pupils > 0 && <span className="tag">門生 {f.pupils}</span>}
+                  {f.rel?.relationText && <span className="tag boss">{f.rel.relationText}</span>}
                   <div className="small muted">{f.roleName} · Lv.{f.level}</div>
+                  {f.rel?.rival.can && <button className="btn" style={{ marginTop: 4 }} disabled={rel.busy} title="你在切磋裡敗給過他。立為宿敵之後可以找他對決。" onClick={() => void rel.declare(f)}>立為宿敵</button>}
                 </td>
                 <td>{f.gradeName}</td>
                 <td style={{ color: f.campColor }}>{f.campName}</td>

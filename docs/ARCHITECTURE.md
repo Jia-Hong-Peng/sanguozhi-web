@@ -439,3 +439,21 @@ function runCombat(input: CombatInput): CombatResult;
 - **選單紅點**:`Layout.tsx` 的 `useBadges` 在換頁、勝場、等級、名望有變化時問一次 `/api/goals`。
 - **樣式**:`styles.css` 最後一段「視覺翻新」統一了紙面、按鈕、進度條、標頭與手機版面,蓋過前面各階段的零散樣式。新的顏色與圓角用 CSS 變數(`--paper-hi`、`--seal`、`--radius` 等)。
 - **圖示與場景**:`components/Icons.tsx` 是介面小圖示;`Scenes2.tsx` 多了 `HallScene` 與 `PeakScene`。全部是自己畫的 SVG,沒有外部素材。
+
+## 38. 人物事件的結構(階段 24)
+
+- **純函式**:`packages/game-core/src/relations.ts`。拜訪的交情、贈禮花費、請益經驗、領悟機率、結義稱呼、鬥志、認輸的名望。`ROLE_ATTR` 把人物的定位對應到屬性。
+- **文字**:`packages/game-data/src/relations.ts`。開場、敘談、請益、贈禮、誓詞、宿敵的對話,每一類好幾句。佔位符是 `{name}`、`{me}`、`{city}`、`{line}`、`{title}`、`{event}`。
+- **服務**:`apps/server/src/relations.ts` 的 `RelationService`,建立在 `BondService` 之上。
+  - 行動力用 `StrategyService.spendGov` 扣;金幣用條件更新(`gold >= ?`)扣。
+  - 拜訪先寫 `visits`(主鍵是角色、人物、遊戲日),寫成功才加交情,所以連點或重送不會拜訪兩次。
+  - 對決用條件更新(`last_day <> 今天`)擋掉同一天第二場。
+  - 屬性歷練寫進 `characters.g_<屬性>`,和評定共用上限。
+  - 義兄弟離世的遺贈、宿敵退場,是在 `view()` 裡「順手結算」(沒有排程),各用條件更新確保只做一次。
+- **資料表**(遷移 26):`visits`、`sworn`、`rivals`。`rivals` 有一個部分唯一索引(`status = 'active'`),保證同時只有一位宿敵。
+- **路由**:`POST /api/relations/visit | swear | rival | duel | abandon`。人物事件的現況併在 `GET /api/bonds` 裡:每位人物多一個 `rel`(能不能拜訪、結義、立為宿敵,以及原因),整體多一個 `relations`。
+- **戰報**:對決存成一般的單挑戰報,`enemy_id` 是 `rival:<人物>`,報告裡多一個 `epilogue`(戰後的幾句話)。`Game.getBattle` 把它帶出來,戰報頁在揭曉勝負之後顯示。
+- **助陣**:`AssistService.sworn` 是一個由 `app.ts` 接上的函式,用來判斷冷卻要用哪個天數;沒接就是原本的行為。
+- **事件**:對決會發 `SparDone`(目標是 `fig:<人物>`),所以交情、評定的切磋差事、酒館任務不用改就會算到。
+- **網頁**:`pages/Relations.tsx` 放三塊(做完之後的那一幕、義兄弟與宿敵、城裡的人物)與 `useRelationActions`;`pages/Bonds.tsx` 把它們接進名將錄。
+- **模擬**:`npm run rival` 量對決勝率與平均幾場了結。

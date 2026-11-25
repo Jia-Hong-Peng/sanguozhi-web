@@ -494,6 +494,61 @@ export interface BalanceConfig {
     discountPerRank: number;
     discountCap: number;
   };
+  /** 人物事件:拜訪、結義、宿敵 */
+  relations: {
+    visit: {
+      /** 拜訪一次花多少行動力(義兄弟免費) */
+      ap: number;
+      /** 一個遊戲日最多拜訪幾位(同一位一天一次) */
+      perDay: number;
+      /** 三種方式各增加多少交情(不受交情的每日上限限制) */
+      chat: number;
+      learn: number;
+      gift: number;
+      /** 贈禮的花費:幾場同等級出征的金幣 */
+      giftGoldFights: number;
+      /** 請益的經驗:升級所需經驗的比例;每一階交情再多 learnTierBonus */
+      learnExpPct: number;
+      learnTierBonus: number;
+      /** 請益時領悟(屬性歷練 +1)的機率,依交情階級 0–3 */
+      insight: [number, number, number, number];
+      /** 敘談時聽到風聲(下一件歷史大事)的機率,相識以上才有 */
+      rumor: number;
+    };
+    sworn: {
+      /** 最多結義幾位 */
+      max: number;
+      /** 交情至少要多少 */
+      minPoints: number;
+      /** 祭禮的花費:幾場同等級出征的金幣 */
+      goldFights: number;
+      /** 結義時得到的屬性歷練(他的定位對應的屬性) */
+      growth: number;
+      /** 義兄弟助陣之後隔幾天可以再請(一般是 assist.cooldownDays) */
+      assistCooldownDays: number;
+      /** 義兄弟離世時的遺贈:名望與金幣(幾場出征) */
+      mournFame: number;
+      mournGoldFights: number;
+    };
+    rival: {
+      /** 對決贏幾場算了結 */
+      winsNeeded: number;
+      /** 對決一次花多少行動力 */
+      ap: number;
+      /** 鬥志:每敗一場,之後對決自己的生命與傷害多這麼多(累積到恩怨結束);上限 resolveMax */
+      resolvePerLoss: number;
+      resolveMax: number;
+      /** 對決的經驗是一般切磋的幾倍 */
+      expMult: number;
+      /** 了結宿怨的獎勵 */
+      settle: { fame: number; jade: number; bond: number; growth: number };
+      /** 認輸賠的名望:比例與下限 */
+      abandonFamePct: number;
+      abandonFameMin: number;
+      /** 了結或認輸之後,隔幾個遊戲日才能再立宿敵 */
+      cooldownDays: number;
+    };
+  };
   /** 交情:玩家與歷史人物的關係(三國人生第一期) */
   bonds: {
     /** 相識、相熟、知交的交情門檻 */

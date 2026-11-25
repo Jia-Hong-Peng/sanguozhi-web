@@ -32,6 +32,7 @@ import { BondService } from './bonds';
 import { EncounterService } from './encounters';
 import { ChronicleService } from './chronicle';
 import { TraitService } from './traits';
+import { RelationService } from './relations';
 import { ProspectService } from './prospects';
 import { AssistService } from './assist';
 import { CouncilService } from './council';
@@ -101,7 +102,10 @@ export async function buildApp(opts: AppOptions): Promise<BuiltApp> {
   const chronicle = new ChronicleService(game);
   const bonds = new BondService(game, history);
   const traitSvc = new TraitService(game, bonds);
-  dungeonSvc.assist = new AssistService(game, bonds, classSvc);
+  const relations = new RelationService(game, history, bonds, strategy, mail);
+  const assistSvc = new AssistService(game, bonds, classSvc);
+  assistSvc.sworn = (c, f) => relations.isSworn(c, f);
+  dungeonSvc.assist = assistSvc;
   classSvc.traits = traitSvc;
   const prospectSvc = new ProspectService(game, bonds);
   const council = new CouncilService(game);
@@ -383,8 +387,32 @@ export async function buildApp(opts: AppOptions): Promise<BuiltApp> {
   const bondsView = (id: string) => {
     const v = bonds.list(id);
     const pupils = prospectSvc.pupilCounts(id);
-    return { ...v, figures: v.figures.map((f) => ({ ...f, trait: traitSvc.ofFigure(id, f.id), pupils: pupils.get(f.id) ?? 0 })), traits: traitSvc.view(id) };
+    const rel = relations.view(id, v.figures.map((f) => f.id));
+    const { figures: perFigure, ...relRest } = rel;
+    return { ...v, figures: v.figures.map((f) => ({ ...f, trait: traitSvc.ofFigure(id, f.id), pupils: pupils.get(f.id) ?? 0, rel: perFigure[f.id] ?? null })), traits: traitSvc.view(id), relations: relRest };
   };
+  // 人物事件:拜訪、結義、宿敵
+  app.post('/api/relations/visit', async (req) => {
+    const b = body(req);
+    const visit = relations.visit(charId(req), String(b.figureId ?? ''), String(b.kind ?? ''), idem(req));
+    return { visit, bonds: bondsView(charId(req)), character: game.getOverview(charId(req)) };
+  });
+  app.post('/api/relations/swear', async (req) => {
+    const sworn = relations.swear(charId(req), String(body(req).figureId ?? ''), idem(req));
+    return { sworn, bonds: bondsView(charId(req)), character: game.getOverview(charId(req)) };
+  });
+  app.post('/api/relations/rival', async (req) => {
+    const declared = relations.declare(charId(req), String(body(req).figureId ?? ''), idem(req));
+    return { declared, bonds: bondsView(charId(req)) };
+  });
+  app.post('/api/relations/duel', async (req) => {
+    const duel = relations.duel(charId(req), idem(req));
+    return { duel, battle: game.getBattle(charId(req), duel.battleId), character: game.getOverview(charId(req)) };
+  });
+  app.post('/api/relations/abandon', async (req) => {
+    const abandoned = relations.abandon(charId(req), idem(req));
+    return { abandoned, bonds: bondsView(charId(req)), character: game.getOverview(charId(req)) };
+  });
   app.get('/api/bonds', async (req) => bondsView(charId(req)));
 
   /**
@@ -412,6 +440,7 @@ export async function buildApp(opts: AppOptions): Promise<BuiltApp> {
     if (tq.length > 0) add('quest_ready', `酒館任務「${tq[0]!.title}」可以回去領獎。`, '#/tavern');
     const un = achieve.list(id).unclaimed;
     if (un > 0) add('achievements', `有 ${un} 個成就可以領獎。`, '#/achievements');
+    for (const h of relations.hints(id)) add(h.id, h.text, h.link);
     if (me.mailCount > 0) add('mail', `郵箱有 ${me.mailCount} 封信還沒領。`, '#/mailbox');
     const cls = classSvc.view(id);
     if (!cls.class && cls.classes.some((c) => c.tier === 0 && c.canChoose)) add('class', '你可以選擇本職了,選了才能學技能。', '#/skills');

@@ -10,7 +10,8 @@
     "guildwar": "tsx src/guildwar.ts",
     "economy": "tsx src/economy.ts",
     "traits": "tsx src/traits.ts",
-    "pvp": "tsx src/pvp.ts"
+    "pvp": "tsx src/pvp.ts",
+    "rival": "tsx src/rival.ts"
   },
   "dependencies": {
     "@sgz/core": "*",

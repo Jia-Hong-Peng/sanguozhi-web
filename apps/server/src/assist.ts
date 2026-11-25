@@ -15,6 +15,9 @@ export const isAssist = (id: string): boolean => id.startsWith(ASSIST_PREFIX);
  * 名將沒有你給的裝備,用一組「裝備係數」代替(和勢力戰的 NPC 替身同一個做法)。
  */
 export class AssistService {
+  /** 結義:義兄弟助陣之後比較快有空。由 app 接上;沒接就一律用一般的冷卻 */
+  sworn: ((characterId: string, figureId: string) => boolean) | null = null;
+
   constructor(
     private readonly g: Game,
     private readonly bonds: BondService,
@@ -89,7 +92,8 @@ export class AssistService {
     if (!figureActive(d, this.g.date())) throw new GameError('FIGURE_GONE', `${d.name}現在不在場上`);
     if (this.bonds.tierOf(characterId, figureId) < cfg.assist.tier) throw new GameError('BOND_TOO_LOW', `要和${d.name}是${BOND_TIER_NAMES[cfg.assist.tier]}才能請他助陣`);
     const now = this.g.now();
-    const until = now + Math.round(cfg.assist.cooldownDays * 24 * this.hourMs());
+    const days = this.sworn?.(characterId, figureId) ? cfg.relations.sworn.assistCooldownDays : cfg.assist.cooldownDays;
+    const until = now + Math.round(days * 24 * this.hourMs());
     // 條件寫入:還在冷卻就寫不進去
     const r = this.g.db
       .prepare('INSERT INTO assist_cooldowns (character_id, figure_id, until) VALUES (?, ?, ?) ON CONFLICT(character_id, figure_id) DO UPDATE SET until = excluded.until WHERE assist_cooldowns.until <= ?')

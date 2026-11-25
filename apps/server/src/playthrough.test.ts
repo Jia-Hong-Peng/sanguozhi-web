@@ -148,3 +148,104 @@ describe('新手試玩(量目標做不做得到)', () => {
     console.log(`\n=== 新手試玩 ===\n${lines.join('\n')}\n`);
   }, 120_000);
 });
+
+/** 什麼都做一點的玩家:量每一種差事「一期大概做得到幾次」,用來核對份量。 */
+async function capacity(seed0: number, perDay: number, days: number) {
+  const cfg = balance as BalanceConfig;
+  const clock = { t: 1_700_000_000_000 };
+  let seed = seed0;
+  const built = await buildApp({ dbPath: ':memory:', config: cfg, clock: () => clock.t, seedSource: () => ++seed, npc: true });
+  open.push(built);
+  let token = '';
+  const call = async (method: 'GET' | 'POST', url: string, body?: unknown) => {
+    const res = await built.app.inject({ method, url, payload: body as never, headers: token ? { authorization: `Bearer ${token}` } : {} });
+    return { status: res.statusCode, json: res.body ? JSON.parse(res.body) : null };
+  };
+  token = (await call('POST', '/api/auth/register', { username: `cap${seed0}`, password: 'secret123' })).json.token;
+  const id = (await call('POST', '/api/character', { name: `產能${seed0}`, gender: 'male', avatar: 1 })).json.id as string;
+  const periods: Array<Record<string, number>> = [];
+  const cur = (): Record<string, number> => {
+    const k = Math.floor(built.game.dayKey() / cfg.council.periodDays);
+    return (periods[k] ??= { win: 0, boss: 0, arena: 0, spar: 0, loot: 0, gov: 0, level: 0 });
+  };
+  built.game.events.on((e) => {
+    if (e.characterId !== id) return;
+    const c = cur();
+    if (e.type === 'BattleWon' && e.source === 'expedition') c.win!++;
+    if (e.type === 'MonsterDefeated' && e.boss) c.boss!++;
+    if (e.type === 'ArenaWon') c.arena!++;
+    if (e.type === 'SparDone') c.spar!++;
+    if (e.type === 'ItemObtained') c.loot! += e.count;
+    if (e.type === 'GovCommand' && e.command !== 'donate') c.gov!++;
+  });
+  const gap = 86_400_000 / cfg.gameSpeed / perDay;
+  for (let s = 0; s < days * perDay; s++) {
+    const inv = (await call('GET', '/api/inventory')).json;
+    for (const b of inv.bag) {
+      const slot = b.item.slot as string;
+      if (slot && !inv.equipped[slot] && (b.item.levelReq ?? 0) <= inv.level) {
+        if ((await call('POST', '/api/inventory/equip', { itemId: b.item.id })).status === 200) inv.equipped[slot] = b.item;
+      }
+    }
+    const me0 = (await call('GET', '/api/character')).json;
+    if (!me0.faction && me0.level >= cfg.strategy.joinMinLevel) await call('POST', '/api/hall/join');
+    for (const a of ['str', 'con', 'dex'] as const) {
+      const d = me0.attributes[a];
+      if (d.nextCost !== null && d.nextCost <= me0.gold * 0.5) {
+        await call('POST', '/api/character/train', { attr: a });
+        break;
+      }
+    }
+    // 切磋:不花行動力,能切就切
+    const city = (await call('GET', '/api/city')).json;
+    const roster: any[] = city.roster ?? city.city?.roster ?? [];
+    for (const x of roster.filter((r) => !r.me).slice(0, 12)) {
+      const r = await call('POST', '/api/city/spar', { target: x.npc ? `npc:${x.name}` : x.id });
+      if (r.status !== 200 && r.json?.error?.code === 'DAILY_LIMIT') break;
+    }
+    // 內政:仕官之後每次上線下 4 道(挑還沒到頂的)
+    if (me0.faction) {
+      let done = 0;
+      for (const c of ['agri', 'commerce', 'tech', 'training', 'defense']) {
+        for (let i = 0; i < 4 && done < 4; i++) {
+          if ((await call('POST', '/api/hall/command', { command: c })).status === 200) done++;
+          else break;
+        }
+      }
+    }
+    // 出征:先打打得贏的首領,再打一般敵人
+    for (let i = 0; i < 40; i++) {
+      const ex = (await call('GET', '/api/expedition')).json;
+      const me = (await call('GET', '/api/character')).json;
+      if (ex.points < 1 || me.hp < ex.minHp) break;
+      const cands = ex.regions.filter((r: any) => !r.locked).flatMap((r: any) => r.enemies).filter((e: any) => !e.locked && e.estimatedWinRate >= 0.7);
+      if (cands.length === 0) break;
+      const boss = i < 2 ? cands.find((e: any) => e.boss) : undefined;
+      const target = boss ?? cands.sort((a: any, b: any) => b.levelMax - a.levelMax || b.estimatedWinRate - a.estimatedWinRate)[0];
+      if ((await call('POST', '/api/expedition/fight', { enemyId: target.id })).status !== 200) break;
+    }
+    // 擂台:挑打得到的最後一名,贏了再挑一次
+    for (let i = 0; i < 3; i++) {
+      const ar = (await call('GET', '/api/arena')).json;
+      if (!ar.unlocked || ar.onCooldown) break;
+      const t = ar.rivals.filter((r: any) => r.challengeable).at(-1);
+      if (!t || (await call('POST', '/api/arena/challenge', { rivalId: t.id })).status !== 200) break;
+    }
+    cur().level = (await call('GET', '/api/character')).json.level;
+    clock.t += gap;
+  }
+  return periods.filter(Boolean);
+}
+
+describe('各種差事一期的產能', () => {
+  it('什麼都做一點的玩家,一期各做得到幾次(印出來核對份量)', async () => {
+    const lines: string[] = [];
+    for (const perDay of [3, 1]) {
+      const ps = await capacity(5200 + perDay, perDay, 18);
+      for (const [i, p] of ps.entries()) lines.push(`一天 ${perDay} 次·第 ${i + 1} 期(等級 ${p.level}):出征勝 ${p.win} · 首領 ${p.boss} · 擂台勝 ${p.arena} · 切磋 ${p.spar} · 戰利品 ${p.loot} · 內政 ${p.gov}`);
+    }
+    console.log(`\n=== 產能 ===\n${lines.join('\n')}\n`);
+    expect(lines.length).toBeGreaterThan(0);
+  }, 240_000);
+});
+

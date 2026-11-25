@@ -1,4 +1,4 @@
-import { Apothecary, ArenaScene, Market, Smith, Stable, Tavern } from './Scenes2';
+import { Apothecary, ArenaScene, HallScene, Market, PeakScene, Smith, Stable, Tavern } from './Scenes2';
 import type { Slot } from '@sgz/core';
 
 /** 原創 SVG 美術。全部是簡化的剪影風格,沒有使用任何外部素材。 */
@@ -127,7 +127,7 @@ export function SlotIcon({ slot, color = '#3b2a1a', size = 36 }: { slot: Slot; c
   );
 }
 
-export type SceneKind = 'gate' | 'suburb' | 'dojo' | 'battle' | 'stable' | 'tavern' | 'arena' | 'smith' | 'market' | 'apothecary';
+export type SceneKind = 'gate' | 'suburb' | 'dojo' | 'battle' | 'stable' | 'tavern' | 'arena' | 'smith' | 'market' | 'apothecary' | 'hall' | 'peak';
 
 /** 頁面頂部的場景橫幅。簡化的原創插畫。 */
 export function Scene({ kind, title }: { kind: SceneKind; title: string }) {
@@ -144,6 +144,8 @@ export function Scene({ kind, title }: { kind: SceneKind; title: string }) {
         {kind === 'smith' && <Smith />}
         {kind === 'market' && <Market />}
         {kind === 'apothecary' && <Apothecary />}
+        {kind === 'hall' && <HallScene />}
+        {kind === 'peak' && <PeakScene />}
       </svg>
       <div className="scene-title">{title}</div>
     </div>
@@ -165,9 +167,14 @@ function Gate() {
         <rect key={x} x={x} y="44" width="12" height="20" fill="#5a3f28" />
       ))}
       <rect x="180" y="40" width="3" height="80" fill="#3b2a1a" />
-      <path d="M183 42 L214 50 L183 62 Z" fill="#8b2a1e" />
+      <path className="flag" d="M183 42 L214 50 L183 62 Z" fill="#8b2a1e" />
       <rect x="617" y="40" width="3" height="80" fill="#3b2a1a" />
-      <path d="M620 42 L650 50 L620 62 Z" fill="#8b2a1e" />
+      <path className="flag" d="M620 42 L650 50 L620 62 Z" fill="#8b2a1e" />
+      <g className="cloud" fill="#fff8e0" opacity=".55">
+        <ellipse cx="90" cy="26" rx="34" ry="7" />
+        <ellipse cx="120" cy="21" rx="22" ry="6" />
+        <ellipse cx="500" cy="16" rx="40" ry="6" />
+      </g>
       {[90, 120, 700].map((x) => (
         <g key={x}>
           <circle cx={x} cy="104" r="5" fill="#3b2a1a" />
@@ -193,8 +200,8 @@ function Suburb({ dusk = false }: { dusk?: boolean }) {
           <path d={`M${x - 16} ${92 - (i % 2) * 8} L${x + 2} ${64 - (i % 2) * 8} L${x + 20} ${92 - (i % 2) * 8} Z`} fill={dusk ? '#3a2a22' : '#5a6a38'} />
         </g>
       ))}
-      <path d="M560 112 L572 96 L584 112 Z" fill="#c8501e" />
-      <path d="M566 112 L572 102 L578 112 Z" fill="#f0b040" />
+      <path className="fire" d="M560 112 L572 96 L584 112 Z" fill="#c8501e" />
+      <path className="fire" d="M566 112 L572 102 L578 112 Z" fill="#f0b040" />
     </g>
   );
 }

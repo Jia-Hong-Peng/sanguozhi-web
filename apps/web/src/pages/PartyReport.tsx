@@ -2,7 +2,8 @@ import { MATERIAL_NAMES } from '@sgz/core';
 import type { PartyBattleView } from '../api3';
 import { Scene } from '../components/Art';
 import { ItemCard } from '../components/ItemCard';
-import { Replay } from '../components/Replay';
+import { useState } from 'react';
+import { Replay, ResultBanner } from '../components/Replay';
 
 function Unit({ u, p }: { u: PartyBattleView['allies'][number]; p: number }) {
   const hp = p >= 1 ? u.hpAfter : Math.round(u.hpBefore + (u.hpAfter - u.hpBefore) * p);
@@ -19,13 +20,14 @@ function Unit({ u, p }: { u: PartyBattleView['allies'][number]; p: number }) {
 /** 關隘(隊伍)戰報。 */
 export function PartyReport({ b, guildWar }: { b: PartyBattleView; guildWar?: { winnerText: string; sides: [string, string]; paid: number } }) {
   const r = b.rewards;
+  const [done, setDone] = useState(false);
   const mats = r.materials ? Object.entries(r.materials).filter(([, v]) => (v ?? 0) > 0) : [];
   return (
     <div>
       <Scene kind="battle" title="戰報" />
       <section className="panel report">
         <h2>{b.title}</h2>
-        <Replay id={b.id} rounds={b.rounds}>
+        <Replay id={b.id} rounds={b.rounds} onDone={() => setDone(true)}>
           {(p) => (
             <>
           <div className="vs">
@@ -42,8 +44,9 @@ export function PartyReport({ b, guildWar }: { b: PartyBattleView; guildWar?: { 
             </>
           )}
         </Replay>
-        <h2 className={b.won ? 'good' : 'bad'}>{guildWar ? guildWar.winnerText : b.won ? (r.completed ? '通關!' : '過關!') : '落敗…'}</h2>
-        {b.timedOut && <div className="muted small">回合上限已到,依剩餘生命比例判定。</div>}
+        {done && (
+        <div className="reveal">
+        <ResultBanner won={b.won} text={guildWar ? guildWar.winnerText : b.won ? (r.completed ? '通關!' : '過關!') : '落敗…'} sub={b.timedOut ? '回合上限已到,依剩餘生命比例判定。' : undefined} />
         <div className="rewards">
           {guildWar ? (
             <div className="muted">{guildWar.paid > 0 ? `勝方的 ${guildWar.paid} 名出戰者領到了獎勵。` : '這場沒有獎勵(同一組對手短時間內只有第一場有獎勵,或勝方是 NPC)。'}</div>
@@ -79,6 +82,8 @@ export function PartyReport({ b, guildWar }: { b: PartyBattleView; guildWar?: { 
             </>
           )}
         </div>
+        </div>
+        )}
       </section>
     </div>
   );

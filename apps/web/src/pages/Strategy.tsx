@@ -60,7 +60,7 @@ export function Hall() {
   };
 
   if (err) return <Fail err={err} load={() => void load()} />;
-  if (!data) return <div className="panel muted">讀取中…</div>;
+  if (!data) return <div className="panel muted loading">讀取中…</div>;
   const m = data.member;
   const city = data.city;
   const own = !!m && m.factionId === city.factionId;
@@ -68,7 +68,7 @@ export function Hall() {
 
   return (
     <div>
-      <Scene kind="gate" title="官府" />
+      <Scene kind="hall" title="官府" />
       <section className="panel">
         <div className="row" style={{ marginTop: 0 }}>
           <GovBar gov={data.gov} at={at} serverTime={data.serverTime} />
@@ -194,13 +194,13 @@ export function WarRoom() {
     const r = await run(() => api<{ battle: PartyBattleView; war: WarsView; character: CharacterView }>('POST', `/api/wars/${w.id}/fight`, { mercIds: picked, priority }));
     if (r) {
       setData(r.war);
-      setChar(r.character);
+      setChar(r.character, true);
       window.location.hash = `#/battle/${r.battle.id}`;
     }
   };
 
   if (err) return <Fail err={err} load={() => void load()} />;
-  if (!data) return <div className="panel muted">讀取中…</div>;
+  if (!data) return <div className="panel muted loading">讀取中…</div>;
   const now = data.serverTime + (Date.now() - at);
   const opt = data.options.find((o) => o.from === from);
   const roster = mercs.data?.roster ?? [];
@@ -313,7 +313,7 @@ export function Intrigue() {
   };
 
   if (err) return <Fail err={err} load={() => void load()} />;
-  if (!data) return <div className="panel muted">讀取中…</div>;
+  if (!data) return <div className="panel muted loading">讀取中…</div>;
   const now = data.serverTime + (Date.now() - at);
 
   return (

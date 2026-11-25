@@ -130,3 +130,80 @@ export function Apothecary() {
     </g>
   );
 }
+
+/** 評定:議事的大堂。正中是主位與屏風,兩側立柱掛著旗幟,前面是列席的人。 */
+export function HallScene() {
+  return (
+    <g>
+      <rect width="800" height="140" fill="#4a2f22" />
+      <rect y="0" width="800" height="18" fill="#2a1a12" />
+      <rect y="104" width="800" height="36" fill="#7a5636" />
+      <path d="M0 104 L800 104" stroke="#3b2a1a" strokeWidth="3" />
+      {[0, 1, 2, 3, 4, 5, 6, 7].map((i) => (
+        <path key={i} d={`M${i * 114} 140 L${180 + i * 63} 104`} stroke="#5f4128" strokeWidth="2" />
+      ))}
+      <rect x="300" y="26" width="200" height="74" fill="#e6d3a0" stroke="#2a1a12" strokeWidth="4" />
+      <path d="M320 86 Q350 40 400 62 Q450 40 480 86" stroke="#8a6a3a" strokeWidth="3" fill="none" />
+      <circle cx="446" cy="46" r="9" fill="#b8402a" opacity=".85" />
+      <rect x="366" y="78" width="68" height="26" fill="#3a2418" />
+      <rect x="356" y="72" width="88" height="8" fill="#8b2a1e" />
+      <circle cx="400" cy="62" r="9" fill="#c99a6a" />
+      <path d="M382 80 Q400 64 418 80 L418 96 L382 96 Z" fill="#26304f" />
+      <path d="M390 54 L410 54 L406 46 L394 46 Z" fill="#16161c" />
+      {[110, 230, 570, 690].map((x) => (
+        <g key={x}>
+          <rect x={x - 9} y="18" width="18" height="88" fill="#7a2a1e" />
+          <rect x={x - 12} y="18" width="24" height="6" fill="#c9a24a" />
+          <rect x={x - 12} y="98" width="24" height="8" fill="#3a2418" />
+        </g>
+      ))}
+      {[170, 630].map((x) => (
+        <g key={x}>
+          <rect x={x - 1} y="22" width="2" height="12" fill="#c9a24a" />
+          <path className="flag" d={`M${x - 16} 34 L${x + 16} 34 L${x + 16} 82 L${x} 74 L${x - 16} 82 Z`} fill="#8b2a1e" />
+          <path d={`M${x - 8} 44 H${x + 8} M${x} 44 V62 M${x - 8} 62 H${x + 8}`} stroke="#f3d77a" strokeWidth="2.5" fill="none" />
+        </g>
+      ))}
+      {[250, 290, 510, 550].map((x, i) => (
+        <g key={x}>
+          <circle cx={x} cy="96" r="7" fill="#c99a6a" />
+          <path d={`M${x - 11} 124 Q${x} 98 ${x + 11} 124 Z`} fill={['#2c5f7c', '#4f7a3a', '#5a3b2a', '#4f3a5a'][i]} />
+        </g>
+      ))}
+      {[40, 760].map((x) => (
+        <g key={x}>
+          <rect x={x - 2} y="70" width="4" height="38" fill="#2a1a12" />
+          <path d={`M${x - 10} 70 L${x + 10} 70 L${x + 6} 60 L${x - 6} 60 Z`} fill="#2a1a12" />
+          <ellipse className="fire" cx={x} cy="54" rx="6" ry="9" fill="#f0a030" />
+        </g>
+      ))}
+    </g>
+  );
+}
+
+/** 志向:登高望遠。一個人站在山崖上,遠處是層層的山與初升的太陽。 */
+export function PeakScene() {
+  return (
+    <g>
+      <rect width="800" height="140" fill="#f0d9a8" />
+      <rect y="0" width="800" height="50" fill="#f6e6c0" />
+      <circle cx="560" cy="58" r="30" fill="#e8964a" opacity=".85" />
+      <circle cx="560" cy="58" r="44" fill="#f0b060" opacity=".25" />
+      <path d="M0 100 L90 66 L170 92 L280 52 L400 96 L520 62 L640 94 L740 60 L800 82 L800 140 L0 140 Z" fill="#c8a878" opacity=".7" />
+      <path d="M0 116 L120 86 L240 112 L380 78 L520 114 L680 88 L800 108 L800 140 L0 140 Z" fill="#9a8058" opacity=".8" />
+      <g className="cloud" fill="#fff8e0" opacity=".7">
+        <ellipse cx="300" cy="84" rx="70" ry="7" />
+        <ellipse cx="640" cy="100" rx="90" ry="8" />
+        <ellipse cx="420" cy="30" rx="46" ry="6" />
+      </g>
+      <path d="M0 140 L0 84 Q60 70 120 78 L170 72 L196 96 L230 104 L250 140 Z" fill="#3b2a1a" />
+      <path d="M150 74 L156 40" stroke="#2a1a12" strokeWidth="2.5" />
+      <path className="flag" d="M157 40 L186 47 L158 56 Z" fill="#8b2a1e" />
+      <circle cx="122" cy="52" r="5.5" fill="#2a1a12" />
+      <path d="M113 80 Q112 58 122 58 Q132 58 131 80 Z" fill="#2a1a12" />
+      <path d="M131 62 Q146 66 150 78 L134 74 Z" fill="#5a2a1e" />
+      <path d="M36 84 L40 66 L46 84 M60 80 L66 58 L72 80" stroke="#2a1a12" strokeWidth="3" fill="none" />
+      <path d="M690 30 l8 -4 l8 4 M716 42 l6 -3 l6 3 M670 46 l5 -3 l5 3" stroke="#5a4a3a" strokeWidth="1.6" fill="none" />
+    </g>
+  );
+}

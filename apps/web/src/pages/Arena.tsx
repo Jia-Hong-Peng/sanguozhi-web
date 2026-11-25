@@ -29,13 +29,13 @@ export function Arena() {
   const fight = async (rivalId: string) => {
     const r = await run(() => api<{ battle: BattleView; character: CharacterView; arena: ArenaView }>('POST', '/api/arena/challenge', { rivalId }));
     if (r) {
-      setChar(r.character);
+      setChar(r.character, true);
       window.location.hash = `#/battle/${r.battle.id}`;
     }
   };
 
   if (loadError) return <div className="panel"><div className="error">{loadError}</div><button className="btn" onClick={() => void load()}>重試</button></div>;
-  if (!data) return <div className="panel muted">讀取中…</div>;
+  if (!data) return <div className="panel muted loading">讀取中…</div>;
 
   const now = data.serverTime + (Date.now() - loadedAt);
   const cd = data.readyAt - now;

@@ -52,7 +52,7 @@ import {
   type Slot,
   SLOTS,
 } from '@sgz/core';
-import { activeEras, factionLordAt, factionNameAt, affixes, cities, enemies, factionById, skillById, itemTemplates, seasonalEvents, startCityId, starterWeaponTemplateId } from '@sgz/data';
+import { ambitionById, activeEras, factionLordAt, factionNameAt, affixes, cities, enemies, factionById, skillById, itemTemplates, seasonalEvents, startCityId, starterWeaponTemplateId } from '@sgz/data';
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 import { transaction, type Db } from './db';
@@ -444,6 +444,15 @@ export class Game {
     return { level: g.level, levelsGained: g.levelsGained };
   }
 
+  /** 志向立下的稱號(還沒立名就是 null)。放在角色資料裡,讓標頭與各頁都能顯示。 */
+  ambitionTitle(characterId: string): string | null {
+    const row = this.db
+      .prepare('SELECT a.path AS path, (SELECT MAX(stage) FROM ambition_stages s WHERE s.character_id = a.character_id AND s.path = a.path) AS stage FROM ambitions a WHERE a.character_id = ?')
+      .get(characterId) as { path: string; stage: number | null } | undefined;
+    if (!row || !row.stage) return null;
+    return ambitionById.get(row.path)?.stages[row.stage - 1]?.title ?? null;
+  }
+
   getOverview(characterId: string) {
     const r = this.loadChar(characterId);
     const items = this.loadItems(characterId);
@@ -490,6 +499,7 @@ export class Game {
       city: { id: city.id, name: city.name },
       travel: cs.traveling ? { to: cs.to, toName: cities.find((c) => c.id === cs.to)?.name ?? '', arrivesAt: cs.arrivesAt } : null,
       rank: rankOf(r.fame).name,
+      title: this.ambitionTitle(characterId),
       effects: live.effects.map((e) => ({ attr: e.attr, amount: e.amount, expiresAt: e.expiresAt })),
       date: this.date(now),
       attributes: live.attrs,

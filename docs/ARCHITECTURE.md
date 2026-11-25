@@ -427,3 +427,15 @@ function runCombat(input: CombatInput): CombatResult;
 - `GET /api/goals`:志向摘要、評定摘要、提示(去掉志向與評定那兩條)。
 - **遷移 25**:`ambitions`(目前的路與立志時間)、`ambition_stages`(主鍵是角色、路、階)。
 - 測試:`phase24.test.ts`(7)。冒煙測試 52 項。
+
+## 37. 介面與回饋的結構(階段 23)
+
+這一階段幾乎都在 `apps/web`,伺服器只多了一個欄位。
+
+- **稱號**:`Game.ambitionTitle(characterId)` 直接查 `ambitions` 與 `ambition_stages`,放進 `getOverview` 的 `title`。所有回傳 `character` 的路由因此都帶著稱號,不必另外問。
+- **浮動提示**:放在 `GameProvider`(`apps/web/src/game.tsx`)。`setChar` 每次拿到新的角色資料就跟上一份比,金幣、玉石、名望、經驗、等級、稱號有變化就推一則提示。各頁面不需要自己處理。`setChar(c, true)` 是安靜模式,只更新不提示,給「打完直接進戰報」的地方用,避免先洩漏結果。
+- **戰報播放**:`components/Replay.tsx` 管播放進度、速度(存在 `localStorage` 的 `sgz.replaySpeed`)、鍵盤略過,播完呼叫 `onDone`。勝負與獎勵由外面在 `onDone` 之後才畫。`ResultBanner` 也放在這個檔案,單挑與隊伍戰報共用。
+- **對陣畫面**:`pages/Battles.tsx` 的 `Duel` 從已播出的回合文字算雙方生命與最新一回合的受傷量。文字格式來自 `packages/game-core/src/report.ts`(一般攻擊與致命一擊兩種句型),改那邊的句型時這裡的正規表示式要一起改。
+- **選單紅點**:`Layout.tsx` 的 `useBadges` 在換頁、勝場、等級、名望有變化時問一次 `/api/goals`。
+- **樣式**:`styles.css` 最後一段「視覺翻新」統一了紙面、按鈕、進度條、標頭與手機版面,蓋過前面各階段的零散樣式。新的顏色與圓角用 CSS 變數(`--paper-hi`、`--seal`、`--radius` 等)。
+- **圖示與場景**:`components/Icons.tsx` 是介面小圖示;`Scenes2.tsx` 多了 `HallScene` 與 `PeakScene`。全部是自己畫的 SVG,沒有外部素材。

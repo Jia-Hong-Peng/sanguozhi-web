@@ -92,8 +92,12 @@ describe('志向:立志、立名、改志', () => {
     await a.call('POST', '/api/ambition/choose', { path: 'valor' });
     const before = w.built.db.prepare('SELECT gold, jade, fame FROM characters WHERE id = ?').get(a.id) as any;
     expect((await a.call('GET', '/api/hints')).json.hints[0].text).toContain('勇卒');
+    expect((await a.call('GET', '/api/character')).json.title).toBeNull();
     const r = await a.call('POST', '/api/ambition/claim');
     expect(r.status).toBe(200);
+    // 稱號放在角色資料裡,標頭與各頁都看得到
+    expect(r.json.character.title).toBe('勇卒');
+    expect((await a.call('GET', '/api/character')).json.title).toBe('勇卒');
     expect(r.json.claimed).toMatchObject({ title: '勇卒', stage: 1, reward: { jade: A.stage.jade[0], fame: A.stage.fame[0], gold: Math.round(goldPerFight(12, w.cfg) * A.stage.goldFights[0]!) } });
     const after = w.built.db.prepare('SELECT gold, jade, fame FROM characters WHERE id = ?').get(a.id) as any;
     expect(after.jade).toBe(before.jade + A.stage.jade[0]!);

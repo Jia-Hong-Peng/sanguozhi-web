@@ -71,6 +71,8 @@ export interface CharacterView {
   city: { id: string; name: string };
   travel: { to: string; toName: string; arrivesAt: number } | null;
   rank: string;
+  /** 志向立下的稱號 */
+  title?: string | null;
   effects: Array<{ attr: keyof AttrRecord; amount: number; expiresAt: number }>;
   date: { year: number; month: number; day: number; season: string };
   attributes: Record<keyof AttrRecord, AttrDetail>;

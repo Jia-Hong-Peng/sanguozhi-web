@@ -50,7 +50,7 @@ export function Mailbox() {
   };
 
   if (err) return <div className="panel"><div className="error">{err}</div><button className="btn" onClick={() => void load()}>重試</button></div>;
-  if (!data) return <div className="panel muted">讀取中…</div>;
+  if (!data) return <div className="panel muted loading">讀取中…</div>;
   return (
     <div>
       <Scene kind="gate" title="郵箱" />
@@ -120,7 +120,7 @@ export function Guild() {
   };
 
   if (mine.err) return <div className="panel"><div className="error">{mine.err}</div><button className="btn" onClick={() => void mine.load()}>重試</button></div>;
-  if (!mine.data) return <div className="panel muted">讀取中…</div>;
+  if (!mine.data) return <div className="panel muted loading">讀取中…</div>;
   const { guild, config } = mine.data;
 
   if (!guild) {
@@ -251,7 +251,7 @@ export function Leaderboard() {
           {keys.map((b) => <button key={b.key} className={board === b.key ? 'tab on' : 'tab'} onClick={() => setBoard(b.key)}>{b.name}</button>)}
         </div>
         {err && <div className="error">{err} <button className="btn" onClick={() => void load()}>重試</button></div>}
-        {!data && !err && <div className="muted">讀取中…</div>}
+        {!data && !err && <div className="muted loading">讀取中…</div>}
         {data && (
           <table className="table">
             <thead><tr><th>名次</th><th /><th>名稱</th><th>{board === 'guild' ? '說明' : '等級 / 官職'}</th><th>小隊</th><th>{data.name}</th></tr></thead>
@@ -289,11 +289,11 @@ export function Achievements() {
     }
   };
   if (err) return <div className="panel"><div className="error">{err}</div><button className="btn" onClick={() => void load()}>重試</button></div>;
-  if (!data) return <div className="panel muted">讀取中…</div>;
+  if (!data) return <div className="panel muted loading">讀取中…</div>;
   const cats = [...new Set(data.achievements.map((a) => a.category))];
   return (
     <div>
-      <Scene kind="gate" title="成就" />
+      <Scene kind="peak" title="成就" />
       <section className="panel">
         <div>已完成 <b>{data.done}</b> / {data.total} · 可領取 {data.unclaimed}</div>
         {error && <div className="error">{error}</div>}
@@ -337,7 +337,7 @@ export function JadeMerchant() {
     }
   };
   if (err) return <div className="panel"><div className="error">{err}</div><button className="btn" onClick={() => void load()}>重試</button></div>;
-  if (!data) return <div className="panel muted">讀取中…</div>;
+  if (!data) return <div className="panel muted loading">讀取中…</div>;
   return (
     <div>
       <Scene kind="market" title="玉石商人" />

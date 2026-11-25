@@ -84,7 +84,7 @@ export function WorldMap() {
   };
 
   if (loadError) return <div className="panel"><div className="error">{loadError}</div><button className="btn" onClick={() => void load()}>重試</button></div>;
-  if (!map || !world) return <div className="panel muted">讀取中…</div>;
+  if (!map || !world) return <div className="panel muted loading">讀取中…</div>;
 
   const selected = sel ? byId.get(sel) ?? null : null;
   const here = byId.get(map.here);

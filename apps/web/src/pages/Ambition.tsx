@@ -34,7 +34,7 @@ function Needs({ needs }: { needs: Need[] }) {
     <>
       {needs.map((n) => (
         <div key={n.metric} className="quest-progress small">
-          <span style={{ minWidth: '14em' }}>{n.ok ? '✓' : '・'} {n.text} {n.have} / {n.target}</span>
+          <span className={n.ok ? 'need ok' : 'need'}>{n.ok ? '✓' : '・'} {n.text} {n.have} / {n.target}</span>
           <div className="bar exp"><div style={{ width: `${Math.min(100, Math.round((n.have / n.target) * 100))}%` }} /></div>
         </div>
       ))}
@@ -66,7 +66,7 @@ export function GoalPanel() {
   const left = Math.max(0, c.endsAt - data.serverTime - (Date.now() - at));
   return (
     <section className="panel">
-      <h3 style={{ marginTop: 0 }}>我的目標</h3>
+      <h2>我的目標</h2>
       <div className="goal">
         <div className="quest-head">
           <span className="tag">這一生</span>
@@ -90,7 +90,7 @@ export function GoalPanel() {
         </div>
         {c.term && c.term.status === 'active' && (
           <div className="quest-progress small">
-            <span style={{ minWidth: '14em' }}>{c.term.progress} / {c.term.target}(目前{c.term.gradeNowName}等)<a href={`#/${c.term.link}`}> 去做</a></span>
+            <span className="need">{c.term.progress} / {c.term.target}(目前{c.term.gradeNowName}等)<a href={`#/${c.term.link}`}> 去做</a></span>
             <div className="bar exp"><div style={{ width: `${Math.min(100, Math.round((c.term.progress / c.term.target) * 100))}%` }} /></div>
           </div>
         )}
@@ -137,7 +137,7 @@ export function Ambition() {
   }, [load]);
 
   if (err) return <div className="panel"><div className="error">{err}</div><button className="btn" onClick={() => void load()}>重試</button></div>;
-  if (!data) return <div className="panel muted">讀取中…</div>;
+  if (!data) return <div className="panel muted loading">讀取中…</div>;
 
   const choose = async (path: string) => {
     const r = await run(() => api<{ ambition: AmbitionView }>('POST', '/api/ambition/choose', { path }));
@@ -155,29 +155,40 @@ export function Ambition() {
 
   return (
     <div>
-      <Scene kind="gate" title="志向" />
+      <Scene kind="peak" title="志向" />
       <section className="panel">
-        <div className="small muted">
+        <details className="rules" open={!data.current}>
+          <summary>志向是什麼?</summary>
+          <div className="small muted">
           志向是你這名武將想成為什麼樣的人。選一條路,條件達成就可以回來「立名」:得到稱號與獎勵,而且每立一階,本行的評定差事賞賜多 {data.rules.councilBonusPerStage}%。
           條件都是照你現在的狀態算的,所以以前做過的事都算數。改志要隔 {data.rules.switchDays} 個遊戲日;每條路立過的名都留著,換回來不用重來。
-        </div>
+          </div>
+        </details>
         {error && <div className="error">{error}</div>}
-        {done && <div className="notice-travel small"><b>從今以後,人稱「{done.title}」。</b> 獲得:金幣 {done.reward.gold} · 玉石 {done.reward.jade} · 名望 {done.reward.fame}</div>}
+        {done && <div className="result win"><span className="seal">名</span><div><div className="result-text">從今以後,人稱「{done.title}」</div><div className="small">獲得:金幣 {done.reward.gold} · 玉石 {done.reward.jade} · 名望 {done.reward.fame}</div></div></div>}
         {data.current && <div className="small">現在的志向:<b>{data.current.name}</b>{data.current.title && `(人稱${data.current.title})`};本行的評定差事賞賜 +{data.current.councilBonus}%。{wait > 0 && ` ${formatDuration(wait)} 後可以改志。`}</div>}
       </section>
 
       {data.paths.map((p) => {
         const mine = data.current?.id === p.id;
         return (
-          <section key={p.id} className="panel">
+          <section key={p.id} className={mine ? 'panel path mine' : 'panel path'}>
             <div className="quest-head">
               <h2 style={{ margin: 0 }}>{p.name}</h2>
               {mine && <span className="tag boss">我的志向</span>}
               {p.title && <span className="tag">已立名:{p.title}</span>}
-              {!mine && <button className="btn" disabled={busy || !data.canSwitch} onClick={() => void choose(p.id)}>{data.current ? '改立這個志向' : '立下這個志向'}</button>}
+              {!mine && <button className={data.current ? 'btn' : 'btn primary'} disabled={busy || !data.canSwitch} onClick={() => void choose(p.id)}>{data.current ? '改立這個志向' : '立下這個志向'}</button>}
             </div>
             <div className="small say">「{p.motto}」</div>
             <div className="small muted">{p.description}</div>
+            <div className="stage-track" aria-label="五階進度">
+              {p.stages.map((s) => (
+                <div key={s.stage} className={`stage-step${s.claimed ? ' done' : ''}${s.stage === p.claimed + 1 ? ' now' : ''}`}>
+                  <span className={`stage-dot${s.claimed ? ' done' : ''}${s.stage === p.claimed + 1 ? ' now' : ''}`}>{s.claimed ? '✓' : s.stage}</span>
+                  <span className="small">{s.title}</span>
+                </div>
+              ))}
+            </div>
             <div className="quests">
               {p.stages.map((s) => {
                 const isNext = s.stage === p.claimed + 1;
@@ -190,7 +201,7 @@ export function Ambition() {
                     </div>
                     {!s.claimed && (isNext || s.stage === p.claimed + 2) && <Needs needs={s.needs} />}
                     {!s.claimed && !isNext && s.stage !== p.claimed + 2 && <div className="small muted">{s.needs.map((n) => `${n.text} ${n.target}`).join(' · ')}</div>}
-                    {mine && isNext && <div className="quest-actions"><button className="btn" disabled={busy || !s.met} onClick={() => void claim()}>{s.met ? `立名「${s.title}」` : '條件還沒達成'}</button></div>}
+                    {mine && isNext && <div className="quest-actions"><button className={s.met ? 'btn primary glow' : 'btn'} disabled={busy || !s.met} onClick={() => void claim()}>{s.met ? `立名「${s.title}」` : '條件還沒達成'}</button></div>}
                   </div>
                 );
               })}

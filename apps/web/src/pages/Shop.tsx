@@ -54,7 +54,7 @@ export function Shop({ merchant }: { merchant: 'weaponsmith' | 'armorsmith' | 'g
       </div>
     );
   }
-  if (!shop) return <div className="panel muted">讀取中…</div>;
+  if (!shop) return <div className="panel muted loading">讀取中…</div>;
 
   return (
     <div>

@@ -82,6 +82,28 @@ function ResultLine({ r }: { r: ResultView }) {
   return <span>考核 <b>{r.gradeName}等</b>{r.great ? '(大功)' : r.over ? '(超額)' : ''}{parts.length > 0 ? `:${parts.join(' · ')}` : ',沒有賞賜。'}</span>;
 }
 
+/** 差事的進度條:以「大功」為滿格,標出甲等、超額、大功三個位置。 */
+function Track({ t }: { t: TermView }) {
+  const full = Math.max(1, t.greatAt);
+  const at = (v: number) => `${Math.min(100, (v / full) * 100)}%`;
+  const marks = [
+    { v: t.target, label: '甲等' },
+    { v: t.overAt, label: '超額' },
+    { v: t.greatAt, label: '大功' },
+  ];
+  return (
+    <div className="track" aria-label={`進度 ${t.progress} / ${t.target}`}>
+      <div className="bar exp"><div style={{ width: at(t.progress) }} /></div>
+      {marks.map((m) => (
+        <span key={m.label} className={t.progress >= m.v ? 'mark on' : 'mark'} style={{ left: at(m.v) }}>
+          <i />
+          {m.label} {m.v}
+        </span>
+      ))}
+    </div>
+  );
+}
+
 /** 評定:主公每隔幾天交代差事,挑一件、選一種領命方式,期末考核。 */
 export function Council() {
   const { setChar } = useGame();
@@ -111,7 +133,7 @@ export function Council() {
   }, [load]);
 
   if (err) return <div className="panel"><div className="error">{err}</div><button className="btn" onClick={() => void load()}>重試</button></div>;
-  if (!data) return <div className="panel muted">讀取中…</div>;
+  if (!data) return <div className="panel muted loading">讀取中…</div>;
   const left = Math.max(0, data.period.endsAt - data.serverTime - (Date.now() - at));
 
   const act = async (path: string, body: Record<string, unknown> = {}) => {
@@ -126,17 +148,24 @@ export function Council() {
 
   return (
     <div>
-      <Scene kind="gate" title="評定" />
+      <Scene kind="hall" title="評定" />
       <section className="panel">
         <div className="quest-head">
           <b>{data.lord.name}的評定</b>
           <span className="tag">這一期還有 {formatDuration(left)}</span>
-          <span className="tag">器重 {data.favor.value} / {data.favor.max}</span>
         </div>
-        <div className="small muted">
+        <details className="rules">
+          <summary>評定怎麼算?</summary>
+          <div className="small muted">
           每 {data.period.days} 個遊戲日開一次評定。{data.lord.title}拿出幾件差事,你挑一件、選一種領命方式;期末依完成的比例考核(做滿可以提早覆命)。
           甲等 {R.grades[0]!.min}%、乙等 {R.grades[1]!.min}%(賞賜 ×{R.grades[1]!.mult})、丙等 {R.grades[2]!.min}%(×{R.grades[2]!.mult}),不到丙等沒有賞賜;做到 {R.overAt}% 算超額(賞賜 ×{R.overMult}),{R.greatAt}% 算大功(×{R.greatMult}):做滿之後要馬上覆命還是繼續衝,由你決定。
           {R.wanderer ? '你還沒有仕官,差事是所在城的太守交代的:沒有戰功,名望加倍。仕官之後器重會帶一半過去。' : `器重越高,戰功與金幣的賞賜越多(現在 +${data.favor.rewardBonus}%);器重 ${data.favor.rerollAt} 可以請主公重議一次,${data.favor.extraAt} 會多一件差事可挑。`}
+          </div>
+        </details>
+        <div className="meter-row" title={`器重越高,賞賜越多(現在 +${data.favor.rewardBonus}%)`}>
+          <span className="small">{data.lord.title}的器重</span>
+          <div className="bar favor"><div style={{ width: `${Math.round((data.favor.value / data.favor.max) * 100)}%` }} /></div>
+          <b className="small">{data.favor.value} / {data.favor.max}</b>
         </div>
         {error && <div className="error">{error}</div>}
         {data.unseen?.result && (
@@ -158,13 +187,13 @@ export function Council() {
               <span className="tag">{t.status === 'done' ? '已覆命' : `目前 ${t.gradeNowName}等${t.greatNow ? '·大功' : t.overNow ? '·超額' : ''}`}</span>
             </div>
             <div className="small">目標:{t.target} {t.unit}(現在 {t.progress}{t.status === 'active' && `;${t.overAt} 超額、${t.greatAt} 大功`})</div>
-            <div className="quest-progress"><div className="bar exp"><div style={{ width: `${Math.min(100, Math.round((t.progress / t.target) * 100))}%` }} /></div></div>
+            {t.status === 'active' ? <Track t={t} /> : <div className="quest-progress"><div className="bar exp"><div style={{ width: `${Math.min(100, Math.round((t.progress / t.target) * 100))}%` }} /></div></div>}
             {t.status === 'active' && t.pledge === 'vow' && <div className="small bad">立了軍令狀:期末不到乙等,扣{!R.wanderer && `戰功 ${R.vowFail.merit}、`}器重 {R.vowFail.favor}。</div>}
             {t.result && <div className="small"><ResultLine r={t.result} /></div>}
             {t.status === 'active' && (
               <div className="quest-actions">
-                <a className="btn" href={`#/${t.link}`}>去做</a>
-                <button className="btn" disabled={busy || !t.canReport} onClick={() => void act('report')}>{t.canReport ? '回去覆命' : '做滿才能覆命'}</button>
+                <a className={t.canReport ? 'btn' : 'btn primary'} href={`#/${t.link}`}>去做</a>
+                <button className={t.canReport ? 'btn primary glow' : 'btn'} disabled={busy || !t.canReport} onClick={() => void act('report')}>{t.canReport ? '回去覆命' : '做滿才能覆命'}</button>
               </div>
             )}
             {t.status === 'done' && <div className="small muted">下一次評定在 {formatDuration(left)} 後。</div>}
@@ -189,18 +218,19 @@ export function Council() {
                   </div>
                   <div className="small say">「{m.brief}」</div>
                   {m.situation && <div className="small muted">{m.situation}</div>}
-                  <div className="quest-actions">
+                  <div className="pledges" role="radiogroup" aria-label="領命方式">
                     {m.pledges.map((x) => (
-                      <button key={x.id} className={x.id === sel ? 'btn on' : 'btn'} title={x.description} onClick={() => setPick({ ...pick, [m.id]: x.id })}>{x.name}</button>
+                      <button key={x.id} role="radio" aria-checked={x.id === sel} className={`pledge pledge-${x.id}${x.id === sel ? ' on' : ''}`} title={x.description} onClick={() => setPick({ ...pick, [m.id]: x.id })}>
+                        <b>{x.name}</b>
+                        <span className="pledge-target">{x.target} <small>{m.unit}</small></span>
+                        <span className="small">{x.merit > 0 && `戰功 ${x.merit} · `}名望 {x.fame} · 金幣 {x.gold}</span>
+                        <span className="small">器重 +{x.favor}{x.growth ? ` · ${m.attrName} +1` : ' · 沒有歷練'}</span>
+                      </button>
                     ))}
                   </div>
-                  <div className="small muted">{p.description}</div>
-                  <div className="small">要做:{p.target} {m.unit}</div>
-                  <div className="small">
-                    甲等的賞賜:{p.merit > 0 && `戰功 ${p.merit} · `}名望 {p.fame} · 金幣 {p.gold} · 器重 +{p.favor}{p.growth && ` · ${m.attrName} +1`}
-                  </div>
+                  <div className="small muted">{p.description}(上面是做到甲等的賞賜)</div>
                   <div className="quest-actions">
-                    <button className="btn" disabled={busy} onClick={() => void act('take', { missionId: m.id, pledge: sel })}>領命({p.name})</button>
+                    <button className="btn primary" disabled={busy} onClick={() => void act('take', { missionId: m.id, pledge: sel })}>領命({p.name})</button>
                   </div>
                 </div>
               );

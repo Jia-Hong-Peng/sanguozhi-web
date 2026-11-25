@@ -43,7 +43,7 @@ export function Bonds() {
   }, [load]);
 
   if (err) return <div className="panel"><div className="error">{err}</div><button className="btn" onClick={() => void load()}>重試</button></div>;
-  if (!data) return <div className="panel muted">讀取中…</div>;
+  if (!data) return <div className="panel muted loading">讀取中…</div>;
 
   const R = data.rules;
   const top = R.tiers[R.tiers.length - 1]?.need ?? 100;

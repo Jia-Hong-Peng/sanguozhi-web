@@ -33,7 +33,7 @@ export function GuildWar() {
   }, [load]);
 
   if (err) return <div className="panel"><div className="error">{err}</div><button className="btn" onClick={() => void load()}>重試</button></div>;
-  if (!data) return <div className="panel muted">讀取中…</div>;
+  if (!data) return <div className="panel muted loading">讀取中…</div>;
   if (!data.inGuild) {
     return (
       <div>
@@ -157,7 +157,7 @@ export function GuildWarReport({ id }: { id: string }) {
     api<GuildWarReportView>('GET', `/api/guild/wars/${id}`).then(setR).catch((e: Error) => setErr(e.message));
   }, [id]);
   if (err) return <div className="panel"><div className="error">{err}</div><a className="btn" href="#/guildwar">回勢力戰</a></div>;
-  if (!r) return <div className="panel muted">讀取戰報中…</div>;
+  if (!r) return <div className="panel muted loading">讀取戰報中…</div>;
   const paid = Object.values(r.rewards);
   return (
     <PartyReport

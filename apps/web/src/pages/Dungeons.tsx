@@ -47,7 +47,7 @@ export function Dungeons() {
     const r = await run(() => api<{ battle: PartyBattleView; dungeons: DungeonsView; character: CharacterView }>('POST', '/api/dungeons/fight'));
     if (r) {
       setData(r.dungeons);
-      setChar(r.character);
+      setChar(r.character, true);
       window.location.hash = `#/battle/${r.battle.id}`;
     }
   };
@@ -60,7 +60,7 @@ export function Dungeons() {
   };
 
   if (loadError) return <div className="panel"><div className="error">{loadError}</div><button className="btn" onClick={() => void load()}>重試</button></div>;
-  if (!data || !mercs) return <div className="panel muted">讀取中…</div>;
+  if (!data || !mercs) return <div className="panel muted loading">讀取中…</div>;
 
   const run_ = data.run;
   const dp = char.points.action;

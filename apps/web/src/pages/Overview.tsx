@@ -110,7 +110,7 @@ export function Overview() {
               <span className="muted small bag-count">{used} / {inv?.capacity ?? 0}</span>
             </div>
             {loadError && <div className="error">{loadError} <button className="link" onClick={() => void load()}>重試</button></div>}
-            {!inv && !loadError && <div className="muted">讀取背包中…</div>}
+            {!inv && !loadError && <div className="muted loading">讀取背包中…</div>}
             {inv && (
               <div className="grid" style={{ gridTemplateColumns: `repeat(${inv.cols}, 1fr)` }}>
                 {Array.from({ length: cells }, (_, i) => {
@@ -143,6 +143,7 @@ export function Overview() {
             )}
             {selected ? (
               <div className="actions">
+                <div className="selected-card"><ItemCard item={selected} worn={char.equipped[selected.slot]} level={char.level} /></div>
                 <div><strong className={`rarity-${selected.rarity}`}>{selected.name}</strong>
                   <span className="muted small"> 已選取。點其他格子可移動或交換。</span></div>
                 <button className="btn primary" disabled={busy || char.level < selected.levelReq} onClick={() => void equip(selected)}>

@@ -62,7 +62,7 @@ export function City() {
   }, [load]);
 
   if (err) return <div className="panel"><div className="error">{err}</div><button className="btn" onClick={() => void load()}>重試</button></div>;
-  if (!data) return <div className="panel muted">讀取中…</div>;
+  if (!data) return <div className="panel muted loading">讀取中…</div>;
 
   const now = data.serverTime + (Date.now() - at);
   const act = data.me.activity;
@@ -98,7 +98,7 @@ export function City() {
   const spar = async (target: string) => {
     const r = await run(() => api<{ battleId: string; city: CityView; character: CharacterView }>('POST', '/api/city/spar', { target }));
     if (r) {
-      setChar(r.character);
+      setChar(r.character, true);
       window.location.hash = `#/battle/${r.battleId}`;
     }
   };

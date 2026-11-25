@@ -1,4 +1,7 @@
 import { useEffect, useState } from 'react';
+import { api } from './api';
+import { Avatar } from './components/Art';
+import { Icon } from './components/Icons';
 import { formatDuration, useGame, useTick } from './game';
 import { Arena } from './pages/Arena';
 import { Dungeons } from './pages/Dungeons';
@@ -35,6 +38,14 @@ const GROUPS: Array<{ title: string; items: Array<{ id: string; label: string }>
 ];
 const MENU = GROUPS.flatMap((g) => g.items);
 
+/** 手機底部的快速列:最常去的四頁,其餘從「全部」打開完整選單。 */
+const TABBAR = [
+  { id: 'overview', label: '總覽' },
+  { id: 'council', label: '評定' },
+  { id: 'expedition', label: '出征' },
+  { id: 'city', label: '城內' },
+];
+
 function useHash(): string {
   const [h, setH] = useState(() => window.location.hash || '#/overview');
   useEffect(() => {
@@ -45,19 +56,58 @@ function useHash(): string {
   return h;
 }
 
+interface GoalsLite {
+  ambition: { canClaim: boolean } | null;
+  council: { term: { canReport: boolean; status: string } | null; proposals: number; unseen: unknown | null };
+}
+
+/** 選單上的提醒:哪幾頁現在有事可以做(換頁或戰績有變化時重新問一次)。 */
+function useBadges(page: string): Record<string, boolean> {
+  const { char } = useGame();
+  const [b, setB] = useState<{ ambition: boolean; council: boolean }>({ ambition: false, council: false });
+  useEffect(() => {
+    let live = true;
+    api<GoalsLite>('GET', '/api/goals')
+      .then((g) => {
+        if (!live) return;
+        const t = g.council.term;
+        setB({
+          ambition: !g.ambition || g.ambition.canClaim,
+          council: !!g.council.unseen || (t ? t.canReport && t.status === 'active' : g.council.proposals > 0),
+        });
+      })
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [page, char.wins, char.level, char.fame]);
+  return { ...b, overview: char.dailyAvailable };
+}
+
 export function Layout() {
   const { char, logout } = useGame();
   const hash = useHash();
   const route = hash.replace(/^#\//, '').split('/');
   const page = route[0] ?? 'overview';
   const [open, setOpen] = useState<Record<string, boolean>>({});
+  const [menuOpen, setMenuOpen] = useState(false);
+  const badges = useBadges(page);
+  const dot = (id: string) => !!badges[id];
+
+  useEffect(() => {
+    setMenuOpen(false);
+    window.scrollTo({ top: 0 });
+    const label = page === 'battle' ? '戰報' : MENU.find((m) => m.id === page)?.label ?? '總覽';
+    document.title = `${label} · 三國志WEB`;
+  }, [hash]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <div className="shell">
       <Header />
+      <Toasts />
       {char.travel && <TravelBanner />}
       <div className="main">
-        <nav className="leftmenu" aria-label="主選單">
+        <nav className={menuOpen ? 'leftmenu open' : 'leftmenu'} aria-label="主選單">
           {GROUPS.map((g) => {
             const isOn = (id: string) => page === id || (page === 'battle' && id === 'battles');
             const active = g.items.some((m) => isOn(m.id));
@@ -68,15 +118,17 @@ export function Layout() {
                 }}>
                 <summary>{g.title}</summary>
                 {g.items.map((m) => (
-                  <a key={m.id} className={isOn(m.id) ? 'menu-item on' : 'menu-item'} href={`#/${m.id}`}>
-                    {m.label}{m.id === 'mailbox' && char.mailCount > 0 && <span className="badge">{char.mailCount}</span>}
+                  <a key={m.id} className={isOn(m.id) ? 'menu-item on' : 'menu-item'} href={`#/${m.id}`} aria-current={isOn(m.id) ? 'page' : undefined}>
+                    <span>{m.label}</span>
+                    {m.id === 'mailbox' && char.mailCount > 0 && <span className="badge">{char.mailCount}</span>}
+                    {dot(m.id) && <i className="dot" title="有事可以做" />}
                   </a>
                 ))}
               </details>
             );
           })}
         </nav>
-        <main className="content">
+        <main className="content" key={hash}>
           {page === 'overview' && <Overview />}
           {page === 'city' && <City />}
           {page === 'history' && <History />}
@@ -110,12 +162,32 @@ export function Layout() {
           {page === 'mailbox' && <Mailbox />}
           {page === 'battles' && <BattleList />}
           {page === 'battle' && route[1] && <BattleReport id={route[1]} />}
-          {![...MENU.map((m) => m.id), 'battle'].includes(page) && <Overview />}
+          {![...MENU.map((m) => m.id), 'battle', 'stable'].includes(page) && <Overview />}
         </main>
       </div>
       <footer className="foot">
         {char.name} · <button className="link" onClick={logout}>登出</button>
       </footer>
+      <nav className="tabbar" aria-label="快速選單">
+        {TABBAR.map((t) => (
+          <a key={t.id} className={page === t.id ? 'on' : ''} href={`#/${t.id}`}>{t.label}{dot(t.id) && <i className="dot" />}</a>
+        ))}
+        <button className={menuOpen ? 'on' : ''} onClick={() => { setMenuOpen((v) => !v); window.scrollTo({ top: 0 }); }}>{menuOpen ? '收起' : '全部'}</button>
+      </nav>
+    </div>
+  );
+}
+
+function Toasts() {
+  const { toasts } = useGame();
+  return (
+    <div className="toasts" aria-live="polite">
+      {toasts.map((t) => (
+        <div key={t.id} className={`toast toast-${t.kind}`}>
+          <Icon kind={t.kind} size={t.kind === 'level' || t.kind === 'title' ? 22 : 16} />
+          {t.text}
+        </div>
+      ))}
     </div>
   );
 }
@@ -141,43 +213,50 @@ function Header() {
   useTick();
   const ap = char.points.action;
   const remain = ap.msToNext === null ? null : ap.msToNext - (Date.now() - fetchedAt);
-  const hpPct = Math.round((char.hp / char.maxHp) * 100);
+  const pct = (a: number, b: number) => `${Math.max(0, Math.min(100, Math.round((a / Math.max(1, b)) * 100)))}%`;
   const d = char.date;
   return (
     <header className="header">
-      <div className="logo small">三國志</div>
+      <a className="logo small" href="#/overview" aria-label="回到總覽">三國志</a>
+      <a className="who" href="#/overview" title="回到總覽">
+        <span className="who-face"><Avatar index={char.avatar} gender={char.gender} size={46} /></span>
+        <span className="who-text">
+          <b>{char.name}</b>
+          <span className="who-sub">
+            <span key={char.level} className="pop">Lv.{char.level}</span> · {char.title ? `${char.title} · ` : ''}{char.rank}
+            {char.faction && ` · ${char.faction.name}${char.faction.rank}`}
+          </span>
+        </span>
+      </a>
       <div className="stats">
-        <Stat label="稱號" value={char.rank} />
-        <Stat label="等級" value={char.level} />
-        <Stat label="名望" value={char.fame.toLocaleString()} />
-        <Stat label="持有金" value={char.gold.toLocaleString()} />
-        <Stat label="玉石" value={char.jade} />
-        {char.faction && <Stat label="仕官" value={`${char.faction.name} ${char.faction.rank}`} />}
-        <div className="stat wide">
-          <span className="stat-label">生命</span>
-          <div className="bar hp" title={`${char.hp} / ${char.maxHp}`}>
-            <div style={{ width: `${hpPct}%` }} />
-          </div>
-          <span className="stat-value">{char.hp}/{char.maxHp}</span>
+        <Res kind="fame" label="名望" value={char.fame} />
+        <Res kind="gold" label="金幣" value={char.gold} />
+        <Res kind="jade" label="玉石" value={char.jade} />
+        <div className={char.hp / char.maxHp < 0.3 ? 'meter low' : 'meter'} title={`生命 ${char.hp} / ${char.maxHp}(每小時回復 ${char.hpPerHour})`}>
+          <Icon kind="hp" />
+          <div className="bar hp"><div style={{ width: pct(char.hp, char.maxHp) }} /></div>
+          <span className="meter-num">{char.hp}/{char.maxHp}</span>
         </div>
-        <div className="stat wide" title="出征 1 點、關隘每關 3 點、內政與謀略與參戰依指令">
-          <span className="stat-label">行動力</span>
-          <span className="stat-value">{ap.current} / {ap.max}</span>
-          {remain !== null && <span className="muted small">(下一點 {formatDuration(remain)})</span>}
+        <div className={ap.current === 0 ? 'meter low' : 'meter'} title={`行動力 ${ap.current} / ${ap.max}${remain !== null ? `,下一點 ${formatDuration(remain)}` : ''}\n出征 1 點、關隘每關 3 點、內政與謀略與參戰依指令`}>
+          <Icon kind="ap" />
+          <div className="bar ap"><div style={{ width: pct(ap.current, ap.max) }} /></div>
+          <span className="meter-num">{ap.current}/{ap.max}{remain !== null && <span className="meter-sub"> {formatDuration(remain)}</span>}</span>
         </div>
       </div>
       <div className="date">
         {d.year}年 {d.month}月 {d.day}日 {d.season} {char.travel ? `前往${char.travel.toName}` : char.city.name}
       </div>
+      <div className="xpline" title={`經驗 ${char.exp} / ${char.expToNext}`}><div style={{ width: pct(char.exp, char.expToNext) }} /></div>
     </header>
   );
 }
 
-function Stat({ label, value }: { label: string; value: string | number }) {
+function Res({ kind, label, value }: { kind: 'fame' | 'gold' | 'jade'; label: string; value: number }) {
   return (
-    <div className="stat">
-      <span className="stat-label">{label}</span>
-      <span className="stat-value">{value}</span>
+    <div className="res" title={label}>
+      <Icon kind={kind} />
+      <span className="res-label">{label}</span>
+      <span key={value} className="res-num pop">{value.toLocaleString()}</span>
     </div>
   );
 }

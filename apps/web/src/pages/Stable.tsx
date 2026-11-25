@@ -47,7 +47,7 @@ export function Stable() {
   };
 
   if (loadError) return <div className="panel"><div className="error">{loadError}</div><button className="btn" onClick={() => void load()}>重試</button></div>;
-  if (!world) return <div className="panel muted">讀取中…</div>;
+  if (!world) return <div className="panel muted loading">讀取中…</div>;
 
   return (
     <div>

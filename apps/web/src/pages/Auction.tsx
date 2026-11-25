@@ -112,7 +112,7 @@ function Browse({ run, busy, setNote, refreshChar, gold }: Common & { gold: numb
         <button className="btn" onClick={() => void load()}>重新整理</button>
       </div>
       {loadError && <div className="error">{loadError}</div>}
-      {!list && !loadError && <div className="muted">讀取中…</div>}
+      {!list && !loadError && <div className="muted loading">讀取中…</div>}
       {list && list.auctions.length === 0 && <div className="muted">目前沒有符合條件的拍賣。</div>}
       <div className="stock">
         {list?.auctions.map((a) => {
@@ -187,7 +187,7 @@ function Mine({ run, busy, setNote, refreshChar }: Common) {
   };
 
   if (loadError) return <div className="error">{loadError}</div>;
-  if (!data) return <div className="muted">讀取中…</div>;
+  if (!data) return <div className="muted loading">讀取中…</div>;
   const statusText = { active: '進行中', sold: '已成交', expired: '流標', cancelled: '已下架' } as const;
 
   return (
@@ -248,7 +248,7 @@ function Create({ run, busy, setNote, refreshChar, onDone }: Common & { onDone: 
     }
   };
 
-  if (!inv) return <div className="muted">讀取中…</div>;
+  if (!inv) return <div className="muted loading">讀取中…</div>;
   return (
     <div className="refine-grid">
       <div className="dis-list">

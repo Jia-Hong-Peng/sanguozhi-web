@@ -55,7 +55,7 @@ export function Tavern() {
   };
 
   if (loadError) return <div className="panel"><div className="error">{loadError}</div><button className="btn" onClick={() => void load()}>重試</button></div>;
-  if (!data) return <div className="panel muted">讀取中…</div>;
+  if (!data) return <div className="panel muted loading">讀取中…</div>;
 
   const order: Record<string, number> = { ready: 0, active: 1, available: 2, cooldown: 3, claimed: 4 };
   const list = [...data.quests].sort((a, b) => order[a.state]! - order[b.state]! || a.levelReq - b.levelReq);

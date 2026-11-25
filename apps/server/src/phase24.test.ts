@@ -66,7 +66,7 @@ describe('志向的資料', () => {
 describe('志向:立志、立名、改志', () => {
   it('一開始沒有志向,提示會提醒;立志之後看得到下一階的條件與進度', async () => {
     const w = await world();
-    const a = await w.join('甲君', 3);
+    const a = await w.join('甲君', 2);
     const v = await view(a);
     expect(v.current).toBeNull();
     expect(v.canSwitch).toBe(true);
@@ -78,8 +78,8 @@ describe('志向:立志、立名、改志', () => {
     expect(c.status).toBe(200);
     expect(c.json.ambition.current).toMatchObject({ id: 'valor', title: null, claimed: 0, total: 5, canClaim: false, councilBonus: 0 });
     expect(c.json.ambition.current.next.needs).toEqual([
-      { metric: 'level', text: '等級', target: 5, have: 3, ok: false },
-      { metric: 'wins', text: '勝場', target: 30, have: 0, ok: false },
+      { metric: 'level', text: '等級', target: 3, have: 2, ok: false },
+      { metric: 'wins', text: '勝場', target: 20, have: 0, ok: false },
     ]);
     expect((await a.call('POST', '/api/ambition/claim')).json.error.code).toBe('NOT_READY');
     expect((await a.call('GET', '/api/hints')).json.hints.some((h: any) => h.id === 'ambition')).toBe(false);

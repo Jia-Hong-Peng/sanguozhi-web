@@ -251,9 +251,10 @@ export const balance: BalanceConfig = {
   council: {
     periodDays: 3,
     proposals: 3,
-    reward: { merit: 120, fame: 12, goldFights: 8, wandererFameMult: 2 },
+    reward: { merit: 200, fame: 20, goldFights: 12, wandererFameMult: 2 },
     grades: { a: { min: 1, mult: 1 }, b: { min: 0.7, mult: 0.6 }, c: { min: 0.4, mult: 0.25 } },
     over: { at: 1.5, mult: 1.5 },
+    great: { at: 2.5, mult: 2.2 },
     pledges: { safe: { target: 0.6, reward: 0.55, growth: false }, normal: { target: 1, reward: 1, growth: true }, vow: { target: 1.5, reward: 2.2, growth: true } },
     vowFail: { merit: 60, favor: 15 },
     favor: { max: 100, a: 8, b: 4, c: 0, d: -6, vowA: 14, rerollAt: 20, extraAt: 50, rewardPerPoint: 0.005, changeKeep: 0.5 },

@@ -74,7 +74,7 @@ export const ambitions: AmbitionDef[] = [
     description: '靠一身武藝闖出名號。看的是勝場、擂台與武藝上的歷練。',
     kinds: ['win', 'boss', 'arena', 'spar'],
     stages: [
-      { title: '勇卒', needs: [n('level', 5), n('wins', 30)] },
+      { title: '勇卒', needs: [n('level', 3), n('wins', 20)] },
       { title: '驍將', needs: [n('level', 12), n('wins', 150), n('arena', 3)] },
       { title: '猛將', needs: [n('level', 20), n('wins', 400), n('growth_war', 3)] },
       { title: '虎臣', needs: [n('level', 30), n('wins', 900), n('arena', 12), n('growth_war', 8)] },
@@ -102,7 +102,7 @@ export const ambitions: AmbitionDef[] = [
     description: '走遍各地、結交人物。看的是名望、去過的地方、知交與學來的本事。',
     kinds: ['spar', 'boss', 'loot'],
     stages: [
-      { title: '遊俠', needs: [n('fame', 60), n('cities', 2), n('bonds', 2)] },
+      { title: '遊俠', needs: [n('fame', 40), n('cities', 2), n('bonds', 1)] },
       { title: '名士', needs: [n('fame', 300), n('cities', 5), n('bonds', 6), n('close_bonds', 1)] },
       { title: '座上賓', needs: [n('fame', 900), n('close_bonds', 3), n('traits', 1), n('stories', 3)] },
       { title: '群英之友', needs: [n('fame', 2500), n('cities', 12), n('close_bonds', 6), n('traits', 3)] },
@@ -116,8 +116,8 @@ export const ambitions: AmbitionDef[] = [
     description: '帶著部將打硬仗。看的是部將、關隘、參戰,以及敢不敢立軍令狀。',
     kinds: ['dungeon', 'war', 'boss'],
     stages: [
-      { title: '隊率', needs: [n('level', 10), n('mercs', 1)] },
-      { title: '軍侯', needs: [n('mercs', 3), n('dungeons', 3)] },
+      { title: '隊率', needs: [n('level', 5), n('wins', 40)] },
+      { title: '軍侯', needs: [n('level', 10), n('mercs', 2), n('dungeons', 2)] },
       { title: '偏將', needs: [n('dungeon_kinds', 2), n('dungeons', 12), n('vows', 1)] },
       { title: '上將', needs: [n('dungeon_kinds', 4), n('dungeons', 30), n('vows', 4), n('war_fights', 6)] },
       { title: '元帥', needs: [n('dungeon_kinds', 5), n('dungeons', 60), n('vows', 10), n('rank', 5)] },

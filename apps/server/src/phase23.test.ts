@@ -67,8 +67,10 @@ describe('評定的規則(純函式)', () => {
     expect(councilTarget(18, 'safe', balance)).toBe(Math.round(18 * C.pledges.safe.target));
     expect(councilTarget(18, 'vow', balance)).toBe(27);
     expect(councilTarget(1, 'safe', balance)).toBe(1);
-    expect(councilGrade(10, 10, balance)).toEqual({ grade: 'a', over: false });
-    expect(councilGrade(15, 10, balance)).toEqual({ grade: 'a', over: true });
+    expect(councilGrade(10, 10, balance)).toEqual({ grade: 'a', over: false, great: false });
+    expect(councilGrade(15, 10, balance)).toEqual({ grade: 'a', over: true, great: false });
+    expect(councilGrade(25, 10, balance)).toEqual({ grade: 'a', over: true, great: true });
+    expect(councilOutcome({ progress: 25, target: 10, pledge: 'normal', favor: 0, level: 20, inFaction: true }, balance).merit).toBe(Math.round(C.reward.merit * C.great.mult));
     expect(councilGrade(7, 10, balance).grade).toBe('b');
     expect(councilGrade(4, 10, balance).grade).toBe('c');
     expect(councilGrade(3, 10, balance).grade).toBe('d');

@@ -28,6 +28,7 @@ interface MissionView {
 interface ResultView {
   gradeName: string;
   over: boolean;
+  great: boolean;
   vowFailed: boolean;
   merit: number;
   fame: number;
@@ -48,6 +49,9 @@ interface TermView {
   target: number;
   progress: number;
   overAt: number;
+  greatAt: number;
+  overNow: boolean;
+  greatNow: boolean;
   status: 'active' | 'done';
   gradeNowName: string;
   canReport: boolean;
@@ -63,7 +67,7 @@ export interface CouncilView {
   unseen: TermView | null;
   history: TermView[];
   growth: { cap: number; attrs: Array<{ attr: string; name: string; points: number }> };
-  rules: { grades: Array<{ name: string; min: number; mult: number }>; overAt: number; overMult: number; vowFail: { merit: number; favor: number }; wanderer: boolean };
+  rules: { grades: Array<{ name: string; min: number; mult: number }>; overAt: number; overMult: number; greatAt: number; greatMult: number; vowFail: { merit: number; favor: number }; wanderer: boolean };
 }
 
 function ResultLine({ r }: { r: ResultView }) {
@@ -75,7 +79,7 @@ function ResultLine({ r }: { r: ResultView }) {
     r.favor !== 0 ? `器重 ${r.favor > 0 ? '+' : ''}${r.favor}` : null,
     r.attrName ? `${r.attrName} +1(歷練)` : null,
   ].filter(Boolean);
-  return <span>考核 <b>{r.gradeName}等</b>{r.over && '(超額)'}{parts.length > 0 ? `:${parts.join(' · ')}` : ',沒有賞賜。'}</span>;
+  return <span>考核 <b>{r.gradeName}等</b>{r.great ? '(大功)' : r.over ? '(超額)' : ''}{parts.length > 0 ? `:${parts.join(' · ')}` : ',沒有賞賜。'}</span>;
 }
 
 /** 評定:主公每隔幾天交代差事,挑一件、選一種領命方式,期末考核。 */
@@ -131,7 +135,7 @@ export function Council() {
         </div>
         <div className="small muted">
           每 {data.period.days} 個遊戲日開一次評定。{data.lord.title}拿出幾件差事,你挑一件、選一種領命方式;期末依完成的比例考核(做滿可以提早覆命)。
-          甲等 {R.grades[0]!.min}%、乙等 {R.grades[1]!.min}%(賞賜 ×{R.grades[1]!.mult})、丙等 {R.grades[2]!.min}%(×{R.grades[2]!.mult}),不到丙等沒有賞賜;做到 {R.overAt}% 算超額,賞賜再 ×{R.overMult}。
+          甲等 {R.grades[0]!.min}%、乙等 {R.grades[1]!.min}%(賞賜 ×{R.grades[1]!.mult})、丙等 {R.grades[2]!.min}%(×{R.grades[2]!.mult}),不到丙等沒有賞賜;做到 {R.overAt}% 算超額(賞賜 ×{R.overMult}),{R.greatAt}% 算大功(×{R.greatMult}):做滿之後要馬上覆命還是繼續衝,由你決定。
           {R.wanderer ? '你還沒有仕官,差事是所在城的太守交代的:沒有戰功,名望加倍。仕官之後器重會帶一半過去。' : `器重越高,戰功與金幣的賞賜越多(現在 +${data.favor.rewardBonus}%);器重 ${data.favor.rerollAt} 可以請主公重議一次,${data.favor.extraAt} 會多一件差事可挑。`}
         </div>
         {error && <div className="error">{error}</div>}
@@ -151,9 +155,9 @@ export function Council() {
             <div className="quest-head">
               <b>{t.title}</b>
               <span className="tag">{t.pledgeName}</span>
-              <span className="tag">{t.status === 'done' ? '已覆命' : `目前 ${t.gradeNowName}等`}</span>
+              <span className="tag">{t.status === 'done' ? '已覆命' : `目前 ${t.gradeNowName}等${t.greatNow ? '·大功' : t.overNow ? '·超額' : ''}`}</span>
             </div>
-            <div className="small">目標:{t.target} {t.unit}(現在 {t.progress}{t.status === 'active' && `;做到 ${t.overAt} 算超額`})</div>
+            <div className="small">目標:{t.target} {t.unit}(現在 {t.progress}{t.status === 'active' && `;${t.overAt} 超額、${t.greatAt} 大功`})</div>
             <div className="quest-progress"><div className="bar exp"><div style={{ width: `${Math.min(100, Math.round((t.progress / t.target) * 100))}%` }} /></div></div>
             {t.status === 'active' && t.pledge === 'vow' && <div className="small bad">立了軍令狀:期末不到乙等,扣{!R.wanderer && `戰功 ${R.vowFail.merit}、`}器重 {R.vowFail.favor}。</div>}
             {t.result && <div className="small"><ResultLine r={t.result} /></div>}

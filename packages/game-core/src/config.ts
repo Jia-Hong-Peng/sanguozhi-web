@@ -299,6 +299,8 @@ export interface BalanceConfig {
     grades: { a: { min: number; mult: number }; b: { min: number; mult: number }; c: { min: number; mult: number } };
     /** 超額:完成比例到 at 倍,賞賜再乘 mult */
     over: { at: number; mult: number };
+    /** 大功:完成比例到 at 倍,賞賜改乘 mult(取代超額的倍率) */
+    great: { at: number; mult: number };
     /** 領命方式:份量倍率、賞賜倍率、甲等有沒有屬性歷練 */
     pledges: Record<'safe' | 'normal' | 'vow', { target: number; reward: number; growth: boolean }>;
     /** 軍令狀沒到乙等:扣的戰功與器重 */

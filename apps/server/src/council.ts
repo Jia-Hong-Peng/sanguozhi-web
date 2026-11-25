@@ -293,6 +293,9 @@ export class CouncilService {
       target: t.target,
       progress: t.progress,
       overAt: Math.ceil(t.target * cfg.council.over.at),
+      greatAt: Math.ceil(t.target * cfg.council.great.at),
+      overNow: g.over,
+      greatNow: g.great,
       status: t.status,
       /** 現在覆命會拿到的等第 */
       gradeNow: g.grade,
@@ -307,6 +310,7 @@ export class CouncilService {
       grade: res.grade,
       gradeName: COUNCIL_GRADE_NAMES[res.grade],
       over: res.over,
+      great: !!res.great,
       vowFailed: res.vowFailed,
       merit: res.meritApplied,
       fame: res.fame,
@@ -368,6 +372,8 @@ export class CouncilService {
         ],
         overAt: Math.round(C.over.at * 100),
         overMult: C.over.mult,
+        greatAt: Math.round(C.great.at * 100),
+        greatMult: C.great.mult,
         vowFail: C.vowFail,
         wanderer: !inFaction,
       },
@@ -440,7 +446,7 @@ export class CouncilService {
     const v = this.view(characterId);
     if (v.unseen?.result) return { text: `上一期的差事「${v.unseen.title}」考核出來了:${v.unseen.result.gradeName}等。` };
     if (!v.term) return { text: `${v.lord.name}開了評定,有 ${v.proposals.length} 件差事等你挑一件領命。` };
-    if (v.term.canReport) return { text: `差事「${v.term.title}」已經做滿,可以回去覆命(或繼續做到超額)。` };
+    if (v.term.canReport) return { text: `差事「${v.term.title}」已經做滿,可以回去覆命(或繼續做到超額、大功)。` };
     if (v.term.status === 'active') return { text: `這一期的差事「${v.term.title}」:${v.term.progress} / ${v.term.target}。` };
     return null;
   }

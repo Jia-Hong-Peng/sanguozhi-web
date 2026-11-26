@@ -87,45 +87,7 @@ export interface Tactic {
   skill: string;
 }
 
-export interface TacticCondInfo {
-  label: string;
-  unit: string;
-  /** 是否需要數值 */
-  needsValue: boolean;
-  min: number;
-  max: number;
-}
-
-export const TACTIC_INFO: Record<TacticCond, TacticCondInfo> = {
-  always: { label: '一律', unit: '', needsValue: false, min: 0, max: 0 },
-  self_hp_le: { label: '自己生命 ≤', unit: '%', needsValue: true, min: 1, max: 100 },
-  self_hp_ge: { label: '自己生命 ≥', unit: '%', needsValue: true, min: 1, max: 100 },
-  ally_low_le: { label: '有友軍生命 ≤', unit: '%', needsValue: true, min: 1, max: 100 },
-  ally_avg_le: { label: '友軍平均生命 ≤', unit: '%', needsValue: true, min: 1, max: 100 },
-  sp_ge: { label: '自己氣力 ≥', unit: '%', needsValue: true, min: 0, max: 100 },
-  sp_le: { label: '自己氣力 ≤', unit: '%', needsValue: true, min: 0, max: 100 },
-  foes_ge: { label: '存活的敵人 ≥', unit: '人', needsValue: true, min: 1, max: 10 },
-  foes_le: { label: '存活的敵人 ≤', unit: '人', needsValue: true, min: 1, max: 10 },
-  allies_le: { label: '存活的友軍 ≤', unit: '人', needsValue: true, min: 1, max: 10 },
-  foe_low_le: { label: '有敵人生命 ≤', unit: '%', needsValue: true, min: 1, max: 100 },
-  round_le: { label: '回合 ≤', unit: '', needsValue: true, min: 1, max: 40 },
-  round_ge: { label: '回合 ≥', unit: '', needsValue: true, min: 1, max: 40 },
-  round_every: { label: '每隔幾回合', unit: '回合', needsValue: true, min: 1, max: 20 },
-  chance: { label: '機率', unit: '%', needsValue: true, min: 1, max: 100 },
-};
-
 export const MAX_TACTICS = 6;
-
-export function normalizeTactic(t: { cond?: unknown; value?: unknown; skill?: unknown }): Tactic | null {
-  if (typeof t.cond !== 'string' || !(TACTIC_CONDS as readonly string[]).includes(t.cond)) return null;
-  if (typeof t.skill !== 'string' || t.skill.length === 0 || t.skill.length > 40) return null;
-  const info = TACTIC_INFO[t.cond as TacticCond];
-  let v = Math.floor(Number(t.value));
-  if (!info.needsValue) v = 0;
-  else if (!Number.isFinite(v)) return null;
-  else v = Math.min(info.max, Math.max(info.min, v));
-  return { cond: t.cond as TacticCond, value: v, skill: t.skill };
-}
 
 // ---------------------------------------------------------------- 氣力(SP)與技能點
 

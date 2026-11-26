@@ -937,6 +937,13 @@ const MIGRATIONS: Array<{ version: number; sql: string }> = [
       ALTER TABLE guilds DROP COLUMN war_shield_until;
     `,
   },
+  {
+    version: 33,
+    sql: `
+      -- 階段 31:戰術改成全自動,自訂的戰術不再使用。
+      DROP TABLE IF EXISTS tactic_sets;
+    `,
+  },
 ];
 
 export type Db = DatabaseSync;

@@ -132,7 +132,7 @@ try {
   const cls = await call(a.token, 'POST', '/api/skills/class', { classId: 'wu' });
   check('選擇本職', cls.status === 200 && cls.json.skills.class.id === 'wu');
   check('學習技能', (await call(a.token, 'POST', '/api/skills/learn', { skillId: 'w1' })).status === 200);
-  check('自訂戰術', (await call(a.token, 'POST', '/api/skills/tactics', { kind: 'char', ownerId: '', rules: [{ cond: 'always', value: 0, skill: 'w1' }] })).status === 200);
+  check('戰術全自動,沒有自訂的指令', (await call(a.token, 'POST', '/api/skills/tactics', { kind: 'char', ownerId: '', rules: [] })).status === 404);
 
   // 階段 28 拿掉的系統:路由不存在,城內頁也不再帶那些欄位
   for (const [method, url] of [['GET', '/api/intrigue'], ['GET', '/api/market'], ['GET', '/api/prospects'], ['GET', '/api/guild/war'], ['POST', '/api/city/activity']]) {

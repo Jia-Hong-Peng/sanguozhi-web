@@ -2,10 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { balance as cfg, classAccess, classById, classes, mercSkillOrder, skillById, skillTree, skills } from '@sgz/data';
 import {
   MAX_TACTICS,
-  TACTIC_CONDS,
   defaultTactics,
   maxSpFor,
-  normalizeTactic,
   respecCost,
   runPartyCombat,
   skillPointsAt,
@@ -111,18 +109,6 @@ describe('氣力與技能點', () => {
 });
 
 describe('戰術格式', () => {
-  it('合法的戰術會被整理好;不合法的會被拒絕;數值被限制在範圍內', () => {
-    expect(normalizeTactic({ cond: 'self_hp_le', value: 40, skill: 'w5' })).toEqual({ cond: 'self_hp_le', value: 40, skill: 'w5' });
-    expect(normalizeTactic({ cond: 'self_hp_le', value: 999, skill: 'w5' })!.value).toBe(100);
-    expect(normalizeTactic({ cond: 'self_hp_le', value: -5, skill: 'w5' })!.value).toBe(1);
-    expect(normalizeTactic({ cond: 'always', value: 77, skill: 'w1' })!.value).toBe(0);
-    expect(normalizeTactic({ cond: 'nonsense', value: 1, skill: 'w1' })).toBeNull();
-    expect(normalizeTactic({ cond: 'always', value: 1, skill: '' })).toBeNull();
-    expect(normalizeTactic({ cond: 'round_ge', value: 'abc', skill: 'w1' })).toBeNull();
-    expect(normalizeTactic({ cond: 'always', skill: 'x'.repeat(50) })).toBeNull();
-    for (const c of TACTIC_CONDS) expect(normalizeTactic({ cond: c, value: 5, skill: 'w1' })).toBeTruthy();
-  });
-
   it('預設戰術:只用學過的技能、最多 6 條、有傷害技能就一定有攻擊、治療者會療傷', () => {
     expect(defaultTactics([], skillById)).toEqual([]);
     const warrior = defaultTactics(['w1', 'w2', 'w3', 'w4', 'w5', 'w6', 'w7', 'w8'], skillById);

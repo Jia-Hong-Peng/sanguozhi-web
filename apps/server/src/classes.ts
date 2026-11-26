@@ -1,11 +1,7 @@
 import {
-  MAX_TACTICS,
-  TACTIC_CONDS,
-  TACTIC_INFO,
   applyTraits,
   defaultTactics,
   maxSpFor,
-  normalizeTactic,
   respecCost,
   skillPointsAt,
   type Mercenary,
@@ -54,22 +50,9 @@ export class ClassService {
     return learned.reduce((s, id) => s + (skillTree[id]?.cost ?? 0), 0);
   }
 
-  private savedTactics(kind: 'char' | 'merc', ownerId: string): Tactic[] | null {
-    const r = this.g.db.prepare('SELECT rules FROM tactic_sets WHERE owner_kind = ? AND owner_id = ?').get(kind, ownerId) as Row | undefined;
-    if (!r) return null;
-    try {
-      return (JSON.parse(r.rules) as unknown[]).map((x) => normalizeTactic(x as never)).filter((x): x is Tactic => !!x);
-    } catch {
-      return null;
-    }
-  }
-
-  /** 玩家的戰術:自訂的,或依已學技能產生的預設。已經忘記的技能會被忽略。 */
-  playerTactics(characterId: string): { tactics: Tactic[]; custom: boolean } {
-    const skillsNow = this.usableSkills(characterId);
-    const saved = this.savedTactics('char', characterId);
-    if (saved) return { tactics: saved.filter((t) => skillsNow.includes(t.skill)), custom: true };
-    return { tactics: defaultTactics(skillsNow, skillById), custom: false };
+  /** 玩家的戰術:由系統依目前用得了的技能自動排出來,玩家不用設定。 */
+  playerTactics(characterId: string): Tactic[] {
+    return defaultTactics(this.usableSkills(characterId), skillById);
   }
 
   mercSkills(m: Mercenary): string[] {
@@ -77,11 +60,8 @@ export class ClassService {
     return mercSkillOrder[m.role].slice(0, n);
   }
 
-  mercTactics(m: Mercenary): { tactics: Tactic[]; custom: boolean } {
-    const have = this.mercSkills(m);
-    const saved = this.savedTactics('merc', m.id);
-    if (saved) return { tactics: saved.filter((t) => have.includes(t.skill)), custom: true };
-    return { tactics: defaultTactics(have, skillById), custom: false };
+  mercTactics(m: Mercenary): Tactic[] {
+    return defaultTactics(this.mercSkills(m), skillById);
   }
 
   // ------------------------------------------------------------ 交給戰鬥引擎
@@ -96,14 +76,14 @@ export class ClassService {
     const cid = this.classOf(characterId);
     if (!cid) return base;
     const c = classById.get(cid)!;
-    const { tactics } = this.playerTactics(characterId);
+    const tactics = this.playerTactics(characterId);
     return this.decorate(base, c.passive, c.role, maxSpFor(base.level, base.attrs.int, c.coe, this.g.cfg), this.usableSkills(characterId), tactics);
   }
 
   /** 部將的戰鬥單位。ownerId 是帶他的玩家:有給才會套上師承的特技與師門(NPC 替身不給)。 */
   mercUnit(m: Mercenary, base: PartyUnit, ownerId?: string): PartyUnit {
     const skillsNow = this.mercSkills(m);
-    const { tactics } = this.mercTactics(m);
+    const tactics = this.mercTactics(m);
     let unit = this.decorate(base, {}, base.role, maxSpFor(base.level, base.attrs.int, this.g.cfg.skills.roleCoe[m.role], this.g.cfg), skillsNow, tactics);
     if (!ownerId) return unit;
     const t = m.traitId ? traitById.get(m.traitId) : undefined;
@@ -138,7 +118,6 @@ export class ClassService {
     const spent = this.spentPoints(learned);
     const access = cur ? new Set(classAccess(cur.id)) : new Set<string>();
     const live = this.g.liveState(r, this.g.equippedOf(this.g.loadItems(characterId)), this.g.now());
-    const { tactics, custom } = this.playerTactics(characterId);
     const usable = this.usableSkills(characterId);
     const roster = this.mercs.loadMercs(characterId);
     return {
@@ -169,15 +148,11 @@ export class ClassService {
           else if (left < node.cost) block = `技能點不足(需要 ${node.cost})`;
           return { id: s.id, name: s.name, desc: s.desc, sp: s.sp, cd: s.cd ?? 0, school: s.school, cost: node.cost, need: node.need, from: node.from, learned: has, active: usable.includes(s.id), canLearn: block === null, block };
         }),
-      tactics: { rules: tactics, custom },
       mercs: roster.map((m) => {
         const have = this.mercSkills(m);
-        const t = this.mercTactics(m);
-        return { id: m.id, name: m.name, role: m.role, level: m.level, skills: have, tactics: t.tactics, custom: t.custom, nextUnlock: mercSkillOrder[m.role][have.length] ?? null, nextLevel: (have.length + 1) * cfg.skills.mercUnlockEvery };
+        return { id: m.id, name: m.name, role: m.role, level: m.level, skills: have, nextUnlock: mercSkillOrder[m.role][have.length] ?? null, nextLevel: (have.length + 1) * cfg.skills.mercUnlockEvery };
       }),
       catalog: skills.map((s) => ({ id: s.id, name: s.name, sp: s.sp, cd: s.cd ?? 0, desc: s.desc })),
-      conds: TACTIC_CONDS.map((c) => ({ id: c, ...TACTIC_INFO[c] })),
-      maxTactics: MAX_TACTICS,
     };
   }
 
@@ -194,8 +169,6 @@ export class ClassService {
       if (c.tier === 1 && cur !== c.parent) throw new GameError('WRONG_PARENT', `要先是${classById.get(c.parent!)!.name}才能轉職`);
       const upd = this.g.db.prepare('UPDATE characters SET class_id = ? WHERE id = ? AND (class_id IS ? )').run(classId, characterId, cur);
       if (Number(upd.changes) !== 1) throw new GameError('CONFLICT', '資料已變動,請重試', 409);
-      // 換職業後,舊的自訂戰術可能引用失效的技能,清掉讓它重新依預設產生
-      this.g.db.prepare("DELETE FROM tactic_sets WHERE owner_kind = 'char' AND owner_id = ?").run(characterId);
       this.g.events.emit({ type: 'ClassChosen', characterId, tier: c.tier });
       return { ok: true };
     });
@@ -218,7 +191,6 @@ export class ClassService {
       const left = skillPointsAt(r.level, this.g.cfg) - this.spentPoints(learned);
       if (left < node.cost) throw new GameError('NO_POINTS', `技能點不足(需要 ${node.cost},剩 ${Math.max(0, left)})`);
       this.g.db.prepare('INSERT INTO learned_skills (character_id, skill_id) VALUES (?, ?)').run(characterId, skillId);
-      // 預設戰術會跟著新技能改變;自訂的不動
       this.g.events.emit({ type: 'SkillLearned', characterId });
       return { ok: true };
     });
@@ -234,50 +206,9 @@ export class ClassService {
       const pay = this.g.db.prepare('UPDATE characters SET gold = gold - ? WHERE id = ? AND gold >= ?').run(cost, characterId, cost);
       if (Number(pay.changes) !== 1) throw new GameError('NOT_ENOUGH_GOLD', `金幣不足,洗點需要 ${cost} 金幣`);
       this.g.db.prepare('DELETE FROM learned_skills WHERE character_id = ?').run(characterId);
-      this.g.db.prepare("DELETE FROM tactic_sets WHERE owner_kind = 'char' AND owner_id = ?").run(characterId);
       return { ok: true };
     });
     return { skills: this.view(characterId), character: this.g.getOverview(characterId) };
   }
 
-  setTactics(characterId: string, kind: string, ownerId: string, rulesRaw: unknown, key?: string) {
-    if (kind !== 'char' && kind !== 'merc') throw new GameError('BAD_KIND', '未知的對象');
-    if (!Array.isArray(rulesRaw) || rulesRaw.length > MAX_TACTICS) throw new GameError('BAD_RULES', `戰術最多 ${MAX_TACTICS} 條`);
-    this.g.run(characterId, key, () => {
-      let allowed: string[];
-      let owner: string;
-      if (kind === 'char') {
-        owner = characterId;
-        allowed = this.usableSkills(characterId);
-      } else {
-        const m = this.mercs.loadMercs(characterId).find((x) => x.id === ownerId);
-        if (!m) throw new GameError('NOT_FOUND', '找不到這名部將', 404);
-        owner = m.id;
-        allowed = this.mercSkills(m);
-      }
-      const rules: Tactic[] = [];
-      for (const raw of rulesRaw) {
-        const t = normalizeTactic((raw ?? {}) as never);
-        if (!t) throw new GameError('BAD_RULES', '有一條戰術的格式不正確');
-        if (!allowed.includes(t.skill)) throw new GameError('BAD_SKILL', `「${skillById.get(t.skill)?.name ?? t.skill}」還不能使用`);
-        rules.push(t);
-      }
-      this.g.db
-        .prepare('INSERT INTO tactic_sets (owner_kind, owner_id, rules) VALUES (?, ?, ?) ON CONFLICT(owner_kind, owner_id) DO UPDATE SET rules = excluded.rules')
-        .run(kind, owner, JSON.stringify(rules));
-      return { ok: true };
-    });
-    return { skills: this.view(characterId) };
-  }
-
-  /** 把自訂戰術還原成預設。 */
-  resetTactics(characterId: string, kind: string, ownerId: string, key?: string) {
-    if (kind !== 'char' && kind !== 'merc') throw new GameError('BAD_KIND', '未知的對象');
-    this.g.run(characterId, key, () => {
-      if (kind === 'merc' && !this.mercs.loadMercs(characterId).some((x) => x.id === ownerId)) throw new GameError('NOT_FOUND', '找不到這名部將', 404);
-      this.g.db.prepare('DELETE FROM tactic_sets WHERE owner_kind = ? AND owner_id = ?').run(kind, kind === 'char' ? characterId : ownerId);
-      return { ok: true };
-    });
-    return { skills: this.view(characterId) };
-  }
 }

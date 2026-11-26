@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { MAX_TACTICS, respecCost, skillPointsAt, type BalanceConfig } from '@sgz/core';
+import { respecCost, skillPointsAt, type BalanceConfig } from '@sgz/core';
 import { balance, classById, mercSkillOrder, skillTree } from '@sgz/data';
 import { buildApp, type BuiltApp } from './app';
 
@@ -124,18 +124,17 @@ describe('技能樹', () => {
     expect((await learn(w, 'w5')).status).toBe(200);
   });
 
-  it('洗點:花金幣、忘掉所有技能、清掉自訂戰術;沒學過就不用洗', async () => {
+  it('洗點:花金幣、忘掉所有技能;沒學過就不用洗', async () => {
     const w = await world();
     await choose(w, 'wu');
     expect((await w.p.call('POST', '/api/skills/respec')).json.error.code).toBe('NOTHING');
     await learn(w, 'w1');
-    await tactics(w, 'char', '', [{ cond: 'always', value: 0, skill: 'w1' }]);
     const g0 = (await w.p.call('GET', '/api/character')).json.gold;
     const r = await w.p.call('POST', '/api/skills/respec');
     expect(r.status).toBe(200);
     expect(r.json.character.gold).toBe(g0 - respecCost(12, balance));
     expect(r.json.skills.points.spent).toBe(0);
-    expect(r.json.skills.tactics.custom).toBe(false);
+    expect(w.built.classes.playerTactics(w.p.id)).toEqual([]);
     w.set({ gold: 5 });
     await learn(w, 'w1');
     expect((await w.p.call('POST', '/api/skills/respec')).json.error.code).toBe('NOT_ENOUGH_GOLD');
@@ -160,73 +159,41 @@ describe('技能樹', () => {
   });
 });
 
-describe('戰術', () => {
-  it('沒有自訂就用預設;預設只包含學過的技能', async () => {
+describe('戰術(全自動)', () => {
+  it('戰術由系統依學過的技能排出來;兵法頁不再回傳戰術設定', async () => {
     const w = await world();
     await choose(w, 'wu');
     for (const id of ['w1', 'w5']) await learn(w, id);
-    const t = (await skills(w)).tactics;
-    expect(t.custom).toBe(false);
-    expect(t.rules.length).toBeGreaterThan(0);
-    for (const r of t.rules) expect(['w1', 'w5']).toContain(r.skill);
+    const v = await skills(w);
+    for (const k of ['tactics', 'conds', 'maxTactics']) expect(v, k).not.toHaveProperty(k);
+    const rules = w.built.classes.playerTactics(w.p.id);
+    expect(rules.length).toBeGreaterThan(0);
+    for (const r of rules) expect(['w1', 'w5']).toContain(r.skill);
   });
 
-  it('自訂戰術:存起來、重新讀取還在、可以還原;格式與技能會被檢查', async () => {
-    const w = await world();
-    await choose(w, 'wu');
-    for (const id of ['w1', 'w5']) await learn(w, id);
-    const rules = [{ cond: 'self_hp_le', value: 30, skill: 'w5' }, { cond: 'always', value: 0, skill: 'w1' }];
-    expect((await tactics(w, 'char', '', rules)).status).toBe(200);
-    expect((await skills(w)).tactics).toEqual({ rules, custom: true });
-    expect((await tactics(w, 'char', '', [{ cond: 'always', value: 0, skill: 'w2' }])).json.error.code).toBe('BAD_SKILL');
-    expect((await tactics(w, 'char', '', [{ cond: 'nope', value: 0, skill: 'w1' }])).json.error.code).toBe('BAD_RULES');
-    expect((await tactics(w, 'char', '', Array.from({ length: MAX_TACTICS + 1 }, () => rules[1]))).json.error.code).toBe('BAD_RULES');
-    expect((await tactics(w, 'char', '', 'x')).json.error.code).toBe('BAD_RULES');
-    expect((await tactics(w, 'foo', '', [])).json.error.code).toBe('BAD_KIND');
-    // 空的戰術也是合法的(代表只普通攻擊)
-    expect((await tactics(w, 'char', '', [])).status).toBe(200);
-    expect((await skills(w)).tactics).toEqual({ rules: [], custom: true });
-    expect((await w.p.call('POST', '/api/skills/tactics/reset', { kind: 'char' })).status).toBe(200);
-    expect((await skills(w)).tactics.custom).toBe(false);
-  });
-
-  it('數值會被限制在合理範圍內', async () => {
+  it('沒有自訂戰術的指令', async () => {
     const w = await world();
     await choose(w, 'wu');
     await learn(w, 'w1');
-    await learn(w, 'w5');
-    await tactics(w, 'char', '', [{ cond: 'self_hp_le', value: 9999, skill: 'w5' }]);
-    expect((await skills(w)).tactics.rules[0].value).toBe(100);
+    expect((await tactics(w, 'char', '', [{ cond: 'always', value: 0, skill: 'w1' }])).status).toBe(404);
+    expect((await w.p.call('POST', '/api/skills/tactics/reset', { kind: 'char' })).status).toBe(404);
+    expect(w.built.db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'tactic_sets'").get()).toBeUndefined();
   });
 
-  it('部將依等級自動學會技能,可以設定戰術,不能用還沒學會的技能', async () => {
+  it('部將依等級自動學會技能,戰術也只用學會的技能', async () => {
     const w = await world();
     w.built.db.prepare("INSERT INTO mercenaries (id, character_id, name, role, level, exp, priority, recruited_at, grade) VALUES ('m1', ?, '老兵', 'tank', 12, 0, 'random', 1, 'B')").run(w.p.id);
     const v = await skills(w);
     const m = v.mercs.find((x: any) => x.id === 'm1');
     expect(m.skills).toEqual(mercSkillOrder.tank.slice(0, Math.floor(12 / balance.skills.mercUnlockEvery)));
-    expect(m.custom).toBe(false);
+    expect(m).not.toHaveProperty('tactics');
+    expect(m).not.toHaveProperty('custom');
     expect(m.nextUnlock).toBe(mercSkillOrder.tank[m.skills.length]);
-    expect((await tactics(w, 'merc', 'm1', [{ cond: 'always', value: 0, skill: mercSkillOrder.tank[5] }])).json.error.code).toBe('BAD_SKILL');
-    expect((await tactics(w, 'merc', 'ghost', [])).status).toBe(404);
-    const ok = await tactics(w, 'merc', 'm1', [{ cond: 'self_hp_le', value: 50, skill: 't1' }, { cond: 'always', value: 0, skill: 'w1' }]);
-    expect(ok.status).toBe(200);
-    expect(ok.json.skills.mercs.find((x: any) => x.id === 'm1').custom).toBe(true);
+    const merc = { id: 'm1', name: '老兵', role: 'tank', level: 12, exp: 0, priority: 'random', grade: 'B' } as const;
+    for (const r of w.built.classes.mercTactics(merc as never)) expect(m.skills).toContain(r.skill);
     // 升級後學到新的技能
     w.built.db.prepare("UPDATE mercenaries SET level = 30 WHERE id = 'm1'").run();
     expect((await skills(w)).mercs[0].skills.length).toBe(Math.floor(30 / balance.skills.mercUnlockEvery));
-    expect((await w.p.call('POST', '/api/skills/tactics/reset', { kind: 'merc', ownerId: 'm1' })).status).toBe(200);
-    expect((await skills(w)).mercs[0].custom).toBe(false);
-  });
-
-  it('不能動別人的部將', async () => {
-    const w = await world();
-    w.built.db.prepare("INSERT INTO accounts (id, username, salt, pass_hash, created_at) VALUES ('a2', 'other', 's', 'h', 1)").run();
-    w.built.db
-      .prepare("INSERT INTO characters (id, account_id, name, gender, avatar, level, exp, gold, jade, fame, hp, hp_updated_at, exp_points, exp_points_updated_at, city_id, created_at) VALUES ('c2', 'a2', '別人', 'male', 1, 10, 0, 0, 0, 0, 100, 0, 20, 0, 'xinye', 1)")
-      .run();
-    w.built.db.prepare("INSERT INTO mercenaries (id, character_id, name, role, level, exp, priority, recruited_at, grade) VALUES ('m9', 'c2', '別人的兵', 'tank', 12, 0, 'random', 1, 'B')").run();
-    expect((await tactics(w, 'merc', 'm9', [])).status).toBe(404);
   });
 });
 
@@ -285,7 +252,7 @@ describe('資料庫', () => {
     const w = await world();
     expect(classById.get('wu')).toBeTruthy();
     const v = w.built.db.prepare('SELECT version FROM schema_migrations ORDER BY version').all() as Array<{ version: number }>;
-    expect(v.at(-1)!.version).toBe(32);
+    expect(v.at(-1)!.version).toBe(33);
     expect((w.built.db.prepare('SELECT class_id FROM characters WHERE id = ?').get(w.p.id) as { class_id: string | null }).class_id).toBeNull();
   });
 });

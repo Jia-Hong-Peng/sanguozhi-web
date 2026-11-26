@@ -309,8 +309,6 @@ export async function buildApp(opts: AppOptions): Promise<BuiltApp> {
   app.post('/api/skills/class', async (req) => classSvc.chooseClass(charId(req), String(body(req).classId ?? ''), idem(req)));
   app.post('/api/skills/learn', async (req) => classSvc.learn(charId(req), String(body(req).skillId ?? ''), idem(req)));
   app.post('/api/skills/respec', async (req) => classSvc.respec(charId(req), idem(req)));
-  app.post('/api/skills/tactics', async (req) => classSvc.setTactics(charId(req), String(body(req).kind ?? ''), String(body(req).ownerId ?? ''), body(req).rules, idem(req)));
-  app.post('/api/skills/tactics/reset', async (req) => classSvc.resetTactics(charId(req), String(body(req).kind ?? ''), String(body(req).ownerId ?? ''), idem(req)));
   app.get('/api/city', async (req) => cityLife.view(charId(req)));
   app.get('/api/city/care', async (req) => care.view(charId(req)));
   app.post('/api/city/care/clinic', async (req) => care.clinic(charId(req), Number(body(req).pct), idem(req)));

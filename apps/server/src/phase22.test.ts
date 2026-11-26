@@ -96,7 +96,7 @@ describe('門生的特技', () => {
   it('部將的名師與特技欄位還在;酒館招來的部將兩欄都是空的', async () => {
     const w = await world();
     const v = w.built.db.prepare('SELECT version FROM schema_migrations ORDER BY version').all() as Array<{ version: number }>;
-    expect(v.at(-1)!.version).toBe(32);
+    expect(v.at(-1)!.version).toBe(33);
     const a = await w.join('甲君');
     w.built.db.prepare('UPDATE characters SET gold = 9999999 WHERE id = ?').run(a.id);
     const list = (await a.call('GET', '/api/mercenaries')).json;

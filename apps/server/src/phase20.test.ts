@@ -220,7 +220,7 @@ describe('名望與遷移', () => {
   it('交情與年表的表還在;見聞錄與其他拿掉的系統的表在遷移 32 刪掉', async () => {
     const w = await world();
     const v = w.built.db.prepare('SELECT version FROM schema_migrations ORDER BY version').all() as any[];
-    expect(v.at(-1)!.version).toBe(32);
+    expect(v.at(-1)!.version).toBe(33);
     const has = (t: string) => !!w.built.db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?").get(t);
     for (const t of ['bonds', 'chronicle']) expect(has(t), t).toBe(true);
     for (const t of ['quests', 'trial_clears', 'market_listings', 'intel', 'intrigue_cd', 'officers', 'guild_war_team', 'guild_wars', 'companions', 'companion_invites', 'encounter_log', 'prospects', 'mentor_cooldowns']) expect(has(t), t).toBe(false);

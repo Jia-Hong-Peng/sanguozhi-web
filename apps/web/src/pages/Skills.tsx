@@ -1,14 +1,14 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { api, type CharacterView } from '../api';
-import type { SkillsView, TacticRule } from '../api6';
+import type { SkillsView } from '../api6';
 import { Scene } from '../components/Art';
 import { useAction, useGame } from '../game';
 
-type Tab = 'class' | 'tree' | 'tactics';
+type Tab = 'class' | 'tree';
 const FAMILY_NAME: Record<string, string> = { wu: '武人', fang: '方士', yi: '醫官', gong: '射手' };
 const ROLE_NAME: Record<string, string> = { tank: '盾兵', dps: '猛將', healer: '軍醫', support: '軍師' };
 
-/** 兵法:職業(轉職)、技能樹、戰術(行動判斷)。 */
+/** 兵法:職業(轉職)、技能樹。出招的時機由系統決定。 */
 export function Skills() {
   const { char, setChar } = useGame();
   const [data, setData] = useState<SkillsView | null>(null);
@@ -50,17 +50,16 @@ export function Skills() {
           <span>氣力上限 <b>{data.maxSp}</b></span>
           <span>技能點 <b>{data.points.left}</b> / {data.points.total}</span>
         </div>
-        <p className="muted small">兵法影響<b>隊伍戰鬥</b>(關隘、戰場)。戰鬥開始時氣力是滿的,出招要花氣力,每次行動回復一點。依「戰術」決定什麼時候用哪一招;沒有合適的招式就普通攻擊。單挑(出征、擂台)不使用技能。</p>
+        <p className="muted small">兵法影響<b>隊伍戰鬥</b>(關隘、戰場)。戰鬥開始時氣力是滿的,出招要花氣力,每次行動回復一點。<b>什麼時候用哪一招由系統自動判斷</b>(該補血時補血、該集火時集火),你只要決定學哪些技能;沒有合適的招式就普通攻擊。單挑(出征、擂台)不使用技能。</p>
         {error && <div className="error">{error}</div>}
         {note && <div className="notice-travel">{note}</div>}
         <div className="tabs">
-          {([['class', '職業'], ['tree', '技能樹'], ['tactics', '戰術']] as Array<[Tab, string]>).map(([k, l]) => (
+          {([['class', '職業'], ['tree', '技能樹']] as Array<[Tab, string]>).map(([k, l]) => (
             <button key={k} className={tab === k ? 'tab on' : 'tab'} onClick={() => { setTab(k); setNote(null); }}>{l}</button>
           ))}
         </div>
         {tab === 'class' && <ClassTab data={data} busy={busy} onChoose={(id, name) => void act('/api/skills/class', { classId: id }, `成為「${name}」!`)} />}
         {tab === 'tree' && <TreeTab data={data} busy={busy} gold={char.gold} onLearn={(id, name) => void act('/api/skills/learn', { skillId: id }, `學會了「${name}」。`)} onRespec={() => { if (window.confirm(`花 ${data.respecCost.toLocaleString()} 金幣忘掉所有技能,重新分配技能點?`)) void act('/api/skills/respec', {}, '技能已重置,技能點已退還。'); }} />}
-        {tab === 'tactics' && <TacticsTab data={data} busy={busy} onSave={(kind, ownerId, rules) => void act('/api/skills/tactics', { kind, ownerId, rules }, '戰術已儲存。')} onReset={(kind, ownerId) => void act('/api/skills/tactics/reset', { kind, ownerId }, '已還原成預設戰術。')} />}
       </section>
     </div>
   );
@@ -97,7 +96,7 @@ function ClassTab({ data, busy, onChoose }: { data: SkillsView; busy: boolean; o
 
 function TreeTab({ data, busy, gold, onLearn, onRespec }: { data: SkillsView; busy: boolean; gold: number; onLearn: (id: string, name: string) => void; onRespec: () => void }) {
   const names = useMemo(() => new Map(data.catalog.map((s) => [s.id, s.name])), [data.catalog]);
-  if (!data.class) return <div className="muted">要先選擇職業,才有技能樹。</div>;
+  if (!data.class) return <div><div className="muted">要先選擇職業,才有技能樹。</div><MercSkills data={data} /></div>;
   const groups = [...new Set(data.skills.map((s) => s.from))];
   const className = (id: string) => data.classes.find((c) => c.id === id)?.name ?? id;
   return (
@@ -130,92 +129,30 @@ function TreeTab({ data, busy, gold, onLearn, onRespec }: { data: SkillsView; bu
           </table>
         </div>
       ))}
+      <MercSkills data={data} />
     </div>
   );
 }
 
-function RuleEditor({
-  title, available, rules, custom, conds, max, busy, onSave, onReset,
-}: {
-  title: string;
-  available: Array<{ id: string; name: string; sp: number }>;
-  rules: TacticRule[];
-  custom: boolean;
-  conds: SkillsView['conds'];
-  max: number;
-  busy: boolean;
-  onSave: (rules: TacticRule[]) => void;
-  onReset: () => void;
-}) {
-  const [draft, setDraft] = useState<TacticRule[]>(rules);
-  useEffect(() => setDraft(rules), [rules]);
-  const dirty = JSON.stringify(draft) !== JSON.stringify(rules);
-  const info = (c: string) => conds.find((x) => x.id === c);
-  const set = (i: number, patch: Partial<TacticRule>) => setDraft(draft.map((r, k) => (k === i ? { ...r, ...patch } : r)));
-  const move = (i: number, d: number) => {
-    const j = i + d;
-    if (j < 0 || j >= draft.length) return;
-    const next = [...draft];
-    [next[i], next[j]] = [next[j]!, next[i]!];
-    setDraft(next);
-  };
-  return (
-    <div className="tactic-box">
-      <h3 style={{ marginTop: 0 }}>{title} <span className="tag">{custom ? '自訂' : '預設'}</span></h3>
-      {available.length === 0 && <div className="muted small">還沒有可以用的技能,會一律普通攻擊。</div>}
-      <ol className="tactic-list">
-        {draft.map((r, i) => {
-          const ci = info(r.cond);
-          return (
-            <li key={i} className="row" style={{ margin: '3px 0' }}>
-              <span className="muted small">{i + 1}.</span>
-              <select value={r.cond} onChange={(e) => set(i, { cond: e.target.value, value: info(e.target.value)?.needsValue ? Math.max(info(e.target.value)!.min, r.value) : 0 })} aria-label="條件">
-                {conds.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
-              </select>
-              {ci?.needsValue && <input className="num" type="number" min={ci.min} max={ci.max} value={r.value} onChange={(e) => set(i, { value: Number(e.target.value) })} aria-label="數值" />}
-              {ci?.needsValue && <span className="small">{ci.unit}</span>}
-              <span className="small">時,使用</span>
-              <select value={r.skill} onChange={(e) => set(i, { skill: e.target.value })} aria-label="技能">
-                {available.map((s) => <option key={s.id} value={s.id}>{s.name}({s.sp})</option>)}
-                {!available.some((s) => s.id === r.skill) && <option value={r.skill}>(不能用)</option>}
-              </select>
-              <button className="btn" disabled={i === 0} onClick={() => move(i, -1)} aria-label="上移">↑</button>
-              <button className="btn" disabled={i === draft.length - 1} onClick={() => move(i, 1)} aria-label="下移">↓</button>
-              <button className="btn" onClick={() => setDraft(draft.filter((_, k) => k !== i))} aria-label="刪除">✕</button>
-            </li>
-          );
-        })}
-      </ol>
-      <div className="small muted">由上往下檢查,第一條「條件成立且氣力、冷卻允許」的就用;都不成立就普通攻擊。</div>
-      <div className="row">
-        <button className="btn" disabled={draft.length >= max || available.length === 0} onClick={() => setDraft([...draft, { cond: 'always', value: 0, skill: available[0]!.id }])}>新增一條</button>
-        <button className="btn primary" disabled={busy || !dirty} onClick={() => onSave(draft)}>儲存</button>
-        <button className="btn" disabled={busy || (!custom && !dirty)} onClick={() => { onReset(); }}>還原預設</button>
-      </div>
-    </div>
-  );
-}
-
-function TacticsTab({ data, busy, onSave, onReset }: { data: SkillsView; busy: boolean; onSave: (kind: 'char' | 'merc', ownerId: string, rules: TacticRule[]) => void; onReset: (kind: 'char' | 'merc', ownerId: string) => void }) {
+/** 部將的技能:隨等級自動學會,不用設定。 */
+function MercSkills({ data }: { data: SkillsView }) {
   const cat = new Map(data.catalog.map((s) => [s.id, s]));
-  const mine = data.skills.filter((s) => s.active).map((s) => ({ id: s.id, name: s.name, sp: s.sp }));
-  const of = (ids: string[]) => ids.map((id) => ({ id, name: cat.get(id)?.name ?? id, sp: cat.get(id)?.sp ?? 0 }));
+  if (data.mercs.length === 0) return null;
   return (
     <div>
-      <p className="small">戰術就是「行動判斷」:告訴自己和部將,什麼情況用哪一招。最多 {data.maxTactics} 條。</p>
-      {data.class ? (
-        <RuleEditor title="我的戰術" available={mine} rules={data.tactics.rules} custom={data.tactics.custom} conds={data.conds} max={data.maxTactics} busy={busy} onSave={(r) => onSave('char', '', r)} onReset={() => onReset('char', '')} />
-      ) : (
-        <div className="muted">選了職業才能設定自己的戰術。</div>
-      )}
-      <h3>部將</h3>
-      {data.mercs.length === 0 && <div className="muted">你還沒有部將。</div>}
-      {data.mercs.map((m) => (
-        <div key={m.id}>
-          <RuleEditor title={`${m.name}(${ROLE_NAME[m.role]} Lv.${m.level})`} available={of(m.skills)} rules={m.tactics} custom={m.custom} conds={data.conds} max={data.maxTactics} busy={busy} onSave={(r) => onSave('merc', m.id, r)} onReset={() => onReset('merc', m.id)} />
-          <div className="muted small">部將每 5 級自動學會一招{m.nextUnlock ? `;${m.nextLevel} 級會學「${cat.get(m.nextUnlock)?.name}」` : '(已全部學會)'}。</div>
-        </div>
-      ))}
+      <h3>部將的技能</h3>
+      <div className="muted small">部將每 5 級自動學會一招,出招的時機一樣由系統決定。</div>
+      <table className="table">
+        <tbody>
+          {data.mercs.map((m) => (
+            <tr key={m.id}>
+              <td><b>{m.name}</b> <span className="tag">{ROLE_NAME[m.role]}</span> <span className="muted small">Lv.{m.level}</span></td>
+              <td className="small">{m.skills.length > 0 ? m.skills.map((id) => cat.get(id)?.name ?? id).join('、') : '還沒有技能'}</td>
+              <td className="small muted">{m.nextUnlock ? `${m.nextLevel} 級學「${cat.get(m.nextUnlock)?.name}」` : '已全部學會'}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </div>
   );
 }

@@ -370,8 +370,6 @@ h3 { margin: 10px 0 4px; font-size: 1rem; }
 /* ───── 兵法 ───── */
 .class-card { border: 1px solid #a8905a; background: #f6ecc8; padding: 6px 8px; margin: 4px 0; }
 .class-card.here { border: 3px solid var(--red); }
-.tactic-box { border: 2px solid #a8905a; background: #f3e7c3; padding: 8px 10px; margin: 8px 0; }
-.tactic-list { padding-left: 4px; list-style: none; margin: 4px 0; }
 
 /* ---------- 前端優化:分組選單、戰鬥播放、緊湊標頭 ---------- */
 .leftmenu { gap: 6px; width: 160px; position: sticky; top: 64px; max-height: calc(100vh - 80px); overflow-y: auto; scrollbar-width: thin; }
@@ -523,7 +521,7 @@ input[type='text'], input:not([type]), input[type='password'], select, .chat-inp
 .table th { background: #d8c38c; border-bottom: 2px solid #9a7d46; font-size: .9rem; letter-spacing: 1px; }
 .table tbody tr:nth-child(even) td { background: #0000000a; }
 .table tbody tr:hover td { background: #fff6d655; }
-.enemy, .quest, .city, .merc, .stock-row, .party-member, .fighter, .act-card, .pick-item, .class-card, .tactic-box, .war-card {
+.enemy, .quest, .city, .merc, .stock-row, .party-member, .fighter, .act-card, .pick-item, .class-card, .war-card {
   border-radius: var(--radius); background: #f6ecc8; border-color: #b8a070; transition: box-shadow .15s, transform .15s, border-color .15s;
 }
 .enemy:not(.locked):hover, .city:hover, .act-card:hover { box-shadow: 0 3px 10px #00000033; transform: translateY(-1px); border-color: #7d6230; }

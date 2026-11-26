@@ -1,11 +1,5 @@
-/** 兵法(職業、技能、戰術)的 API 型別。 */
+/** 兵法(職業、技能)的 API 型別。 */
 import type { PartyBattleView } from './api3';
-
-export interface TacticRule {
-  cond: string;
-  value: number;
-  skill: string;
-}
 
 export interface SkillsView {
   level: number;
@@ -42,9 +36,6 @@ export interface SkillsView {
     canLearn: boolean;
     block: string | null;
   }>;
-  tactics: { rules: TacticRule[]; custom: boolean };
-  mercs: Array<{ id: string; name: string; role: string; level: number; skills: string[]; tactics: TacticRule[]; custom: boolean; nextUnlock: string | null; nextLevel: number }>;
+  mercs: Array<{ id: string; name: string; role: string; level: number; skills: string[]; nextUnlock: string | null; nextLevel: number }>;
   catalog: Array<{ id: string; name: string; sp: number; cd: number; desc: string }>;
-  conds: Array<{ id: string; label: string; unit: string; needsValue: boolean; min: number; max: number }>;
-  maxTactics: number;
 }

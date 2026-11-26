@@ -1,4 +1,4 @@
-/** 城中(同城武將、聊天、結伴、切磋)的 API 型別。 */
+/** 城中(同城武將、聊天、切磋)的 API 型別。 */
 export interface CityRosterEntry {
   id: string;
   name: string;
@@ -37,13 +37,11 @@ export interface CityView {
   };
   roster: CityRosterEntry[];
   chat: CityChatMessage[];
-  companion: CompanionView | null;
   spar: SparView | null;
   heading: number;
   storyOffers: import('./api9').StoryOffer[];
   /** 這座城最近的年表 */
   chronicle: import('./api10').ChronicleEntry[];
-  isHome: boolean;
   traffic: Array<import('./api').TravelLogEntry & { who: string }>;
   me: {
     rank: string | null;
@@ -59,12 +57,6 @@ export interface CityChatMessage {
   text: string;
   at: number;
   me: boolean;
-}
-
-export interface CompanionView {
-  partner: { id: string; name: string; level: number; together: boolean } | null;
-  incoming: Array<{ fromId: string; name: string; level: number; at: number }>;
-  sent: string[];
 }
 
 export interface SparView {

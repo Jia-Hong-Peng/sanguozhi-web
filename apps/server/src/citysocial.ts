@@ -14,9 +14,8 @@ const clean = (s: unknown, max: number): string => String(s ?? '').replace(CONTR
 const realMs = (minutes: number, speed: number) => (minutes * 60_000) / Math.max(0.0001, speed);
 
 /**
- * 同城互動:聊天、結伴、切磋。
+ * 同城互動:聊天、切磋。
  *  - 聊天:每座城一個聊天室,只有人在那座城(沒在旅途中)才能說話,也只讀得到那座城的話;
- *  - 結伴:兩位同城的玩家互相同意(只是一個關係,沒有加成);
  *  - 切磋:和同城的玩家或江湖客友好比試,雙方生命都不受損,只有發起者得到一點經驗(有冷卻與每日上限)。
  */
 export class CitySocialService {
@@ -64,93 +63,6 @@ export class CitySocialService {
       this.g.db
         .prepare('DELETE FROM city_messages WHERE city_id = ? AND rowid NOT IN (SELECT rowid FROM city_messages WHERE city_id = ? ORDER BY created_at DESC, rowid DESC LIMIT ?)')
         .run(cityId, cityId, C.chatKeep);
-      return { ok: true };
-    });
-  }
-
-  // ------------------------------------------------------------ 結伴
-
-  partnerOf(characterId: string): string | null {
-    return ((this.g.db.prepare('SELECT partner_id FROM companions WHERE character_id = ?').get(characterId) as Row | undefined)?.partner_id as string | undefined) ?? null;
-  }
-
-  private inviteTtl(): number {
-    return realMs(this.g.cfg.city.inviteMinutes, this.g.cfg.gameSpeed);
-  }
-
-  /** 我的結伴狀態:伴侶、收到的邀請、送出的邀請。 */
-  companionView(characterId: string, cityId: string) {
-    const now = this.g.now();
-    const ttl = this.inviteTtl();
-    const p = this.partnerOf(characterId);
-    const partner = p
-      ? (() => {
-          const r = this.g.db.prepare('SELECT id, name, level FROM characters WHERE id = ?').get(p) as Row;
-          return { id: r.id as string, name: r.name as string, level: r.level as number, together: this.locationOf(p) === cityId };
-        })()
-      : null;
-    const incoming = (this.g.db
-      .prepare('SELECT i.from_id, i.created_at, c.name, c.level FROM companion_invites i JOIN characters c ON c.id = i.from_id WHERE i.to_id = ? AND i.created_at > ? ORDER BY i.created_at DESC')
-      .all(characterId, now - ttl) as Row[]).map((x) => ({ fromId: x.from_id as string, name: x.name as string, level: x.level as number, at: x.created_at as number }));
-    const sent = (this.g.db.prepare('SELECT to_id FROM companion_invites WHERE from_id = ? AND created_at > ?').all(characterId, now - ttl) as Row[]).map((x) => x.to_id as string);
-    return { partner, incoming, sent };
-  }
-
-  invite(characterId: string, targetId: string, key?: string) {
-    this.g.run(characterId, key, () => {
-      const cityId = this.cityOf(characterId);
-      const now = this.g.now();
-      if (targetId === characterId) throw new GameError('SELF', '不能和自己結伴');
-      const t = this.g.db.prepare('SELECT id, is_npc FROM characters WHERE id = ?').get(targetId) as Row | undefined;
-      if (!t || t.is_npc) throw new GameError('BAD_TARGET', '只能邀請其他玩家結伴', 404);
-      if (this.locationOf(targetId) !== cityId) throw new GameError('NOT_HERE', '對方不在這座城裡');
-      if (this.partnerOf(characterId)) throw new GameError('HAS_PARTNER', '你已經有伴侶了,要先解除');
-      if (this.partnerOf(targetId)) throw new GameError('TARGET_HAS_PARTNER', '對方已經有伴侶了');
-      const ttl = this.inviteTtl();
-      const mine = (this.g.db.prepare('SELECT COUNT(*) AS n FROM companion_invites WHERE from_id = ? AND created_at > ?').get(characterId, now - ttl) as { n: number }).n;
-      if (mine >= 3) throw new GameError('TOO_MANY', '送出的邀請太多了,等對方回應');
-      // 對方也邀請了我:直接成立
-      const back = this.g.db.prepare('SELECT 1 FROM companion_invites WHERE from_id = ? AND to_id = ? AND created_at > ?').get(targetId, characterId, now - ttl);
-      if (back) {
-        this.pair(characterId, targetId, now);
-        return { ok: true };
-      }
-      this.g.db.prepare('INSERT INTO companion_invites (from_id, to_id, created_at) VALUES (?, ?, ?) ON CONFLICT(from_id, to_id) DO UPDATE SET created_at = excluded.created_at').run(characterId, targetId, now);
-      return { ok: true };
-    });
-  }
-
-  private pair(a: string, b: string, now: number): void {
-    this.g.db.prepare('DELETE FROM companion_invites WHERE from_id IN (?, ?) OR to_id IN (?, ?)').run(a, b, a, b);
-    const ins = this.g.db.prepare('INSERT INTO companions (character_id, partner_id, since) VALUES (?, ?, ?)');
-    ins.run(a, b, now);
-    ins.run(b, a, now);
-  }
-
-  /** 回應邀請。接受時雙方必須在同一座城。 */
-  respond(characterId: string, fromId: string, accept: boolean, key?: string) {
-    this.g.run(characterId, key, () => {
-      const now = this.g.now();
-      const inv = this.g.db.prepare('SELECT created_at FROM companion_invites WHERE from_id = ? AND to_id = ?').get(fromId, characterId) as Row | undefined;
-      if (!inv || now - inv.created_at > this.inviteTtl()) throw new GameError('NO_INVITE', '這份邀請已經失效', 404);
-      if (!accept) {
-        this.g.db.prepare('DELETE FROM companion_invites WHERE from_id = ? AND to_id = ?').run(fromId, characterId);
-        return { ok: true };
-      }
-      const cityId = this.cityOf(characterId);
-      if (this.locationOf(fromId) !== cityId) throw new GameError('NOT_HERE', '邀請你的人已經不在這座城了');
-      if (this.partnerOf(characterId)) throw new GameError('HAS_PARTNER', '你已經有伴侶了,要先解除');
-      if (this.partnerOf(fromId)) throw new GameError('TARGET_HAS_PARTNER', '對方已經有伴侶了');
-      this.pair(characterId, fromId, now);
-      return { ok: true };
-    });
-  }
-
-  dissolve(characterId: string, key?: string) {
-    this.g.run(characterId, key, () => {
-      const p = this.partnerOf(characterId);
-      if (!p) throw new GameError('NO_PARTNER', '你沒有伴侶');
-      this.g.db.prepare('DELETE FROM companions WHERE character_id IN (?, ?)').run(characterId, p);
       return { ok: true };
     });
   }

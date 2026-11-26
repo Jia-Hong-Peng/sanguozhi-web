@@ -201,7 +201,6 @@ export async function buildApp(opts: AppOptions): Promise<BuiltApp> {
 
   // ---- 世界與馬廄
   app.get('/api/world', async (req) => travel.getWorld(charId(req)));
-  app.post('/api/world/home', async (req) => travel.setHome(charId(req), idem(req)));
   app.post('/api/world/travel', async (req) => travel.travel(charId(req), String(body(req).cityId ?? ''), idem(req)));
 
   // ---- 商店
@@ -319,18 +318,6 @@ export async function buildApp(opts: AppOptions): Promise<BuiltApp> {
   app.post('/api/city/care/inn', async (req) => care.inn(charId(req), idem(req)));
   app.post('/api/city/chat', async (req) => {
     citySocial.say(charId(req), String(body(req).text ?? ''), idem(req));
-    return cityLife.view(charId(req));
-  });
-  app.post('/api/city/companion/invite', async (req) => {
-    citySocial.invite(charId(req), String(body(req).targetId ?? ''), idem(req));
-    return cityLife.view(charId(req));
-  });
-  app.post('/api/city/companion/respond', async (req) => {
-    citySocial.respond(charId(req), String(body(req).fromId ?? ''), body(req).accept === true, idem(req));
-    return cityLife.view(charId(req));
-  });
-  app.post('/api/city/companion/dissolve', async (req) => {
-    citySocial.dissolve(charId(req), idem(req));
     return cityLife.view(charId(req));
   });
   app.post('/api/city/spar', async (req) => {

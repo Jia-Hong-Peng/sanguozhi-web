@@ -54,7 +54,7 @@ const status = (p: Player) => p.call('GET', '/api/city');
 const nextCity = async (p: Player): Promise<string> => ((await p.call('GET', '/api/world')).json.cities as any[]).find((x) => x.hops === 1 && x.regions.length > 0).id;
 const ge400 = (n: number) => expect(n).toBeGreaterThanOrEqual(400);
 
-describe('同城互動:聊天、結伴、切磋', () => {
+describe('同城互動:聊天、切磋', () => {
   it('聊天:只讀得到自己這座城的話;空白、過長、太快、旅途中都會被擋', async () => {
     const w = await world();
     const a = await w.join('甲君');
@@ -95,56 +95,16 @@ describe('同城互動:聊天、結伴、切磋', () => {
     expect((await status(a)).json.chat.length).toBe(balance.city.chatShow);
   });
 
-  it('結伴:邀請、接受、一人一位伴侶;看得出是否同城;沒有加成;可以解除', async () => {
+
+  it('結伴已經拿掉:沒有這些指令,城內也不再回傳伴侶', async () => {
     const w = await world();
     const a = await w.join('甲君');
     const b = await w.join('乙君');
-    const c = await w.join('丙君');
-    ge400((await a.call('POST', '/api/city/companion/invite', { targetId: a.id })).status);
-    expect((await a.call('POST', '/api/city/companion/invite', { targetId: b.id })).status).toBe(200);
-    expect((await status(b)).json.companion.incoming.map((x: any) => x.fromId)).toEqual([a.id]);
-    expect((await b.call('POST', '/api/city/companion/respond', { fromId: a.id, accept: true })).status).toBe(200);
-    expect((await status(a)).json.companion.partner.name).toBe('乙君');
-    ge400((await a.call('POST', '/api/city/companion/invite', { targetId: c.id })).status);
-    ge400((await c.call('POST', '/api/city/companion/invite', { targetId: a.id })).status);
-
-    const together = (await status(a)).json.companion.partner;
-    expect(together.together).toBe(true);
-    // 結伴不再有任何加成
-    expect((await status(a)).json.companion).not.toHaveProperty('bonusPct');
-
-    const dest = await nextCity(b);
-    await b.call('POST', '/api/world/travel', { cityId: dest });
-    w.clock.t += hoursMs(1);
-    expect((await status(a)).json.companion.partner.together).toBe(false);
-
-    expect((await a.call('POST', '/api/city/companion/dissolve', {})).status).toBe(200);
-    expect((await status(b)).json.companion.partner).toBeNull();
-    ge400((await a.call('POST', '/api/city/companion/dissolve', {})).status);
-  });
-
-  it('結伴:拒絕、互相邀請直接成立、邀請會過期、對方離開同城後不能接受', async () => {
-    const w = await world();
-    const a = await w.join('甲君');
-    const b = await w.join('乙君');
-    const c = await w.join('丙君');
-    await a.call('POST', '/api/city/companion/invite', { targetId: b.id });
-    expect((await b.call('POST', '/api/city/companion/respond', { fromId: a.id, accept: false })).status).toBe(200);
+    expect((await a.call('POST', '/api/city/companion/invite', { targetId: b.id })).status).toBe(404);
     expect((await b.call('POST', '/api/city/companion/respond', { fromId: a.id, accept: true })).status).toBe(404);
-
-    await a.call('POST', '/api/city/companion/invite', { targetId: b.id });
-    await b.call('POST', '/api/city/companion/invite', { targetId: a.id });
-    expect((await status(a)).json.companion.partner.name).toBe('乙君');
-
-    const d = await w.join('丁君');
-    await d.call('POST', '/api/city/companion/invite', { targetId: c.id });
-    w.clock.t += hoursMs(2);
-    expect((await status(c)).json.companion.incoming).toEqual([]);
-    expect((await c.call('POST', '/api/city/companion/respond', { fromId: d.id, accept: true })).status).toBe(404);
-
-    await d.call('POST', '/api/city/companion/invite', { targetId: c.id });
-    await d.call('POST', '/api/world/travel', { cityId: await nextCity(d) });
-    ge400((await c.call('POST', '/api/city/companion/respond', { fromId: d.id, accept: true })).status);
+    expect((await a.call('POST', '/api/city/companion/dissolve', {})).status).toBe(404);
+    expect((await status(a)).json).not.toHaveProperty('companion');
+    expect((w.built.db.prepare('SELECT COUNT(*) AS n FROM companions').get() as any).n).toBe(0);
   });
 
   it('切磋(玩家):雙方生命不受損、發起者得經驗、有戰報;冷卻;不在同城不行', async () => {

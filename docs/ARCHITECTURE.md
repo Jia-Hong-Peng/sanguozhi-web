@@ -499,3 +499,12 @@ function runCombat(input: CombatInput): CombatResult;
 - **資料表**:`intel`、`intrigue_cd`、`officers`、`encounter_log`、`prospects`、`mentor_cooldowns`、`market_listings`、`guild_wars`、`guild_war_team` 都留著不再讀寫;`characters.act_*`、`guilds.war_wins`、`mercenaries.mentor` 也留著。遷移 30 只做了結(見 GAME_MECHANICS 41.4)。
 - **網頁**:`pages/Market.tsx`、`pages/GuildWar.tsx` 與 `Strategy.tsx` 裡的 `Intrigue` 刪除;`City.tsx`、`Mercenaries.tsx`、`Bonds.tsx`、`Relations.tsx`、`WorldMap.tsx`、`PartyReport.tsx` 拿掉對應的區塊。
 - **伺服器參數**:`ENCOUNTERS` 環境變數與 `buildApp` 的 `encounters` 選項刪除。
+
+## 42. 拿掉結伴與定居(階段 29,遷移 31)
+
+- **`CitySocialService`** 只剩聊天與切磋;`partnerOf()`、`companionView()`、`invite()`、`respond()`、`dissolve()` 刪除。
+- **`TravelService`** 拿掉 `homeOf()`、`setHome()`;`getWorld()` 不再回傳 `home`(`born` 還在)。行程日誌只會有 `travel` 一種。
+- **`CareService`**:客棧免費的條件從「在家」改成「在出生地(`startCityId`)」。
+- **`CityLifeService.view()`** 不再回傳 `companion`、`isHome`。
+- **路由**:`/api/world/home`、`/api/city/companion/*` 刪除。
+- **資料表**:`companions`、`companion_invites`、`characters.home_city`、`home_set_at` 留著不再讀寫;遷移 31 清掉資料並退回定居花過的金幣。`travel_log.kind` 的檢查條件仍然允許 `home`,只是不會再寫入。

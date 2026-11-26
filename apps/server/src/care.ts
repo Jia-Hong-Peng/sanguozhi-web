@@ -50,7 +50,8 @@ export class CareService {
     const fight = goldPerFight(r.level as number, this.g.cfg);
     const cityId = r.city_id as string;
     const discount = this.g.rankPerks(r.id as string, r.city_id as string).discount;
-    const atHome = (r.home_city ? r.home_city === cityId : cityId === startCityId) as boolean;
+    // 出生地的客棧不收錢
+    const atHome = cityId === startCityId;
     const missing = Math.max(0, live.max - live.hp.hp);
     const clinic = C.clinicSteps.map((pct) => {
       const heal = Math.max(0, Math.min(live.max, Math.round(live.max * pct)) - Math.round(live.hp.hp));

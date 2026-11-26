@@ -38,7 +38,7 @@ export function City() {
   const players = data.roster.filter((x) => !x.npc && !x.figure).length;
   const legends = data.roster.filter((x) => x.figure).length;
 
-  /** 聊天、結伴這類「回傳最新城內畫面」的動作 */
+  /** 聊天這類「回傳最新城內畫面」的動作 */
   const post = async (path: string, body: unknown) => {
     const v = await run(() => api<CityView>('POST', path, body));
     if (v) {
@@ -59,7 +59,6 @@ export function City() {
       window.location.hash = `#/battle/${r.battleId}`;
     }
   };
-  const partner = data.companion?.partner ?? null;
   const sparLeft = data.spar?.left ?? 0;
   return (
     <div>
@@ -96,12 +95,10 @@ export function City() {
           <tbody>
             {shown.map((x) => {
               const wait = data.spar?.cooldowns[x.id] ?? 0;
-              const isPartner = partner?.id === x.id;
-              const invited = data.companion?.sent.includes(x.id) ?? false;
               return (
               <tr key={x.id} className={x.me ? 'me-row' : ''}>
                 <td>
-                  <b>{x.name}</b>{x.me && <span className="tag">我</span>}{x.npc && <span className="tag">江湖客</span>}{x.figure && <span className="tag boss">名將</span>}{x.bond && x.bond.tier >= 1 && <span className="tag">{x.bond.tierName}</span>}{x.courtesy && <span className="muted small"> 字{x.courtesy}</span>}{isPartner && <span className="tag boss">伴侶</span>}
+                  <b>{x.name}</b>{x.me && <span className="tag">我</span>}{x.npc && <span className="tag">江湖客</span>}{x.figure && <span className="tag boss">名將</span>}{x.bond && x.bond.tier >= 1 && <span className="tag">{x.bond.tierName}</span>}{x.courtesy && <span className="muted small"> 字{x.courtesy}</span>}
                   {x.says && <div className="small muted say">「{x.says}」</div>}
                   {x.bond && (
                     <div className="small">
@@ -123,11 +120,6 @@ export function City() {
                         {wait > 0 ? `切磋(${formatDuration(wait)})` : '切磋'}
                       </button>
                       {x.figure && <a className="btn" href="#/bonds" title="到名將錄登門拜訪:敘談、請益或贈禮">拜訪</a>}
-                      {!x.npc && !x.figure && !isPartner && (
-                        <button className="btn" disabled={busy || !!partner || invited} title={partner ? '你已經有伴侶了' : invited ? '已送出邀請' : '邀請他結伴同行'} onClick={() => void post('/api/city/companion/invite', { targetId: x.id })}>
-                          {invited ? '已邀請' : '結伴'}
-                        </button>
-                      )}
                     </div>
                   )}
                 </td>
@@ -175,28 +167,10 @@ export function City() {
           ))}
           {data.traffic.length === 0 && <li className="muted">最近沒有人進出這座城。</li>}
         </ul>
-        {data.isHome && <div className="small muted">這裡是你的家。</div>}
       </section>
 
       <section className="panel">
-        <h2>結伴與切磋</h2>
-        {partner ? (
-          <div className="row" style={{ marginTop: 0 }}>
-            <span>伴侶:<b>{partner.name}</b>(Lv.{partner.level})</span>
-            <span className={partner.together ? 'good small' : 'muted small'}>{partner.together ? '也在這座城' : '不在這座城'}</span>
-            <button className="btn" disabled={busy} onClick={() => window.confirm('解除結伴?') && void post('/api/city/companion/dissolve', {})}>解除</button>
-          </div>
-        ) : (
-          <div className="muted small">還沒有伴侶。在名冊上對同城的玩家按「結伴」,對方同意後就是伴侶,名冊上看得到彼此在不在同一座城。</div>
-        )}
-        {(data.companion?.incoming ?? []).map((i) => (
-          <div key={i.fromId} className="row">
-            <span><b>{i.name}</b>(Lv.{i.level})邀請你結伴</span>
-            <button className="btn primary" disabled={busy || !!partner} onClick={() => void post('/api/city/companion/respond', { fromId: i.fromId, accept: true })}>接受</button>
-            <button className="btn" disabled={busy} onClick={() => void post('/api/city/companion/respond', { fromId: i.fromId, accept: false })}>婉拒</button>
-          </div>
-        ))}
-        <h3>切磋紀錄</h3>
+        <h2>切磋紀錄</h2>
         <div className="muted small">今天還能切磋 {sparLeft} 次。切磋不會受傷,只有發起的人得到一點經驗;同一位對手要隔一陣子才能再比。</div>
         <ul className="small">
           {(data.spar?.history ?? []).map((h) => (

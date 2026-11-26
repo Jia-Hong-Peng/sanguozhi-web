@@ -139,7 +139,7 @@ export interface BattleSummary {
 
 export interface TravelLogEntry {
   id: string;
-  kind: 'travel' | 'home';
+  kind: 'travel';
   from: string;
   fromName: string;
   to: string;
@@ -155,7 +155,6 @@ export interface WorldView {
   current: { id: string; name: string };
   traveling: { from: string; to: string; toName: string; departAt: number; arrivesAt: number } | null;
   born: { id: string; name: string; at: number };
-  home: { id: string; name: string; changeCost: number; readyAt: number };
   log: TravelLogEntry[];
   traffic: Array<TravelLogEntry & { who: string }>;
   cities: Array<{

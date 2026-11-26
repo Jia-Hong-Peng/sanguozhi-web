@@ -80,7 +80,7 @@ describe('醫館與客棧', () => {
     expect(hpOf(w, a).gold).toBe(1000);
   });
 
-  it('客棧:回復生命與出征點數,有冷卻;在家鄉免費', async () => {
+  it('客棧:回復生命與出征點數,有冷卻;在出生地免費', async () => {
     const w = await world();
     const a = await w.join('甲君');
     goCity(w, a, 'xuchang');
@@ -99,7 +99,7 @@ describe('醫館與客棧', () => {
     expect((await a.call('POST', '/api/city/care/inn', {})).status).toBeGreaterThanOrEqual(400);
     w.clock.t += (balance.care.innCooldownMinutes * 60_000) / balance.gameSpeed + 1000;
     expect((await a.call('POST', '/api/city/care/inn', {})).status).toBe(200);
-    // 回到家鄉(新野)免費
+    // 回到出生地(新野)免費
     goCity(w, a, 'xinye');
     w.set(a, { hp: 1, hp_updated_at: w.clock.t });
     w.clock.t += (balance.care.innCooldownMinutes * 60_000) / balance.gameSpeed + 1000;

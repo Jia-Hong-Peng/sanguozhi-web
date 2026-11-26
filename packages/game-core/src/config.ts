@@ -395,7 +395,7 @@ export interface BalanceConfig {
   };
   /** 日曆:起始年與「現實幾小時 = 遊戲一天」(再除以 gameSpeed)。決定歷史大事多久發生一次。 */
   calendar: { startYear: number; realHoursPerGameDay: number };
-  /** 城中:同城名冊、聊天、結伴、切磋、定居 */
+  /** 城中:同城名冊、聊天、切磋 */
   city: {
     /** NPC 每隔幾遊戲小時換一座城 */
     npcStayHours: number;
@@ -405,7 +405,6 @@ export interface BalanceConfig {
     chatCooldownSeconds: number;
     chatKeep: number;
     chatShow: number;
-    inviteMinutes: number;
     /** 切磋:同一對手冷卻(分鐘)、每日上限、經驗比例與敗者係數、NPC 對手的縮放範圍 */
     sparCooldownMinutes: number;
     sparDailyMax: number;
@@ -413,9 +412,6 @@ export interface BalanceConfig {
     sparLossFactor: number;
     sparNpcMin: number;
     sparNpcMax: number;
-    /** 定居:改家鄉要花的金幣(每級)、冷卻(遊戲小時) */
-    homeGoldPerLevel: number;
-    homeCooldownHours: number;
     /** 行程日誌最多回傳幾筆 */
     logShow: number;
   };

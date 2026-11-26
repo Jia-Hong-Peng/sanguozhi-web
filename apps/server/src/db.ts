@@ -891,6 +891,17 @@ const MIGRATIONS: Array<{ version: number; sql: string }> = [
       DELETE FROM guild_war_team;
     `,
   },
+  {
+    version: 31,
+    sql: `
+      -- 階段 29 拿掉了結伴與定居。表與欄位都留著,只把資料清掉;定居花過的金幣退回。
+      UPDATE characters SET gold = gold + COALESCE((SELECT SUM(cost) FROM travel_log WHERE travel_log.character_id = characters.id AND travel_log.kind = 'home'), 0);
+      DELETE FROM travel_log WHERE kind = 'home';
+      UPDATE characters SET home_city = NULL, home_set_at = NULL;
+      DELETE FROM companions;
+      DELETE FROM companion_invites;
+    `,
+  },
 ];
 
 export type Db = DatabaseSync;

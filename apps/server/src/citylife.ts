@@ -1,5 +1,5 @@
 import { NPC_DOING, npcSays, npcSpot, rankIndex, rankName } from '@sgz/core';
-import { cities, classById, factionById, npcChatter, npcs, playableCityIds, startCityId } from '@sgz/data';
+import { cities, classById, factionById, npcChatter, npcs, playableCityIds } from '@sgz/data';
 import { GameError } from './errors';
 import type { Game } from './game';
 import type { CitySocialService } from './citysocial';
@@ -170,12 +170,10 @@ export class CityLifeService {
         },
         roster: this.roster(cityId, now, characterId),
         chat: this.social && !cs.traveling ? this.social.messages(cityId, characterId) : [],
-        companion: this.social ? this.social.companionView(characterId, cityId) : null,
         spar: this.social ? { left: this.social.sparsLeft(characterId), history: this.social.history(characterId), cooldowns: this.sparCooldowns(characterId, cityId, now) } : null,
         heading,
         storyOffers: this.story && !cs.traveling ? this.story.offersAt(characterId, cityId) : [],
         chronicle: this.chron ? this.chron.forCity(cityId) : [],
-        isHome: (r.home_city ?? startCityId) === cityId,
         traffic: this.travel ? this.travel.cityTraffic(cityId) : [],
         me: {
           rank: mem ? rankName(rankIndex(mem.contribution, cfg), cfg) : null,

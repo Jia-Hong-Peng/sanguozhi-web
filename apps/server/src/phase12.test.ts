@@ -54,43 +54,21 @@ const nextCity = async (p: Player): Promise<string> => ((await p.call('GET', '/a
 const ge400 = (n: number) => expect(n).toBeGreaterThanOrEqual(400);
 
 
-describe('天下地圖:我在哪、我去過哪、我家在哪', () => {
-  it('家鄉預設是出生地;定居要花金幣、有冷卻、同一座城不能重複', async () => {
+describe('天下地圖:我在哪、我去過哪', () => {
+  it('定居已經拿掉:沒有這個指令,地圖與城內也不再回傳家', async () => {
     const w = await world();
     const a = await w.join('甲君');
     const v0 = (await a.call('GET', '/api/world')).json;
-    expect(v0.home.id).toBe(v0.born.id);
-    expect(v0.home).not.toHaveProperty('restBonusPct');
-    expect(v0.current.id).toBe(v0.home.id);
-    ge400((await a.call('POST', '/api/world/home', {})).status); // 已經是家
-
+    expect(v0).not.toHaveProperty('home');
+    expect(v0.current.id).toBe(v0.born.id);
     await a.call('POST', '/api/world/travel', { cityId: await nextCity(a) });
     w.clock.t += hoursMs(48);
-    const g0 = (w.built.db.prepare('SELECT gold, level FROM characters WHERE id = ?').get(a.id) as any);
-    const r = await a.call('POST', '/api/world/home', {});
-    expect(r.status).toBe(200);
-    expect(r.json.world.home.id).toBe(r.json.world.current.id);
-    expect(r.json.world.home.id).not.toBe(v0.born.id);
-    expect((w.built.db.prepare('SELECT gold FROM characters WHERE id = ?').get(a.id) as any).gold).toBe(g0.gold - balance.city.homeGoldPerLevel * g0.level);
-    expect(r.json.world.log[0].kind).toBe('home');
-    // 冷卻:再搬回去不行
-    await a.call('POST', '/api/world/travel', { cityId: v0.born.id });
-    w.clock.t += hoursMs(48 * 0 + 1);
-    w.set(a, { travel_to: null, travel_arrives_at: null, city_id: v0.born.id });
-    ge400((await a.call('POST', '/api/world/home', {})).status);
-    w.clock.t += hoursMs(balance.city.homeCooldownHours);
-    expect((await a.call('POST', '/api/world/home', {})).status).toBe(200);
-  });
-
-  it('金幣不足不能定居;旅途中不能定居', async () => {
-    const w = await world();
-    const a = await w.join('甲君');
-    await a.call('POST', '/api/world/travel', { cityId: await nextCity(a) });
-    ge400((await a.call('POST', '/api/world/home', {})).status); // 旅途中
-    w.clock.t += hoursMs(48);
-    w.set(a, { gold: 1 });
-    ge400((await a.call('POST', '/api/world/home', {})).status);
-    expect((w.built.db.prepare('SELECT home_city FROM characters WHERE id = ?').get(a.id) as any).home_city).toBeNull();
+    const g0 = (w.built.db.prepare('SELECT gold FROM characters WHERE id = ?').get(a.id) as any).gold;
+    expect((await a.call('POST', '/api/world/home', {})).status).toBe(404);
+    const r = w.built.db.prepare('SELECT gold, home_city FROM characters WHERE id = ?').get(a.id) as any;
+    expect(r.gold).toBe(g0);
+    expect(r.home_city).toBeNull();
+    expect((await a.call('GET', '/api/city')).json).not.toHaveProperty('isHome');
   });
 
   it('行程日誌:出發即記錄,包含起訖、費用、到達時間與是否抵達;旅途中有起點與出發時間', async () => {
@@ -126,6 +104,5 @@ describe('天下地圖:我在哪、我去過哪、我家在哪', () => {
     expect(((await b.call('GET', '/api/world')).json.traffic as any[]).length).toBe(0);
     const city = (await a.call('GET', '/api/city')).json;
     expect(city.traffic.map((x: any) => x.who)).toEqual(['乙君']); // 乙從這座城出發
-    expect(city.isHome).toBe(true);
   });
 });

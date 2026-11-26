@@ -106,8 +106,6 @@ function runDungeon(dIdx: number, playerLevel: number, snap: Snapshot, mode: Mod
         if (t) allies[k] = applyTraits(allies[k]!, t.fx);
       }
     }
-    // CHAIN=<機率>:全隊同門(最有利於連鎖的情況),用來量連鎖對通關率的影響
-    if (process.env.CHAIN) for (let k = 0; k < allies.length; k++) allies[k] = { ...allies[k]!, schools: [{ id: 'sim', chance: Number(process.env.CHAIN) }] };
     const res = runPartyCombat({ seed: rng.int(1, 2 ** 31 - 1), allies, enemies, config: cfg, skillTable: skillById });
     if (res.winner !== 'a') break;
     cleared++;

@@ -217,10 +217,16 @@ describe('名望與遷移', () => {
     expect((await a.call('GET', '/api/character')).json.rank).toBe('州郡名士');
   });
 
-  it('遷移 18 建立交情、見聞錄、年表三張表', async () => {
+  it('交情與年表的表還在;見聞錄與其他拿掉的系統的表在遷移 32 刪掉', async () => {
     const w = await world();
     const v = w.built.db.prepare('SELECT version FROM schema_migrations ORDER BY version').all() as any[];
-    expect(v.at(-1)!.version).toBe(31);
-    for (const t of ['bonds', 'encounter_log', 'chronicle']) expect(w.built.db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?").get(t)).toBeTruthy();
+    expect(v.at(-1)!.version).toBe(32);
+    const has = (t: string) => !!w.built.db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?").get(t);
+    for (const t of ['bonds', 'chronicle']) expect(has(t), t).toBe(true);
+    for (const t of ['quests', 'trial_clears', 'market_listings', 'intel', 'intrigue_cd', 'officers', 'guild_war_team', 'guild_wars', 'companions', 'companion_invites', 'encounter_log', 'prospects', 'mentor_cooldowns']) expect(has(t), t).toBe(false);
+    const cols = (t: string) => (w.built.db.prepare(`PRAGMA table_info(${t})`).all() as any[]).map((c) => c.name as string);
+    for (const c of ['act_kind', 'act_city', 'act_started_at', 'act_ends_at', 'act_hours', 'home_city', 'home_set_at']) expect(cols('characters'), c).not.toContain(c);
+    expect(cols('dungeon_runs')).not.toContain('trial');
+    for (const c of ['war_wins', 'war_losses', 'war_last_at', 'war_shield_until']) expect(cols('guilds'), c).not.toContain(c);
   });
 });

@@ -104,7 +104,6 @@ describe('同城互動:聊天、切磋', () => {
     expect((await b.call('POST', '/api/city/companion/respond', { fromId: a.id, accept: true })).status).toBe(404);
     expect((await a.call('POST', '/api/city/companion/dissolve', {})).status).toBe(404);
     expect((await status(a)).json).not.toHaveProperty('companion');
-    expect((w.built.db.prepare('SELECT COUNT(*) AS n FROM companions').get() as any).n).toBe(0);
   });
 
   it('切磋(玩家):雙方生命不受損、發起者得經驗、有戰報;冷卻;不在同城不行', async () => {

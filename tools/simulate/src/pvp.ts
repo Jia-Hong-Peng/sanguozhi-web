@@ -34,8 +34,6 @@ const atLevel = (L: number) => runs.map((r) => r.find((s) => s.level === L)).fil
 interface Kit {
   /** 每名隊員裝的特技 */
   traits?: string[];
-  /** 全隊同門的連鎖機率 */
-  chain?: number;
   /** 只有前幾名隊員有(預設全隊) */
   members?: number;
   /** 隊內混搭:第 k 名隊員各自裝的特技(有給就蓋過 traits)。可以直接給效果,用來試還沒定案的數值 */
@@ -58,7 +56,6 @@ function team(L: number, t: number, kit: Kit, side: string): PartyUnit[] | null 
     if (kit.ban) u = { ...u, skills: (u.skills ?? []).filter((x) => !kit.ban!.includes(x)), tactics: (u.tactics ?? []).filter((x) => !kit.ban!.includes(x.skill)) };
     if (k < (kit.members ?? 5)) {
       u = applyTraits(u, kit.per ? mergeFx((kit.per[k] ?? []).map(fxOf)) : fx);
-      if (kit.chain) u = { ...u, schools: [{ id: 'sim', chance: kit.chain }] };
     }
     return u;
   });
@@ -89,14 +86,9 @@ const KITS: Array<[string, Kit]> = [
   ['什麼都不帶(對照)', {}],
   ['每人一個特技(驍銳)', { traits: ['tr_keen'] }],
   ['每人兩個最強的特技(堅壁、陷陣)', { traits: ['tr_wall', 'tr_charge'] }],
-  ['只有連鎖 15%', { chain: 0.15 }],
-  ['只有連鎖 20%', { chain: 0.2 }],
-  ['每人一個特技 + 連鎖 15%', { traits: ['tr_keen'], chain: 0.15 }],
-  ['每人兩個最強的特技 + 連鎖 20%(全疊)', { traits: ['tr_wall', 'tr_charge'], chain: 0.2 }],
   ['每人一個特技(輕捷)', { traits: ['tr_swift'] }],
   ['每人兩個特技(輕捷、陷陣)', { traits: ['tr_swift', 'tr_charge'] }],
-  ['每人兩個特技(輕捷、陷陣)+ 連鎖 20%', { traits: ['tr_swift', 'tr_charge'], chain: 0.2 }],
-  ['5 人裡只有 2 人全疊', { traits: ['tr_wall', 'tr_charge'], chain: 0.2, members: 2 }],
+  ['5 人裡只有 2 人帶兩個特技', { traits: ['tr_wall', 'tr_charge'], members: 2 }],
   ['5 人裡只有 1 人帶兩個特技', { traits: ['tr_wall', 'tr_charge'], members: 1 }],
 ];
 
@@ -120,7 +112,7 @@ if (MODE === 'all' || MODE === 'base') {
   for (const [name, kit] of KITS) console.log(`${name} | ${pct(winRate(kit))}`);
 
   console.log('\n等級換算:A 隊全疊,B 隊什麼都不帶但等級比較高');
-  const full: Kit = { traits: ['tr_wall', 'tr_charge'], chain: 0.2 };
+  const full: Kit = { traits: ['tr_wall', 'tr_charge'] };
   for (const gap of [0, 1, 2, 3]) console.log(`B 隊高 ${gap} 級 | A 隊勝率 ${pct(winRate(full, gap))}`);
   console.log('\n對照:兩隊都不帶,B 隊等級比較高');
   for (const gap of [1, 2]) console.log(`B 隊高 ${gap} 級 | A 隊勝率 ${pct(winRate({}, gap))}`);
@@ -182,10 +174,8 @@ if (MODE === 'all' || MODE === 'team') {
   row('虎衛全守,先登神射快攻,陰陽師謀略,太醫光環', { per: [HOLD, FAST, ['tr_plan', 'tr_rest'], FAST, AURA] });
   row('五人各帶不同(全守、快攻、全攻、收割、續戰)', { per: [HOLD, FAST, ['tr_charge', 'tr_keen'], ['tr_pursue', 'tr_stand'], LAST] });
 
-  const best: Kit = { ...BEST, chain: 0.2 };
-  console.log('\n目前找到最強的混搭(四人快攻、太醫帶光環)加上連鎖 20%');
-  console.log(head);
-  row('四人快攻,太醫帶光環,連鎖 20%', best);
+  const best: Kit = BEST;
+  console.log('\n目前找到最強的混搭(四人快攻、太醫帶光環)');
   for (const gap of [1, 2]) console.log(`對不帶但高 ${gap} 級的 | ${pct(winRate(best, gap))}`);
 }
 

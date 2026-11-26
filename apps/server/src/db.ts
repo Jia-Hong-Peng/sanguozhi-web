@@ -902,6 +902,41 @@ const MIGRATIONS: Array<{ version: number; sql: string }> = [
       DELETE FROM companion_invites;
     `,
   },
+  {
+    version: 32,
+    sql: `
+      -- 階段 30:刪掉階段 27–29 拿掉的系統留下來、已經沒有程式讀寫的表與欄位。
+      DROP TABLE IF EXISTS quests;
+      DROP TABLE IF EXISTS trial_clears;
+      DROP TABLE IF EXISTS market_listings;
+      DROP TABLE IF EXISTS intel;
+      DROP TABLE IF EXISTS intrigue_cd;
+      DROP TABLE IF EXISTS officers;
+      DROP TABLE IF EXISTS guild_war_team;
+      DROP TABLE IF EXISTS guild_wars;
+      DROP TABLE IF EXISTS companions;
+      DROP TABLE IF EXISTS companion_invites;
+      DROP TABLE IF EXISTS encounter_log;
+      DROP TABLE IF EXISTS prospects;
+      DROP TABLE IF EXISTS mentor_cooldowns;
+      ALTER TABLE characters DROP COLUMN dungeon_points;
+      ALTER TABLE characters DROP COLUMN dungeon_points_updated_at;
+      ALTER TABLE characters DROP COLUMN gov_points;
+      ALTER TABLE characters DROP COLUMN gov_points_updated_at;
+      ALTER TABLE characters DROP COLUMN act_kind;
+      ALTER TABLE characters DROP COLUMN act_city;
+      ALTER TABLE characters DROP COLUMN act_started_at;
+      ALTER TABLE characters DROP COLUMN act_ends_at;
+      ALTER TABLE characters DROP COLUMN act_hours;
+      ALTER TABLE characters DROP COLUMN home_city;
+      ALTER TABLE characters DROP COLUMN home_set_at;
+      ALTER TABLE dungeon_runs DROP COLUMN trial;
+      ALTER TABLE guilds DROP COLUMN war_wins;
+      ALTER TABLE guilds DROP COLUMN war_losses;
+      ALTER TABLE guilds DROP COLUMN war_last_at;
+      ALTER TABLE guilds DROP COLUMN war_shield_until;
+    `,
+  },
 ];
 
 export type Db = DatabaseSync;

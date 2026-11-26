@@ -82,11 +82,12 @@ describe('行動力(三種點數合併)', () => {
     expect(row(w, a).exp_points).toBe(2);
   });
 
-  it('遷移 16:舊的關隘與政務點數欄位保留(只停用)', () => {
+  it('遷移 32:舊的關隘與政務點數欄位已經刪掉,行動力欄位還在', () => {
     const db = openDb(':memory:');
     db.prepare("INSERT INTO accounts (id, username, salt, pass_hash, created_at) VALUES ('a1', 'u1', 's', 'h', 0)").run();
     const cols = (db.prepare('PRAGMA table_info(characters)').all() as any[]).map((c) => c.name);
-    expect(cols).toContain('dungeon_points');
-    expect(cols).toContain('gov_points');
+    expect(cols).not.toContain('dungeon_points');
+    expect(cols).not.toContain('gov_points');
+    expect(cols).toContain('exp_points');
   });
 });

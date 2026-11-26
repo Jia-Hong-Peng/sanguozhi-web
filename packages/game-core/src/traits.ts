@@ -117,10 +117,3 @@ export function describeFx(fx: TraitFx, cfg: BalanceConfig): string {
   if (fx.stunImmune) out.push('不會被震懾');
   return out.join(',');
 }
-
-// ---------------------------------------------------------------- 連鎖
-
-/** 同門連鎖的機率。close = 我和這位名師的交情達到知交。 */
-export function chainChance(close: boolean, cfg: BalanceConfig): number {
-  return close ? cfg.chain.closeChance : cfg.chain.chance;
-}

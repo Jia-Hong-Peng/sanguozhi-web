@@ -69,20 +69,9 @@ describe('拔擢已移除', () => {
   });
 });
 
-describe('師門與連鎖', () => {
+describe('門生的特技', () => {
   const base = (w: World): PartyUnit => buildEnemyUnit({ name: 'x', role: 'dps', hp: 1, dmg: 1, armor: 1 }, 20, w.cfg);
   const merc = (over: Partial<Mercenary>): Mercenary => ({ id: 'm', name: '門生', role: 'dps', level: 20, exp: 0, priority: 'weakest', grade: 'B', ...over });
-
-  it('伺服器不再替戰鬥單位標上師門:拜過師的玩家、有名師的門生都不會觸發連鎖', async () => {
-    const w = await world();
-    const a = await w.join('甲君');
-    expect(w.built.classes.playerUnit(a.id, base(w)).schools).toBeUndefined();
-    w.built.db.prepare("INSERT INTO character_traits (character_id, trait_id, source_figure, learned_at, slot) VALUES (?, 'tr_plan', 'luzhi', 0, NULL)").run(a.id);
-    setBond(w, a, 'luzhi', TIER3);
-    expect(w.built.classes.playerUnit(a.id, base(w)).schools).toBeUndefined();
-    expect(w.built.classes.mercUnit(merc({ mentor: 'luzhi' }), base(w), a.id).schools).toBeUndefined();
-    expect(w.built.classes.mercUnit(merc({}), base(w), a.id).schools).toBeUndefined();
-  });
 
   it('門生繼承的特技會套在戰鬥單位上;NPC 替身(沒有主人)不套', async () => {
     const w = await world();
@@ -91,7 +80,6 @@ describe('師門與連鎖', () => {
     expect(w.built.classes.mercUnit(m, base(w), a.id).fx).toEqual({ dmg: 0.05 });
     const npc = w.built.classes.mercUnit(m, base(w));
     expect(npc.fx).toBeUndefined();
-    expect(npc.schools).toBeUndefined();
   });
 
   it('名將錄不再顯示門生人數', async () => {
@@ -105,11 +93,10 @@ describe('師門與連鎖', () => {
     expect(row).not.toHaveProperty('pupils');
   });
 
-  it('遷移 20:部將多了名師與特技欄位;酒館招來的部將兩欄都是空的', async () => {
+  it('部將的名師與特技欄位還在;酒館招來的部將兩欄都是空的', async () => {
     const w = await world();
     const v = w.built.db.prepare('SELECT version FROM schema_migrations ORDER BY version').all() as Array<{ version: number }>;
-    expect(v.at(-1)!.version).toBe(31);
-    for (const t of ['prospects', 'mentor_cooldowns']) expect(w.built.db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?").get(t)).toBeTruthy();
+    expect(v.at(-1)!.version).toBe(32);
     const a = await w.join('甲君');
     w.built.db.prepare('UPDATE characters SET gold = 9999999 WHERE id = ?').run(a.id);
     const list = (await a.call('GET', '/api/mercenaries')).json;
@@ -312,15 +299,6 @@ describe('每週試煉(已拿掉)', () => {
     const r = await a.call('POST', '/api/dungeons/enter', { dungeonId: 'cao_tomb', tier: 0, trial: true });
     expect(r.status).toBe(200);
     expect(r.json.dungeons.run.trial).toBeUndefined();
-    expect((w.built.db.prepare('SELECT trial FROM dungeon_runs WHERE character_id = ?').get(a.id) as any).trial).toBeNull();
-  });
-
-  it('遷移 22:試煉的紀錄表還留著,同一人同一週只有一筆', async () => {
-    const w = await world();
-    const a = await w.join('甲君');
-    const ins = w.built.db.prepare("INSERT INTO trial_clears (character_id, week_key, trial_id, dungeon_id, cleared_at) VALUES (?, 1, 'iron_wall', 'cao_tomb', 0)");
-    ins.run(a.id);
-    expect(() => ins.run(a.id)).toThrow();
   });
 });
 

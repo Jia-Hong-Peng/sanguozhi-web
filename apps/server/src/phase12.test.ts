@@ -65,9 +65,8 @@ describe('天下地圖:我在哪、我去過哪', () => {
     w.clock.t += hoursMs(48);
     const g0 = (w.built.db.prepare('SELECT gold FROM characters WHERE id = ?').get(a.id) as any).gold;
     expect((await a.call('POST', '/api/world/home', {})).status).toBe(404);
-    const r = w.built.db.prepare('SELECT gold, home_city FROM characters WHERE id = ?').get(a.id) as any;
+    const r = w.built.db.prepare('SELECT gold FROM characters WHERE id = ?').get(a.id) as any;
     expect(r.gold).toBe(g0);
-    expect(r.home_city).toBeNull();
     expect((await a.call('GET', '/api/city')).json).not.toHaveProperty('isHome');
   });
 

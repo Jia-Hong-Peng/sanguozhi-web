@@ -546,7 +546,6 @@ export interface BalanceConfig {
     executeBelow: number;
   };
   /** 同門連鎖(隊伍戰鬥)。power 設為 0 就整個關閉 */
-  chain: { chance: number; closeChance: number; power: number };
   /** 醫館與客棧:花金幣補血 */
   care: {
     /** 醫館:治療到「最大生命的幾成」可選的檔位 */

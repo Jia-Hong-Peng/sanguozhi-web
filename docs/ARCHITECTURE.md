@@ -508,3 +508,11 @@ function runCombat(input: CombatInput): CombatResult;
 - **`CityLifeService.view()`** 不再回傳 `companion`、`isHome`。
 - **路由**:`/api/world/home`、`/api/city/companion/*` 刪除。
 - **資料表**:`companions`、`companion_invites`、`characters.home_city`、`home_set_at` 留著不再讀寫;遷移 31 清掉資料並退回定居花過的金幣。`travel_log.kind` 的檢查條件仍然允許 `home`,只是不會再寫入。
+
+## 43. 清掉沒用的程式與資料(階段 30,遷移 32)
+
+- **`party.ts`**:刪掉 `chain()`、`PartyUnit.schools`、`PartyEvent.chainOf`;`traits.ts` 刪掉 `chainChance()`;`balance.chain` 與 `chain.test.ts` 刪除。沒有師門時 `chain()` 本來就不消耗亂數,所以同一個種子的戰鬥結果不變。
+- **遷移 32** 刪掉 13 張表:`quests`、`trial_clears`、`market_listings`、`intel`、`intrigue_cd`、`officers`、`guild_war_team`、`guild_wars`、`companions`、`companion_invites`、`encounter_log`、`prospects`、`mentor_cooldowns`;以及欄位 `characters.dungeon_points`、`dungeon_points_updated_at`、`gov_points`、`gov_points_updated_at`、`act_kind`、`act_city`、`act_started_at`、`act_ends_at`、`act_hours`、`home_city`、`home_set_at`,`dungeon_runs.trial`,`guilds.war_wins`、`war_losses`、`war_last_at`、`war_shield_until`。
+- 判斷「沒有用」的方法:表名或欄名在 `apps/server/src` 的非測試程式裡(`db.ts` 的遷移除外)完全沒有出現。`mercenaries.mentor` 還有程式在讀,所以留著。
+- 舊版本的遷移(建立這些表的那些)沒有改;新資料庫會照順序建立再刪掉。本文件與 BALANCING 前面各節提到這些表與 `balance.chain` 的地方只留作紀錄。
+- **模擬工具**:`npm run pvp` 與 `npm run dungeons` 裡量連鎖的選項(`CHAIN` 環境變數、帶連鎖的組合)刪除。

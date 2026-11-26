@@ -50,7 +50,7 @@ export function Skills() {
           <span>氣力上限 <b>{data.maxSp}</b></span>
           <span>技能點 <b>{data.points.left}</b> / {data.points.total}</span>
         </div>
-        <p className="muted small">兵法影響<b>隊伍戰鬥</b>(關隘、戰場、勢力戰)。戰鬥開始時氣力是滿的,出招要花氣力,每次行動回復一點。依「戰術」決定什麼時候用哪一招;沒有合適的招式就普通攻擊。單挑(出征、擂台)不使用技能。</p>
+        <p className="muted small">兵法影響<b>隊伍戰鬥</b>(關隘、戰場)。戰鬥開始時氣力是滿的,出招要花氣力,每次行動回復一點。依「戰術」決定什麼時候用哪一招;沒有合適的招式就普通攻擊。單挑(出征、擂台)不使用技能。</p>
         {error && <div className="error">{error}</div>}
         {note && <div className="notice-travel">{note}</div>}
         <div className="tabs">

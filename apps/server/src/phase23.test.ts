@@ -120,7 +120,7 @@ describe('評定的規則(純函式)', () => {
     expect(councilCounts(by('dungeon'), e({ type: 'DungeonCompleted', dungeonId: 'cao_tomb' }))).toBe(true);
     expect(councilCounts(by('arena'), e({ type: 'ArenaWon' }))).toBe(true);
     expect(councilCounts(by('spar'), e({ type: 'SparDone', targetId: 'npc:a', won: false }))).toBe(true);
-    expect(councilCounts(by('intrigue'), e({ type: 'IntrigueDone' }))).toBe(true);
+    expect(councilMissionById.has('intrigue')).toBe(false);
     expect(councilCounts(by('war'), e({ type: 'WarFought', won: false }))).toBe(true);
     expect(new Set(councilMissions.map((m) => m.id)).size).toBe(councilMissions.length);
   });

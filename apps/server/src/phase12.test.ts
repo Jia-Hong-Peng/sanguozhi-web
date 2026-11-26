@@ -50,7 +50,6 @@ async function world(config: BalanceConfig = balance, npc = false): Promise<Worl
   return { built, clock, join, set };
 }
 
-const status = (p: Player) => p.call('GET', '/api/city');
 const nextCity = async (p: Player): Promise<string> => ((await p.call('GET', '/api/world')).json.cities as any[]).find((x) => x.hops === 1 && x.regions.length > 0).id;
 const ge400 = (n: number) => expect(n).toBeGreaterThanOrEqual(400);
 
@@ -61,6 +60,7 @@ describe('天下地圖:我在哪、我去過哪、我家在哪', () => {
     const a = await w.join('甲君');
     const v0 = (await a.call('GET', '/api/world')).json;
     expect(v0.home.id).toBe(v0.born.id);
+    expect(v0.home).not.toHaveProperty('restBonusPct');
     expect(v0.current.id).toBe(v0.home.id);
     ge400((await a.call('POST', '/api/world/home', {})).status); // 已經是家
 
@@ -127,23 +127,5 @@ describe('天下地圖:我在哪、我去過哪、我家在哪', () => {
     const city = (await a.call('GET', '/api/city')).json;
     expect(city.traffic.map((x: any) => x.who)).toEqual(['乙君']); // 乙從這座城出發
     expect(city.isHome).toBe(true);
-  });
-
-  it('在家靜養效果加成', async () => {
-    const w = await world();
-    const a = await w.join('甲君');
-    const lowHp = async () => {
-      await a.call('POST', '/api/city/activity', { kind: 'rest', hours: 4 });
-      w.clock.t += hoursMs(4);
-      w.set(a, { hp: 1, hp_updated_at: w.clock.t });
-      return (await a.call('POST', '/api/city/activity/claim', {})).json.reward;
-    };
-    const home = await lowHp();
-    expect(home.home).toBe(25);
-    await a.call('POST', '/api/world/travel', { cityId: await nextCity(a) });
-    w.clock.t += hoursMs(48);
-    const away = await lowHp();
-    expect(away.home).toBeUndefined();
-    expect(home.heal).toBeGreaterThan(away.heal);
   });
 });

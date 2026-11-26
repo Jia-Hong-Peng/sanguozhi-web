@@ -17,7 +17,6 @@
 import {
   addExp,
   bondGain,
-  encounterChance,
   computeRewards,
   createRng,
   expToNext,
@@ -25,7 +24,7 @@ import {
   hpPerHour,
   type BalanceConfig,
 } from '@sgz/core';
-import { balance as base, dungeons as dungeonDefs, encounters as encounterDefs, traits as traitDefs } from '@sgz/data';
+import { balance as base, dungeons as dungeonDefs, traits as traitDefs } from '@sgz/data';
 import { growth, mean, std, winStats } from './lib';
 
 const DAYS = Number(process.argv[2] ?? 60);
@@ -105,48 +104,39 @@ interface Result {
   breakdown: { exp: number; arena: number; dungeon: number; gov: number; story: number };
   /** 三國人生的里程碑:第幾天達到(沒達到是 null) */
   mile: Record<string, number | null>;
-  /** 累計:勝場、首領、通關關隘、名望、期望發現的可造之材 */
-  life: { wins: number; bosses: number; dungeons: number; fame: number; prospects: number };
+  /** 累計:勝場、首領、通關關隘、名望 */
+  life: { wins: number; bosses: number; dungeons: number; fame: number };
   /** 玉石收入(整段期間):關隘通關、關隘首次通關、每週試煉、簽到 */
   jade: { clear: number; first: number; trial: number; daily: number; firsts: number; spent: number; invite: number; crate: number };
-  /** 交情:各種情況下第幾天到相識、拜師與名師(第 2 階)、知交 */
+  /** 交情:各種情況下第幾天到相識、拜師(第 2 階)、知交 */
   bond: Record<string, Array<number | null>>;
 }
 
 // ---------------------------------------------------------------- 交情
-// 做法:每次上線和目標人物切磋一次(每個遊戲日最多 city.sparDailyMax 次),勝負各半;切磋後有機率遇到見聞(+交情)。
+// 做法:每次上線和目標人物切磋一次(每個遊戲日最多 city.sparDailyMax 次),勝負各半。
 // 用引擎的 bondGain 結算,所以每位人物每個遊戲日的上限、名望門檻都照實際規則。
-// 「加行程」是另外每個遊戲日在他所在的城做 4 小時行程(相識之後才有交情),行程結束時也有機率遇到見聞。
-// 「劇情任務」是他每 17 天發一個任務(+bonds.story,不受每日上限)。「旅行」是每個遊戲日抵達他所在的城一次:有 encounters.arrive 的機率遇到見聞,其中需要名將的見聞才加交情(用見聞資料裡抵達時的權重比例)。
-const BOND_TRACKS: Array<{ key: string; gate: number; activity: boolean; split: number; same?: boolean; story?: boolean; travel?: boolean }> = [
-  { key: '良才以下,只切磋', gate: 0, activity: false, split: 1 },
-  { key: '良才以下,切磋加行程', gate: 0, activity: true, split: 1 },
-  { key: '良才以下,同勢力(×' + base.bonds.sameFactionMult + '),只切磋', gate: 0, activity: false, split: 1, same: true },
-  { key: '良才以下,切磋加他發的劇情任務', gate: 0, activity: false, split: 1, story: true },
-  { key: '良才以下,只切磋,每個遊戲日旅行到他的城一次(抵達見聞)', gate: 0, activity: false, split: 1, travel: true },
-  { key: '良才以下,全部來源(同勢力、行程、劇情任務、抵達見聞)', gate: 0, activity: true, split: 1, same: true, story: true, travel: true },
-  { key: '英才(名望 ' + base.bonds.fameGate.A + '),只切磋', gate: base.bonds.fameGate.A, activity: false, split: 1 },
-  { key: '奇才(名望 ' + base.bonds.fameGate.S + '),只切磋', gate: base.bonds.fameGate.S, activity: false, split: 1 },
-  { key: '同時經營三位(良才以下),只切磋:三位都到', gate: 0, activity: false, split: 3 },
+// 「劇情任務」是他每 17 天發一個任務(+bonds.story,不受每日上限)。
+const BOND_TRACKS: Array<{ key: string; gate: number; split: number; same?: boolean; story?: boolean }> = [
+  { key: '良才以下,只切磋', gate: 0, split: 1 },
+  { key: '良才以下,同勢力(×' + base.bonds.sameFactionMult + '),只切磋', gate: 0, split: 1, same: true },
+  { key: '良才以下,切磋加他發的劇情任務', gate: 0, split: 1, story: true },
+  { key: '良才以下,全部來源(同勢力、劇情任務)', gate: 0, split: 1, same: true, story: true },
+  { key: '英才(名望 ' + base.bonds.fameGate.A + '),只切磋', gate: base.bonds.fameGate.A, split: 1 },
+  { key: '奇才(名望 ' + base.bonds.fameGate.S + '),只切磋', gate: base.bonds.fameGate.S, split: 1 },
+  { key: '同時經營三位(良才以下),只切磋:三位都到', gate: 0, split: 3 },
 ];
-const ACTIVITY_HOURS = 4;
-// 抵達時的見聞裡,需要名將(會加交情)的佔多少:照見聞資料的權重算
-const ARRIVE_POOL = encounterDefs.filter((d) => d.triggers.includes('arrive'));
-const ARRIVE_FIGURE_SHARE = ARRIVE_POOL.filter((d) => d.needFigure).reduce((a, d) => a + d.weight, 0) / Math.max(1, ARRIVE_POOL.reduce((a, d) => a + d.weight, 0));
 
-// ---------------------------------------------------------------- 三國人生的里程碑(拜師條件、特技槽、名望門檻、可造之材)
+// ---------------------------------------------------------------- 三國人生的里程碑(拜師條件、特技槽、名望門檻)
 // 簡化:名望只算出征勝(rewards.fameBase)、擂台勝(arena.fameBase)、關隘通關(10 + 5 × 第幾座,取前三座平均 15);
-// 首領只算關隘最後一關(野外首領沒有模擬,所以首領數是下限);參戰獲勝沒有模擬,所以可造之材也是下限。
+// 首領只算關隘最後一關(野外首領沒有模擬,所以首領數是下限)。
 const DUNGEON_FAME = 15;
 
-const MILES: Array<{ key: string; stat: 'wins' | 'bosses' | 'dungeons' | 'fame' | 'level' | 'prospects'; need: number }> = [
+const MILES: Array<{ key: string; stat: 'wins' | 'bosses' | 'dungeons' | 'fame' | 'level'; need: number }> = [
   { key: '第一個特技槽', stat: 'level', need: base.traits.slotLevels[0]! },
   { key: '第二個特技槽', stat: 'level', need: base.traits.slotLevels[1]! },
   ...traitDefs.filter((t) => t.teachable && t.need).map((t) => ({ key: `拜師:${t.name}`, stat: t.need!.stat, need: t.need!.count })),
   { key: '結交英才的名望', stat: 'fame' as const, need: base.bonds.fameGate.A },
   { key: '結交奇才的名望', stat: 'fame' as const, need: base.bonds.fameGate.S },
-  { key: '第 1 名可造之材(期望值)', stat: 'prospects' as const, need: 1 },
-  { key: '第 3 名可造之材(期望值)', stat: 'prospects' as const, need: 3 },
 ];
 
 function play(habit: Habit, style: (typeof STYLES)[number], seed: number): Result {
@@ -174,7 +164,7 @@ function play(habit: Habit, style: (typeof STYLES)[number], seed: number): Resul
     goldClinic: 0,
     breakdown: { exp: 0, arena: 0, dungeon: 0, gov: 0, story: 0 },
     mile: Object.fromEntries(MILES.map((m) => [m.key, null])),
-    life: { wins: 0, bosses: 0, dungeons: 0, fame: 0, prospects: 0 },
+    life: { wins: 0, bosses: 0, dungeons: 0, fame: 0 },
     bond: Object.fromEntries(BOND_TRACKS.map((t) => [t.key, [null, null, null]])),
     jade: { clear: 0, first: 0, trial: 0, daily: 0, firsts: 0, spent: 0, invite: 0, crate: 0 },
   };
@@ -242,19 +232,10 @@ function play(habit: Habit, style: (typeof STYLES)[number], seed: number): Resul
       if (sparsToday < cfg.city.sparDailyMax) {
         sparsToday++;
         const won = rng.chance(0.5);
-        const met = rng.chance(encounterChance('spar', 0, cfg));
-        const metAct = rng.chance(encounterChance('activity', ACTIVITY_HOURS, cfg));
-        const metArrive = sparsToday === 1 && rng.chance(encounterChance('arrive', 0, cfg) * ARRIVE_FIGURE_SHARE);
         for (const b of bonds) {
           if (life.fame < b.t.gate) continue;
           const f = b.figs[b.turn++ % b.figs.length]!;
           bondAdd(f, won ? cfg.bonds.sparWin : cfg.bonds.spar, gday, b.t.same);
-          if (met) bondAdd(f, cfg.bonds.encounter, gday, b.t.same);
-          if (b.t.travel && metArrive) bondAdd(f, cfg.bonds.encounter, gday, b.t.same);
-          if (b.t.activity && f.points >= cfg.bonds.tiers[0]! && sparsToday === 1) {
-            bondAdd(f, cfg.bonds.activityPerHour * ACTIVITY_HOURS, gday, b.t.same);
-            if (metAct) bondAdd(f, cfg.bonds.encounter, gday, b.t.same);
-          }
         }
       }
     }
@@ -353,7 +334,6 @@ function play(habit: Habit, style: (typeof STYLES)[number], seed: number): Resul
                 }
               }
               life.fame += DUNGEON_FAME;
-              life.prospects += cfg.prospects.find.dungeon + cfg.prospects.find.boss;
             }
           }
           if (ap < cfg.points.dungeonStageCost && ap >= 1 && style.share.exp === 0 && style.share.gov === 0) break;
@@ -474,15 +454,14 @@ console.log('\n=== 結論用的對照:每點行動力的產出 ===');
   };
   console.log(`里程碑(條件) | ${cols.map(({ st, h }) => `${st.name}·每天 ${h.sessions} 次`).join(' | ')}`);
   for (const m of MILES) {
-    const unit = { wins: '勝', bosses: '首領', dungeons: '關隘', fame: '名望', level: '級', prospects: '名' }[m.stat];
+    const unit = { wins: '勝', bosses: '首領', dungeons: '關隘', fame: '名望', level: '級' }[m.stat];
     console.log(`${m.key}(${m.need} ${unit}) | ${all.map((rs) => med(rs.map((r) => r.mile[m.key]!))).join(' | ')}`);
   }
   console.log(`每天平均:勝場 | ${all.map((rs) => (mean(rs.map((r) => r.life.wins)) / DAYS).toFixed(1)).join(' | ')}`);
   console.log(`每天平均:通關關隘 | ${all.map((rs) => (mean(rs.map((r) => r.life.dungeons)) / DAYS).toFixed(2)).join(' | ')}`);
   console.log(`每天平均:名望 | ${all.map((rs) => (mean(rs.map((r) => r.life.fame)) / DAYS).toFixed(1)).join(' | ')}`);
-  console.log(`每 30 天期望發現的可造之材 | ${all.map((rs) => ((mean(rs.map((r) => r.life.prospects)) / DAYS) * 30).toFixed(1)).join(' | ')}`);
   const B = cfg.bonds;
-  console.log(`\n=== 交情:第幾天到 相識(${B.tiers[0]})/ 可拜師與當名師(${B.tiers[1]})/ 知交(${B.tiers[2]})===`);
+  console.log(`\n=== 交情:第幾天到 相識(${B.tiers[0]})/ 可拜師(${B.tiers[1]})/ 知交(${B.tiers[2]})===`);
   console.log(`每次上線切磋一次(勝負各半);每位人物每個遊戲日最多 +${B.dailyCap}。理論最快:${Math.ceil(B.tiers[1]! / B.dailyCap)} 個遊戲日到第 2 階、${Math.ceil(B.tiers[2]! / B.dailyCap)} 個遊戲日到知交(一個遊戲日 = ${(24 / SPEED).toFixed(1)} 小時)。`);
   console.log(`情況 | ${cols.map(({ st, h }) => `${st.name}·每天 ${h.sessions} 次`).join(' | ')}`);
   for (const t of BOND_TRACKS) console.log(`${t.key} | ${all.map((rs) => [0, 1, 2].map((i) => med(rs.map((r) => r.bond[t.key]![i]!))).join(' / ')).join(' | ')}`);

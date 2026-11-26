@@ -11,7 +11,7 @@ function progress(f: BondEntry, max: number): number {
   return Math.max(0, Math.min(100, Math.round((f.points / max) * 100)));
 }
 
-/** 名將錄:我見過的歷史人物與交情。交情來自切磋、他發的劇情任務、在他所在的城做事、見聞。 */
+/** 名將錄:我見過的歷史人物與交情。交情來自拜訪、切磋、他發的劇情任務。 */
 export function Bonds() {
   const [data, setData] = useState<BondsView | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -64,17 +64,16 @@ export function Bonds() {
           <summary>交情怎麼來?有什麼用?</summary>
           <div>
         <p className="muted small" style={{ marginTop: 0 }}>
-          登門拜訪是最直接的方法(看下面「城裡的人物」)。另外,交情也來自你本來就在做的事:和他切磋(+{R.spar},贏了 +{R.sparWin})、完成他發的劇情任務(+{R.story})、
-          在他所在的城領取行程獎勵(每小時 +{R.activityPerHour},只算已相識且交情最高的一位)、見聞(+{R.encounter})。
+          登門拜訪是最直接的方法(看下面「城裡的人物」)。另外,交情也來自你本來就在做的事:和他切磋(+{R.spar},贏了 +{R.sparWin})、完成他發的劇情任務(+{R.story})。
           同一位人物每天最多 +{R.dailyCap}(劇情任務不受限);和他同勢力時 ×{R.sameFactionMult}。
         </p>
         <ul className="small">
           {R.tiers.map((t, i) => (
             <li key={t.name}>
               <b>{t.name}</b>(交情 {t.need}):
-              {i === 0 && `請教——在他所在的城閉關練武、或和他切磋,經驗 +${R.consultPct}%。`}
-              {i === 1 && '可以向他拜師,學他的招牌特技(獨門的除外);也可以請他當名師,替你帶出門生(在「部將」頁)。'}
-              {i === 2 && '門生更容易學到他的招牌特技,和他的門生之間也更容易連鎖。'}
+              {i === 0 && `請教——和他切磋,經驗 +${R.consultPct}%。`}
+              {i === 1 && '可以向他拜師,學他的招牌特技(獨門的除外)。'}
+              {i === 2 && '可以結義;闖關隘時可以請他助陣。'}
             </li>
           ))}
         </ul>
@@ -103,7 +102,6 @@ export function Bonds() {
                   {f.here && <span className="tag">同城</span>}
                   {f.status === 'gone' && <span className="tag">故交</span>}
                   {f.sameFaction && f.status === 'active' && <span className="tag boss">同勢力</span>}
-                  {f.pupils > 0 && <span className="tag">門生 {f.pupils}</span>}
                   {f.rel?.relationText && <span className="tag boss">{f.rel.relationText}</span>}
                   <div className="small muted">{f.roleName} · Lv.{f.level}</div>
                   {f.rel?.rival.can && <button className="btn" style={{ marginTop: 4 }} disabled={rel.busy} title="你在切磋裡敗給過他。立為宿敵之後可以找他對決。" onClick={() => void rel.declare(f)}>立為宿敵</button>}
@@ -151,7 +149,7 @@ function TraitPanel({ traits, busy, onEquip }: { traits: TraitsView; busy: boole
     <section className="panel">
       <h2 style={{ marginTop: 0 }}>我的招牌特技</h2>
       <p className="muted small">
-        特技是被動效果,只在隊伍戰鬥(關隘、參戰、勢力戰)生效,出征與擂台的單挑不算。交情到{traits.learnTierName}、並做到該特技的條件,就能在下面的人物表拜師;學會後永久保留,可以隨時換。
+        特技是被動效果,只在隊伍戰鬥(關隘、參戰)生效,出征與擂台的單挑不算。交情到{traits.learnTierName}、並做到該特技的條件,就能在下面的人物表拜師;學會後永久保留,可以隨時換。
       </p>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 12 }}>
         {traits.slots.map((s) => {

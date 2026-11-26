@@ -20,7 +20,6 @@ import { GuildService } from './guild';
 import { MailService } from './mail';
 import { NpcService } from './npc';
 import { ClassService } from './classes';
-import { GuildWarService } from './guildwar';
 import { CityLifeService } from './citylife';
 import { CitySocialService } from './citysocial';
 import { HistoryService } from './history';
@@ -28,19 +27,15 @@ import { StoryQuestService } from './storyquests';
 import { CareService } from './care';
 import { MeritService } from './merit';
 import { BondService } from './bonds';
-import { EncounterService } from './encounters';
 import { ChronicleService } from './chronicle';
 import { TraitService } from './traits';
 import { RelationService } from './relations';
 import { ApproachService } from './approaches';
-import { ProspectService } from './prospects';
 import { AssistService } from './assist';
 import { CouncilService } from './council';
 import { AmbitionService } from './ambition';
-import { IntrigueService } from './intrigue';
 import { StrategyService } from './strategy';
 import { WarService } from './war';
-import { MarketService } from './market';
 import { TradeGuard } from './trade';
 import { DailyService, JadeService, LeaderboardService } from './social';
 
@@ -55,8 +50,6 @@ export interface AppOptions {
   /** 對外開放時開啟:登入與註冊依來源 IP 限流。測試預設關閉。 */
   /** 開啟 NPC(江湖客)。伺服器入口預設開啟;測試預設關閉。 */
   npc?: boolean;
-  /** 開啟見聞(行程、切磋、抵達時的機率小事)。伺服器入口預設開啟;測試預設關閉,免得機率獎勵干擾其他測試的精確數值。 */
-  encounters?: boolean;
   /** 人物會不會主動來找玩家(來信、登門、求助)。測試預設關閉 */
   approaches?: boolean;
   authRateLimit?: { loginPerMinute: number; registerPerHour: number };
@@ -70,8 +63,6 @@ export interface BuiltApp {
   db: Db;
   /** 兵法與招牌特技:把玩家變成隊伍戰鬥單位(測試用) */
   classes: ClassService;
-  /** 拔擢(測試用) */
-  prospects: ProspectService;
   /** 人物主動來往(測試用:直接讓某位人物來找玩家) */
   approaches: ApproachService;
   close: () => Promise<void>;
@@ -89,15 +80,12 @@ export async function buildApp(opts: AppOptions): Promise<BuiltApp> {
   const mercSvc = new MercenaryService(game);
   const classSvc = new ClassService(game, mercSvc);
   const dungeonSvc = new DungeonService(game, mercSvc, classSvc);
-  const guildWar = new GuildWarService(game, classSvc);
   const forge = new ForgeService(game);
   const mail = new MailService(game);
   const guard = new TradeGuard(game);
   const strategy = new StrategyService(game);
   strategy.seed();
   const war = new WarService(game, strategy, mercSvc, classSvc);
-  const intrigue = new IntrigueService(game, strategy);
-  intrigue.seed();
   const history = new HistoryService(game);
   const story = new StoryQuestService(game);
   const care = new CareService(game, mercSvc);
@@ -111,19 +99,14 @@ export async function buildApp(opts: AppOptions): Promise<BuiltApp> {
   assistSvc.sworn = (c, f) => relations.isSworn(c, f);
   dungeonSvc.assist = assistSvc;
   classSvc.traits = traitSvc;
-  const prospectSvc = new ProspectService(game, bonds);
   const council = new CouncilService(game);
   const ambition = new AmbitionService(game);
   council.ambitionBonus = (id, kind) => ambition.councilBonus(id, kind);
-  classSvc.schools = prospectSvc;
-  const encounterSvc = new EncounterService(game, history, bonds, opts.encounters === true);
-  encounterSvc.prospects = prospectSvc;
-  const citySocial = new CitySocialService(game, history, bonds, encounterSvc);
-  const cityLife = new CityLifeService(game, strategy, citySocial, travel, history, story, bonds, encounterSvc, chronicle);
+  const citySocial = new CitySocialService(game, history, bonds);
+  const cityLife = new CityLifeService(game, strategy, citySocial, travel, history, story, bonds, chronicle);
   const npc = opts.npc ? new NpcService(game, mail, strategy, war) : null;
   npc?.seed();
   const auction = new AuctionService(game, mail, guard);
-  const market = new MarketService(game, mail, guard);
   const guild = new GuildService(game);
   const achieve = new AchievementService(game);
   const board = new LeaderboardService(game);
@@ -273,15 +256,6 @@ export async function buildApp(opts: AppOptions): Promise<BuiltApp> {
   app.get('/api/forge/refine/:itemId', async (req) => forge.refinePreview(charId(req), (req.params as { itemId: string }).itemId));
   app.post('/api/forge/refine', async (req) => forge.refine(charId(req), String(body(req).itemId ?? ''), idem(req)));
 
-  // ---- 郵箱
-  app.get('/api/market', async (req) => {
-    const q = req.query as Record<string, string>;
-    return market.browse(charId(req), q.kind, q.sort, Number(q.offset ?? 0));
-  });
-  app.get('/api/market/mine', async (req) => market.mine(charId(req)));
-  app.post('/api/market', async (req) => market.create(charId(req), String(body(req).kind ?? ''), Number(body(req).qty), Number(body(req).price), idem(req)));
-  app.post('/api/market/:id/buy', async (req) => market.buy(charId(req), (req.params as { id: string }).id, idem(req)));
-  app.post('/api/market/:id/cancel', async (req) => market.cancel(charId(req), (req.params as { id: string }).id, idem(req)));
   // ---- 天下:大地圖、勢力、內政、戰爭
   app.get('/api/map', async (req) => {
     const id = charId(req);
@@ -338,18 +312,11 @@ export async function buildApp(opts: AppOptions): Promise<BuiltApp> {
   app.post('/api/skills/respec', async (req) => classSvc.respec(charId(req), idem(req)));
   app.post('/api/skills/tactics', async (req) => classSvc.setTactics(charId(req), String(body(req).kind ?? ''), String(body(req).ownerId ?? ''), body(req).rules, idem(req)));
   app.post('/api/skills/tactics/reset', async (req) => classSvc.resetTactics(charId(req), String(body(req).kind ?? ''), String(body(req).ownerId ?? ''), idem(req)));
-  app.get('/api/guild/war', async (req) => guildWar.view(charId(req)));
-  app.post('/api/guild/war/team', async (req) => guildWar.setTeam(charId(req), Array.isArray(body(req).memberIds) ? (body(req).memberIds as unknown[]).map(String) : [], idem(req)));
-  app.post('/api/guild/war/challenge', async (req) => guildWar.challenge(charId(req), String(body(req).guildId ?? ''), idem(req)));
-  app.get('/api/guild/wars/:id', async (req) => guildWar.report(charId(req), (req.params as { id: string }).id));
   app.get('/api/city', async (req) => cityLife.view(charId(req)));
   app.get('/api/city/care', async (req) => care.view(charId(req)));
   app.post('/api/city/care/clinic', async (req) => care.clinic(charId(req), Number(body(req).pct), idem(req)));
   app.post('/api/city/care/party', async (req) => care.clinicParty(charId(req), Number(body(req).pct), idem(req)));
   app.post('/api/city/care/inn', async (req) => care.inn(charId(req), idem(req)));
-  app.post('/api/city/activity', async (req) => cityLife.start(charId(req), String(body(req).kind ?? ''), Number(body(req).hours), idem(req)));
-  app.post('/api/city/activity/claim', async (req) => cityLife.claim(charId(req), idem(req)));
-  app.post('/api/city/activity/cancel', async (req) => cityLife.cancel(charId(req), idem(req)));
   app.post('/api/city/chat', async (req) => {
     citySocial.say(charId(req), String(body(req).text ?? ''), idem(req));
     return cityLife.view(charId(req));
@@ -387,10 +354,9 @@ export async function buildApp(opts: AppOptions): Promise<BuiltApp> {
   });
   const bondsView = (id: string) => {
     const v = bonds.list(id);
-    const pupils = prospectSvc.pupilCounts(id);
     const rel = relations.view(id, v.figures.map((f) => f.id));
     const { figures: perFigure, ...relRest } = rel;
-    return { ...v, figures: v.figures.map((f) => ({ ...f, trait: traitSvc.ofFigure(id, f.id), pupils: pupils.get(f.id) ?? 0, rel: perFigure[f.id] ?? null })), traits: traitSvc.view(id), relations: relRest, approaches: approachSvc.view(id) };
+    return { ...v, figures: v.figures.map((f) => ({ ...f, trait: traitSvc.ofFigure(id, f.id), rel: perFigure[f.id] ?? null })), traits: traitSvc.view(id), relations: relRest, approaches: approachSvc.view(id) };
   };
   // 人物主動來往:回應一件事、把結果標成看過
   app.post('/api/approaches/:id/choose', async (req) => {
@@ -438,11 +404,6 @@ export async function buildApp(opts: AppOptions): Promise<BuiltApp> {
     if (ah) add('ambition', ah.text, '#/ambition');
     const ch = council.hint(id);
     if (ch) add('council', ch.text, '#/council');
-    const pros = prospectSvc.view(id);
-    const ready = pros.prospects.filter((x) => x.status === 'training' && x.ready);
-    if (ready.length > 0) add('prospect_ready', `門生「${ready[0]!.name}」學成了,可以出師。`, '#/mercenaries');
-    const waiting = pros.prospects.filter((x) => x.status === 'found');
-    if (waiting.length > 0 && !pros.prospects.some((x) => x.status === 'training')) add('prospect_found', `有 ${waiting.length} 名可造之材還沒開始培養。`, '#/mercenaries');
     const sq = story.list(id).quests.filter((q) => q.state === 'ready');
     if (sq.length > 0) add('story_ready', `劇情任務「${sq[0]!.title}」可以回報領獎。`, '#/story');
     const ap = approachSvc.pending(id);
@@ -471,17 +432,6 @@ export async function buildApp(opts: AppOptions): Promise<BuiltApp> {
     return out.slice(0, HINT_MAX);
   };
   app.get('/api/hints', async (req) => ({ hints: hintsFor(charId(req)) }));
-  app.get('/api/prospects', async (req) => prospectSvc.view(charId(req)));
-  app.post('/api/prospects/:id/train', async (req) => {
-    const b = body(req);
-    const mentor = b.mentorId === null || b.mentorId === undefined || b.mentorId === '' ? null : String(b.mentorId);
-    return prospectSvc.train(charId(req), (req.params as { id: string }).id, String(b.role ?? ''), mentor, idem(req));
-  });
-  app.post('/api/prospects/:id/finish', async (req) => {
-    const r = prospectSvc.finish(charId(req), (req.params as { id: string }).id, idem(req));
-    return { ...r, mercenaries: mercSvc.list(charId(req)) };
-  });
-  app.post('/api/prospects/:id/dismiss', async (req) => prospectSvc.dismiss(charId(req), (req.params as { id: string }).id, idem(req)));
   app.post('/api/traits/learn', async (req) => {
     const r = traitSvc.learn(charId(req), String(body(req).figureId ?? ''), idem(req));
     return { ...r, bonds: bondsView(charId(req)) };
@@ -491,10 +441,6 @@ export async function buildApp(opts: AppOptions): Promise<BuiltApp> {
     traitSvc.equip(charId(req), Number(b.slot), b.traitId === null || b.traitId === undefined || b.traitId === '' ? null : String(b.traitId), idem(req));
     return { bonds: bondsView(charId(req)) };
   });
-  app.get('/api/intrigue', async (req) => intrigue.view(charId(req)));
-  app.post('/api/intrigue/intel', async (req) => intrigue.intel(charId(req), String(body(req).cityId ?? ''), idem(req)));
-  app.post('/api/intrigue/scheme', async (req) => intrigue.scheme(charId(req), String(body(req).kind ?? ''), String(body(req).cityId ?? ''), idem(req)));
-  app.post('/api/intrigue/poach', async (req) => intrigue.poach(charId(req), String(body(req).officerId ?? ''), idem(req)));
   app.get('/api/feed', async (req) => {
     charId(req);
     return game.recentFeed(Number((req.query as Record<string, string>).limit ?? 12));
@@ -579,7 +525,7 @@ export async function buildApp(opts: AppOptions): Promise<BuiltApp> {
     game,
     db,
     classes: classSvc,
-    prospects: prospectSvc, approaches: approachSvc,
+    approaches: approachSvc,
     close: async () => {
       await app.close();
       db.close();

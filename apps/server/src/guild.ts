@@ -44,7 +44,6 @@ export class GuildService {
   }
 
   private dropFromGuild(guildId: string, characterId: string): void {
-    this.g.db.prepare('DELETE FROM guild_war_team WHERE guild_id = ? AND character_id = ?').run(guildId, characterId);
     this.g.db.prepare('DELETE FROM guild_members WHERE character_id = ?').run(characterId);
   }
 
@@ -210,7 +209,6 @@ export class GuildService {
         if (this.count(m.guild_id) > 1) throw new GameError('LEADER_CANT_LEAVE', '隊長要先把隊長讓給別人,或解散小隊');
         this.removeGuild(m.guild_id);
       } else {
-        this.g.db.prepare('DELETE FROM guild_war_team WHERE character_id = ?').run(characterId);
         this.g.db.prepare('DELETE FROM guild_members WHERE character_id = ?').run(characterId);
       }
       return { ok: true };
@@ -220,8 +218,6 @@ export class GuildService {
 
   private removeGuild(guildId: string): void {
     this.g.db.prepare('DELETE FROM guild_messages WHERE guild_id = ?').run(guildId);
-    this.g.db.prepare('DELETE FROM guild_war_team WHERE guild_id = ?').run(guildId);
-    this.g.db.prepare('DELETE FROM guild_wars WHERE attacker = ? OR defender = ?').run(guildId, guildId);
     this.g.db.prepare('DELETE FROM guild_members WHERE guild_id = ?').run(guildId);
     this.g.db.prepare('DELETE FROM guilds WHERE id = ?').run(guildId);
   }
@@ -246,7 +242,6 @@ export class GuildService {
       if (!t || t.guild_id !== me.guild_id) throw new GameError('NOT_FOUND', '找不到這名成員', 404);
       if (targetId === characterId) throw new GameError('BAD_TARGET', '不能踢自己');
       if (t.role === 'leader' || (t.role === 'officer' && me.role !== 'leader')) throw new GameError('FORBIDDEN', '權限不足', 403);
-      this.g.db.prepare('DELETE FROM guild_war_team WHERE character_id = ?').run(targetId);
       this.g.db.prepare('DELETE FROM guild_members WHERE character_id = ?').run(targetId);
       return { ok: true };
     });

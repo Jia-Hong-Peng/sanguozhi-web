@@ -39,7 +39,6 @@ export class AmbitionService {
       bonds: one('SELECT COUNT(*) AS n FROM bonds WHERE character_id = ? AND points >= ?', characterId, T[0]!),
       close_bonds: one('SELECT COUNT(*) AS n FROM bonds WHERE character_id = ? AND points >= ?', characterId, T[2]!),
       traits: one('SELECT COUNT(*) AS n FROM character_traits WHERE character_id = ?', characterId),
-      pupils: one('SELECT COUNT(*) AS n FROM mercenaries WHERE character_id = ? AND mentor IS NOT NULL', characterId),
       mercs: one('SELECT COUNT(*) AS n FROM mercenaries WHERE character_id = ?', characterId),
       war_fights: one('SELECT COALESCE(SUM(fights), 0) AS n FROM war_fights WHERE character_id = ?', characterId),
       // 出生的那座城也算一座

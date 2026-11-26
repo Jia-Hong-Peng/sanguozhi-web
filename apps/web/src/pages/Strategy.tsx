@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { PRIORITIES, PRIORITY_NAMES, type TargetPriority } from '@sgz/core';
 import { api, type CharacterView } from '../api';
 import type { MercsView, PartyBattleView } from '../api3';
-import type { HallView, IntrigueView, WarsView, WarView } from '../api5';
+import type { HallView, WarsView, WarView } from '../api5';
 import { Scene } from '../components/Art';
 import { formatDuration, useAction, useGame, useTick } from '../game';
 
@@ -72,7 +72,7 @@ export function Hall() {
       <section className="panel">
         <div className="row" style={{ marginTop: 0 }}>
           <GovBar gov={data.gov} at={at} serverTime={data.serverTime} />
-          <span className="muted small">內政、謀略與參戰都花行動力。</span>
+          <span className="muted small">內政與參戰都花行動力。</span>
         </div>
         {error && <div className="error">{error}</div>}
         {note && <div className="notice-travel">{note}</div>}
@@ -290,88 +290,6 @@ export function WarRoom() {
             </li>
           ))}
         </ul>
-      </section>
-    </div>
-  );
-}
-
-/* ───────── 謀略與挖角 ───────── */
-export function Intrigue() {
-  const { setChar } = useGame();
-  const { data, setData, err, load, at } = useLoad<IntrigueView>('/api/intrigue');
-  const { run, busy, error } = useAction();
-  const [note, setNote] = useState<string | null>(null);
-  useTick();
-
-  const act = async (url: string, body: unknown, msg: (o: any) => string) => {
-    const r = await run(() => api<{ outcome?: any; view: IntrigueView; character: CharacterView }>('POST', url, body));
-    if (r) {
-      setData(r.view);
-      setChar(r.character);
-      setNote(msg(r.outcome));
-    }
-  };
-
-  if (err) return <Fail err={err} load={() => void load()} />;
-  if (!data) return <div className="panel muted loading">讀取中…</div>;
-  const now = data.serverTime + (Date.now() - at);
-
-  return (
-    <div>
-      <Scene kind="tavern" title="謀略" />
-      <section className="panel">
-        <div className="row" style={{ marginTop: 0 }}>
-          <GovBar gov={data.gov} at={at} serverTime={data.serverTime} />
-          <span className="muted small">謀略每次花 {data.points} 點與 {data.gold.toLocaleString()} 金幣;失手會受傷。成功得到貢獻。</span>
-        </div>
-        {error && <div className="error">{error}</div>}
-        {note && <div className="notice-travel">{note}</div>}
-
-        <h3>對敵城施展謀略</h3>
-        {!data.member && <div className="muted">要先到官府仕官才能用謀略。</div>}
-        {data.targets.length === 0 && <div className="muted">你所在與相鄰的城都是自己人的,沒有可以下手的目標。</div>}
-        <table className="table">
-          <tbody>
-            {data.targets.map((t) => (
-              <tr key={t.id}>
-                <td><b>{t.name}</b><div className="small muted">{t.faction} · 成功率約 {t.chance}%</div></td>
-                <td>
-                  <div className="row" style={{ margin: 0 }}>
-                    {data.kinds.map((k) => {
-                      const cd = t.cooldowns[k.id];
-                      const wait = cd ? cd - now : 0;
-                      return (
-                        <button key={k.id} className="btn" title={k.hint} disabled={busy || !data.member || data.gov.current < data.points || wait > 0}
-                          onClick={() => void act('/api/intrigue/scheme', { kind: k.id, cityId: t.id }, (o) => (o.success ? `${o.target}:${k.name}成功!` : `${o.target}:${k.name}失手,被守軍抓住,吃了點苦頭。`))}>
-                          {k.name}{wait > 0 ? `(${formatDuration(wait)})` : ''}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        <div className="muted small">{data.kinds.map((k) => `${k.name}:${k.hint}`).join(' ')}</div>
-
-        <h3>這座城的人才(挖角)</h3>
-        {data.officers.length === 0 && <div className="muted">這座城現在沒有可以延攬的武將。去別的城看看。</div>}
-        <table className="table">
-          <tbody>
-            {data.officers.map((o) => (
-              <tr key={o.id}>
-                <td><b>{o.name}</b> <span className="tag">{o.roleName}</span> <span className="tag">資質 {o.gradeName}</span> <span className="muted">Lv.{o.level}</span><div className="small muted">{o.note}</div></td>
-                <td className="small">禮金 {o.cost.toLocaleString()} · 成功率約 {o.chance}%<div className="muted">失敗退回一半禮金。加入時等級最高到你的等級({o.joinLevel})。</div></td>
-                <td>
-                  <button className="btn primary" disabled={busy || data.gov.current < 2} onClick={() => void act('/api/intrigue/poach', { officerId: o.id }, (r) => (r.success ? `${r.name}答應加入你的麾下!` : `${r.name}婉拒了你,損失 ${r.lost.toLocaleString()} 金幣。`))}>
-                    延攬(2 點)
-                  </button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
       </section>
     </div>
   );

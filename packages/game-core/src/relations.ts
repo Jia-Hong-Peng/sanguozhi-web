@@ -10,7 +10,7 @@ export const VISIT_KINDS = ['chat', 'learn', 'gift'] as const;
 export type VisitKind = (typeof VISIT_KINDS)[number];
 export const VISIT_KIND_NAMES: Record<VisitKind, string> = { chat: '敘談', learn: '請益', gift: '贈禮' };
 
-/** 人物的定位對應到他能指點的屬性(請益的領悟、結義的信物、了結宿怨的長進都用這個)。 */
+/** 人物的定位對應到他能指點的屬性(請益時他教你哪一路的東西)。 */
 export const ROLE_ATTR: Record<Role, Attr> = { dps: 'str', tank: 'con', healer: 'cha', support: 'int' };
 
 /** 這次拜訪增加多少交情(不受每日上限限制,但一位人物一天只能拜訪一次)。 */
@@ -27,12 +27,6 @@ export function visitGiftCost(goldPerFight: number, cfg: BalanceConfig): number 
 export function visitLearnExp(expToNext: number, tier: number, cfg: BalanceConfig): number {
   const V = cfg.relations.visit;
   return Math.max(1, Math.round(expToNext * V.learnExpPct * (1 + V.learnTierBonus * Math.max(0, tier))));
-}
-
-/** 請益時「領悟」(屬性歷練 +1)的機率:交情到相熟才有。 */
-export function visitInsightChance(tier: number, cfg: BalanceConfig): number {
-  const t = cfg.relations.visit.insight;
-  return t[Math.min(t.length - 1, Math.max(0, tier))] ?? 0;
 }
 
 /** 結義的對象是兄姊還是弟妹:他的等級不低於你就是兄姊。 */

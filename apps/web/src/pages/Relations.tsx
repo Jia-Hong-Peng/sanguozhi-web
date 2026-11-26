@@ -7,7 +7,7 @@ import { formatDuration, useGame } from '../game';
 /** 人物事件做完之後要顯示的一幕。 */
 export type RelationScene =
   | { kind: 'visit'; v: VisitResult }
-  | { kind: 'sworn'; name: string; title: string; text: string; gold: number; growth: { attrName: string; points: number } | null }
+  | { kind: 'sworn'; name: string; title: string; text: string; gold: number }
   | { kind: 'rival'; name: string; text: string }
   | { kind: 'abandon'; name: string; fame: number }
   | { kind: 'error'; text: string };
@@ -25,7 +25,6 @@ export function SceneBox({ scene, onClose }: { scene: RelationScene; onClose: ()
             {scene.v.bond > 0 ? <span className="chip-reward">交情 +{scene.v.bond}</span> : <span className="chip-reward">交情已滿</span>}
             {scene.v.exp > 0 && <span className="chip-reward"><Icon kind="exp" />經驗 +{scene.v.exp}</span>}
             {scene.v.gold > 0 && <span className="chip-reward"><Icon kind="spend" />金幣 −{scene.v.gold.toLocaleString()}</span>}
-            {scene.v.insight && <span className="chip-reward up">領悟:{scene.v.insight}歷練 +1</span>}
             {scene.v.tierUp && <span className="chip-reward up">你們成了{scene.v.tierUp}</span>}
           </div>
         </>
@@ -36,7 +35,7 @@ export function SceneBox({ scene, onClose }: { scene: RelationScene; onClose: ()
           <div>
             <div className="result-text">與{scene.name}結義</div>
             <p className="story-line">{scene.text}</p>
-            <div className="small">祭禮花了 {scene.gold.toLocaleString()} 金幣{scene.growth && `;互贈信物,${scene.growth.attrName}歷練 +${scene.growth.points}`}。</div>
+            <div className="small">祭禮花了 {scene.gold.toLocaleString()} 金幣。</div>
           </div>
         </div>
       )}
@@ -80,7 +79,7 @@ export function RelationPanel({ rel, now, busy, onDuel, onAbandon }: { rel: Rela
           <details className="rules">
             <summary>結義有什麼用?</summary>
             <div className="small muted">
-              祭禮要 {S.cost.toLocaleString()} 金幣。結義時互贈信物,得到他那一路的屬性歷練 +{S.growth};之後拜訪他不花行動力;
+              祭禮要 {S.cost.toLocaleString()} 金幣。之後拜訪他不花行動力;
               請他助陣之後 {S.assistCooldownDays} 天就能再請(一般是 {S.normalAssistDays} 天)。他離世時會留一份遺贈給你。最多結義 {S.max} 位,結了就不能反悔。
             </div>
           </details>
@@ -123,7 +122,7 @@ export function RelationPanel({ rel, now, busy, onDuel, onAbandon }: { rel: Rela
             <div className="small muted">
               同時只能有一位宿敵。到他所在的城可以對決,一個遊戲日一次,花行動力 {R.ap} 點;對手的強度和切磋一樣,經驗是切磋的 {R.expMult} 倍。
               對手通常比你強不少,一開始會輸:每輸一場,之後對決你的生命與傷害 +{R.resolvePct}%(最多 +{R.resolveMaxPct}%),一直留到這段恩怨結束。
-              贏滿 {R.need} 場就了結:名望 +{R.settle.fame}、玉石 +{R.settle.jade}、他那一路的屬性歷練 +{R.settle.growth}、交情 +{R.settle.bond},從此是好敵手。
+              贏滿 {R.need} 場就了結:名望 +{R.settle.fame}、玉石 +{R.settle.jade}、交情 +{R.settle.bond},從此是好敵手。
               也可以認輸,但要賠名望。了結或認輸之後隔 {R.cooldownDays} 個遊戲日才能再立宿敵。
             </div>
           </details>
@@ -184,7 +183,6 @@ export function HerePanel({ data, busy, onVisit, onSwear }: { data: BondsView; b
       </div>
       <div className="small muted">
         {V.kinds.map((k) => `${k.name}(交情 +${k.bond}):${k.text}`).join(' ')}
-        {' '}請益的領悟機率:相熟 {data.relations.rules.insightPct[2]}%、知交 {data.relations.rules.insightPct[3]}%。
       </div>
     </section>
   );
@@ -218,8 +216,8 @@ export function useRelationActions(setData: (v: BondsView) => void) {
     setScene,
     visit: (f: BondEntry, kind: string) => call<{ visit: VisitResult; bonds: BondsView; character: CharacterView }>('/api/relations/visit', { figureId: f.id, kind }, (r) => ({ kind: 'visit', v: r.visit })),
     swear: (f: BondEntry) =>
-      call<{ sworn: { figureName: string; title: string; text: string; gold: number; growth: { attrName: string; points: number } | null }; bonds: BondsView; character: CharacterView }>(
-        '/api/relations/swear', { figureId: f.id }, (r) => ({ kind: 'sworn', name: r.sworn.figureName, title: r.sworn.title, text: r.sworn.text, gold: r.sworn.gold, growth: r.sworn.growth })),
+      call<{ sworn: { figureName: string; title: string; text: string; gold: number }; bonds: BondsView; character: CharacterView }>(
+        '/api/relations/swear', { figureId: f.id }, (r) => ({ kind: 'sworn', name: r.sworn.figureName, title: r.sworn.title, text: r.sworn.text, gold: r.sworn.gold })),
     declare: (f: BondEntry) => call<{ declared: { figureName: string; text: string }; bonds: BondsView }>('/api/relations/rival', { figureId: f.id }, (r) => ({ kind: 'rival', name: r.declared.figureName, text: r.declared.text })),
     abandon: () => call<{ abandoned: { figureName: string; fame: number }; bonds: BondsView; character: CharacterView }>('/api/relations/abandon', {}, (r) => ({ kind: 'abandon', name: r.abandoned.figureName, fame: r.abandoned.fame })),
     // 對決打完直接進戰報(不先跳提示,免得洩漏勝負);戰後的對話在戰報最後

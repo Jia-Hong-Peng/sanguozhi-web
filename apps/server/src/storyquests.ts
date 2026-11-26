@@ -45,7 +45,6 @@ export class StoryQuestService {
       case 'boss': return `擊敗${enemyName(q.target)}`;
       case 'win': return `贏得 ${n} 場戰鬥`;
       case 'dungeon': return q.target === 'any' ? `通關關隘 ${n} 次` : `通關${dungeons.find((d) => d.id === q.target)?.name ?? q.target}`;
-      case 'intrigue': return '施展 1 次謀略(要先仕官)';
       case 'gov': return `下 ${n} 次內政指令(要先仕官)`;
       case 'spar': return `與${figureById.get(q.target)?.name ?? q.target}切磋 ${n} 次`;
       case 'reach': return `抵達${cityName(q.target)}`;

@@ -4,7 +4,6 @@ import { npcs } from '@sgz/data';
 import { GameError } from './errors';
 import type { Game } from './game';
 import type { BondService } from './bonds';
-import type { EncounterService } from './encounters';
 import type { HistoryService } from './history';
 
 type Row = Record<string, any>;
@@ -17,7 +16,7 @@ const realMs = (minutes: number, speed: number) => (minutes * 60_000) / Math.max
 /**
  * 同城互動:聊天、結伴、切磋。
  *  - 聊天:每座城一個聊天室,只有人在那座城(沒在旅途中)才能說話,也只讀得到那座城的話;
- *  - 結伴:兩位同城的玩家互相同意;伴侶在同一座城時,行程獎勵加成;
+ *  - 結伴:兩位同城的玩家互相同意(只是一個關係,沒有加成);
  *  - 切磋:和同城的玩家或江湖客友好比試,雙方生命都不受損,只有發起者得到一點經驗(有冷卻與每日上限)。
  */
 export class CitySocialService {
@@ -25,7 +24,6 @@ export class CitySocialService {
     private readonly g: Game,
     private readonly hist?: HistoryService,
     private readonly bonds?: BondService,
-    private readonly enc?: EncounterService,
   ) {}
 
   // ------------------------------------------------------------ 共用
@@ -76,13 +74,6 @@ export class CitySocialService {
     return ((this.g.db.prepare('SELECT partner_id FROM companions WHERE character_id = ?').get(characterId) as Row | undefined)?.partner_id as string | undefined) ?? null;
   }
 
-  /** 伴侶與我在同一座城(都沒在旅途中)時的行程獎勵加成。 */
-  companionBonus(characterId: string, cityId: string): number {
-    const p = this.partnerOf(characterId);
-    if (!p) return 0;
-    return this.locationOf(p) === cityId ? this.g.cfg.city.companionBonus : 0;
-  }
-
   private inviteTtl(): number {
     return realMs(this.g.cfg.city.inviteMinutes, this.g.cfg.gameSpeed);
   }
@@ -102,7 +93,7 @@ export class CitySocialService {
       .prepare('SELECT i.from_id, i.created_at, c.name, c.level FROM companion_invites i JOIN characters c ON c.id = i.from_id WHERE i.to_id = ? AND i.created_at > ? ORDER BY i.created_at DESC')
       .all(characterId, now - ttl) as Row[]).map((x) => ({ fromId: x.from_id as string, name: x.name as string, level: x.level as number, at: x.created_at as number }));
     const sent = (this.g.db.prepare('SELECT to_id FROM companion_invites WHERE from_id = ? AND created_at > ?').all(characterId, now - ttl) as Row[]).map((x) => x.to_id as string);
-    return { partner, incoming, sent, bonusPct: Math.round(this.g.cfg.city.companionBonus * 100) };
+    return { partner, incoming, sent };
   }
 
   invite(characterId: string, targetId: string, key?: string) {
@@ -284,10 +275,9 @@ export class CitySocialService {
         .run(bid, characterId, `spar:${bId ?? bName}`, opp.level, seed, won ? 1 : 0, JSON.stringify(report), JSON.stringify({ exp, gold: 0, fame: 0, item: null, levelsGained: g.levelsGained, newLevel: g.level }), now);
       this.g.db.prepare('INSERT INTO spars (id, a_id, b_id, b_name, a_won, battle_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)').run(id, characterId, bId, bName, won ? 1 : 0, bid, now);
       this.g.events.emit({ type: 'SparDone', characterId, targetId: target, won });
-      const encounter = this.enc ? this.enc.roll(characterId, 'spar', cityId, bid, { figureId: figId ?? undefined }) : null;
-      return { bid, encounter, consult: consult > 0 };
+      return { bid, consult: consult > 0 };
     });
-    return { battleId: done.bid, battle: this.g.getBattle(characterId, done.bid), encounter: done.encounter, consult: done.consult };
+    return { battleId: done.bid, battle: this.g.getBattle(characterId, done.bid), consult: done.consult };
   }
 }
 

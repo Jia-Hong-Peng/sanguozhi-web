@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { balance } from '@sgz/data';
-import { ROLE_ATTR, rivalAbandonFame, rivalResolve, swornTitle, visitBond, visitGiftCost, visitInsightChance, visitLearnExp } from './relations';
+import { ROLE_ATTR, rivalAbandonFame, rivalResolve, swornTitle, visitBond, visitGiftCost, visitLearnExp } from './relations';
 
 const cfg = balance;
 const R = cfg.relations;
@@ -13,14 +13,9 @@ describe('人物事件的算式', () => {
     expect(visitGiftCost(0, cfg)).toBe(1);
   });
 
-  it('請益:交情越深經驗越多;相熟以上才有機會領悟', () => {
+  it('請益:交情越深經驗越多', () => {
     expect(visitLearnExp(1000, 0, cfg)).toBe(Math.round(1000 * R.visit.learnExpPct));
     expect(visitLearnExp(1000, 3, cfg)).toBeGreaterThan(visitLearnExp(1000, 1, cfg));
-    expect(visitInsightChance(0, cfg)).toBe(0);
-    expect(visitInsightChance(1, cfg)).toBe(0);
-    expect(visitInsightChance(2, cfg)).toBeGreaterThan(0);
-    expect(visitInsightChance(3, cfg)).toBeGreaterThan(visitInsightChance(2, cfg));
-    expect(visitInsightChance(9, cfg)).toBe(visitInsightChance(3, cfg));
   });
 
   it('結義的稱呼看對方的性別與長幼', () => {

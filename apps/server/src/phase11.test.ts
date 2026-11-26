@@ -95,7 +95,7 @@ describe('同城互動:聊天、結伴、切磋', () => {
     expect((await status(a)).json.chat.length).toBe(balance.city.chatShow);
   });
 
-  it('結伴:邀請、接受、一人一位伴侶;同城時行程獎勵加成,分開就沒有', async () => {
+  it('結伴:邀請、接受、一人一位伴侶;看得出是否同城;沒有加成;可以解除', async () => {
     const w = await world();
     const a = await w.join('甲君');
     const b = await w.join('乙君');
@@ -108,23 +108,15 @@ describe('同城互動:聊天、結伴、切磋', () => {
     ge400((await a.call('POST', '/api/city/companion/invite', { targetId: c.id })).status);
     ge400((await c.call('POST', '/api/city/companion/invite', { targetId: a.id })).status);
 
-    await a.call('POST', '/api/city/activity', { kind: 'trade', hours: 4 });
-    await c.call('POST', '/api/city/activity', { kind: 'trade', hours: 4 });
-    w.clock.t += hoursMs(4);
-    const withP = (await a.call('POST', '/api/city/activity/claim', {})).json.reward;
-    const solo = (await c.call('POST', '/api/city/activity/claim', {})).json.reward;
-    expect(withP.companion).toBe(20);
-    expect(withP.gold).toBeGreaterThan(solo.gold);
-    expect(solo.companion).toBeUndefined();
+    const together = (await status(a)).json.companion.partner;
+    expect(together.together).toBe(true);
+    // 結伴不再有任何加成
+    expect((await status(a)).json.companion).not.toHaveProperty('bonusPct');
 
     const dest = await nextCity(b);
     await b.call('POST', '/api/world/travel', { cityId: dest });
-    await a.call('POST', '/api/city/activity', { kind: 'trade', hours: 4 });
     w.clock.t += hoursMs(1);
     expect((await status(a)).json.companion.partner.together).toBe(false);
-    w.clock.t += hoursMs(3);
-    const apart = (await a.call('POST', '/api/city/activity/claim', {})).json.reward;
-    expect(apart.companion).toBeUndefined();
 
     expect((await a.call('POST', '/api/city/companion/dissolve', {})).status).toBe(200);
     expect((await status(b)).json.companion.partner).toBeNull();

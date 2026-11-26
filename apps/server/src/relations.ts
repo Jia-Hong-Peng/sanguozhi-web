@@ -1,8 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import {
-  ATTR_NAMES,
   BOND_TIER_NAMES,
-  ROLE_ATTR,
   VISIT_KINDS,
   VISIT_KIND_NAMES,
   buildPlayerCombatant,
@@ -17,7 +15,6 @@ import {
   swornTitle,
   visitBond,
   visitGiftCost,
-  visitInsightChance,
   visitLearnExp,
   type Combatant,
   type VisitKind,
@@ -31,7 +28,6 @@ import {
   SWORN_OATHS,
   VISIT_CHAT,
   VISIT_GIFT,
-  VISIT_INSIGHT,
   VISIT_KIND_TEXT,
   VISIT_LEARN,
   VISIT_OPENINGS,
@@ -64,7 +60,6 @@ export interface VisitResult {
   tierUp: string | null;
   exp: number;
   gold: number;
-  insight: string | null;
 }
 
 /**
@@ -115,21 +110,6 @@ export class RelationService {
     return out;
   }
 
-  /** 屬性歷練 +n(和評定的歷練共用上限)。回傳實際增加的量。 */
-  private grow(characterId: string, d: FigureDef, n: number): number {
-    const attr = ROLE_ATTR[d.role];
-    const cap = this.g.cfg.council.growthCap;
-    const before = this.g.growthOf(this.g.loadChar(characterId))[attr];
-    const after = Math.min(cap, before + n);
-    if (after <= before) return 0;
-    this.g.db.prepare(`UPDATE characters SET g_${attr} = ? WHERE id = ?`).run(after, characterId);
-    return after - before;
-  }
-
-  private attrName(d: FigureDef): string {
-    return ATTR_NAMES[ROLE_ATTR[d.role]];
-  }
-
   // ------------------------------------------------------------ 拜訪
 
   private visitsToday(characterId: string): string[] {
@@ -166,7 +146,6 @@ export class RelationService {
 
       const lines: string[] = [this.fill(rng.pick(VISIT_OPENINGS[st.tier]!), d, me.name, cityId)];
       let exp = 0;
-      let insight: string | null = null;
       if (kind === 'chat') {
         lines.push(this.fill(rng.pick(VISIT_CHAT), d, me.name, cityId, { line: rng.pick(d.lines) }));
         const next = nextEvent(this.g.date());
@@ -175,10 +154,6 @@ export class RelationService {
         lines.push(this.fill(rng.pick(VISIT_LEARN[d.role]), d, me.name, cityId));
         exp = visitLearnExp(expToNext(me.level, cfg), st.tier, cfg);
         this.g.award(characterId, { exp });
-        if (rng.chance(visitInsightChance(st.tier, cfg)) && this.grow(characterId, d, 1) > 0) {
-          insight = this.attrName(d);
-          lines.push(VISIT_INSIGHT);
-        }
       } else {
         lines.push(this.fill(rng.pick(VISIT_GIFT[st.tier]!), d, me.name, cityId));
       }
@@ -201,7 +176,6 @@ export class RelationService {
         tierUp: after > st.tier ? BOND_TIER_NAMES[after]! : null,
         exp,
         gold,
-        insight,
       };
     });
   }
@@ -241,7 +215,6 @@ export class RelationService {
 
   swear(characterId: string, figureId: string, key?: string) {
     return this.g.run(characterId, key, () => {
-      const S = this.g.cfg.relations.sworn;
       const d = this.figure(figureId);
       const cityId = this.cityOf(characterId);
       const me = this.g.loadChar(characterId);
@@ -257,7 +230,6 @@ export class RelationService {
         .run(characterId, d.id, elder ? 1 : 0, cityId, this.g.now());
       if (Number(ins.changes) !== 1) throw new GameError('ALREADY', `你和${d.name}已經是結義兄弟了`);
       const title = swornTitle(d.gender, elder);
-      const growth = this.grow(characterId, d, S.growth);
       const rng = createRng(seedOf(`sworn|${characterId}|${d.id}`));
       this.g.addChronicle('sworn', `${me.name}與${d.name}在${cityName(cityId)}結為異姓${d.gender === 'female' ? '姊弟' : '兄弟'}。`, { characterId, cityId });
       this.g.addFeed('sworn', `${me.name}與${d.name}在${cityName(cityId)}結義。`);
@@ -267,7 +239,6 @@ export class RelationService {
         title,
         text: this.fill(rng.pick(SWORN_OATHS), d, me.name, cityId, { title }),
         gold: cost,
-        growth: growth > 0 ? { attrName: this.attrName(d), points: growth } : null,
       };
     });
   }
@@ -387,7 +358,6 @@ export class RelationService {
       const rng = createRng(seedOf(`duel|${characterId}|${d.id}|${day}`));
       const epilogue: string[] = [];
       const rw: { exp: number; fame?: number; jade?: number } = { exp };
-      let growth = 0;
       let bond = 0;
       if (settled) {
         rw.fame = R.settle.fame;
@@ -399,9 +369,8 @@ export class RelationService {
       }
       const g = this.g.award(characterId, rw);
       if (settled) {
-        growth = this.grow(characterId, d, R.settle.growth);
         bond = this.bonds.add(characterId, d.id, R.settle.bond, false);
-        epilogue.push(`宿怨了結:名望 +${R.settle.fame}、玉石 +${R.settle.jade}${growth > 0 ? `、${this.attrName(d)}歷練 +${growth}` : ''}${bond > 0 ? `、和${d.name}的交情 +${bond}` : ''}。`);
+        epilogue.push(`宿怨了結:名望 +${R.settle.fame}、玉石 +${R.settle.jade}${bond > 0 ? `、和${d.name}的交情 +${bond}` : ''}。`);
         this.g.addChronicle('rival', `${me.name}${R.winsNeeded}勝${d.name},兩人不打不相識。`, { characterId, cityId });
         this.g.addFeed('rival', `${me.name}在${cityName(cityId)}勝了宿敵${d.name},了結一段恩怨。`);
       }
@@ -527,16 +496,15 @@ export class RelationService {
       },
       sworn: sworn.map((s) => {
         const d = figureById.get(s.figure_id as string)!;
-        return { figureId: d.id, name: d.name, title: swornTitle(d.gender, !!s.elder), cityName: cityName(s.city_id as string), at: s.at as number, alive: figureActive(d, date), attrName: this.attrName(d) };
+        return { figureId: d.id, name: d.name, title: swornTitle(d.gender, !!s.elder), cityName: cityName(s.city_id as string), at: s.at as number, alive: figureActive(d, date) };
       }),
       rival: rivalView,
       rivalReadyAt: readyAt > now ? readyAt : null,
       settled: [...settledSet].map((id) => figureById.get(id)?.name ?? id),
       figures: perFigure,
       rules: {
-        sworn: { max: X.sworn.max, minPoints: X.sworn.minPoints, cost: this.swornCost(me.level), growth: X.sworn.growth, assistCooldownDays: X.sworn.assistCooldownDays, normalAssistDays: cfg.assist.cooldownDays },
+        sworn: { max: X.sworn.max, minPoints: X.sworn.minPoints, cost: this.swornCost(me.level), assistCooldownDays: X.sworn.assistCooldownDays, normalAssistDays: cfg.assist.cooldownDays },
         rival: { need: X.rival.winsNeeded, ap: X.rival.ap, resolvePct: Math.round(X.rival.resolvePerLoss * 100), resolveMaxPct: Math.round(X.rival.resolveMax * 100), expMult: X.rival.expMult, settle: X.rival.settle, cooldownDays: X.rival.cooldownDays },
-        insightPct: X.visit.insight.map((p) => Math.round(p * 100)),
       },
     };
   }

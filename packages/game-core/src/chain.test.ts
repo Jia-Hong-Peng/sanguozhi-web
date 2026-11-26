@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { balance } from '@sgz/data';
-import { GRADES, buildEnemyUnit, chainChance, createRng, describePartyRounds, inheritChance, mentorKind, rollProspectGrade, runPartyCombat, type BalanceConfig, type PartyUnit, type SkillDef } from './index';
+import { buildEnemyUnit, chainChance, describePartyRounds, runPartyCombat, type BalanceConfig, type PartyUnit, type SkillDef } from './index';
 
 const cfg = balance;
 const table = new Map<string, SkillDef>([['hit', { id: 'hit', name: '試招', desc: '', sp: 0, school: 'phys', target: 'enemy', pow: 100 }]]);
@@ -81,39 +81,8 @@ describe('同門連鎖', () => {
   });
 });
 
-describe('拔擢的機率', () => {
-  it('名師的種類', () => {
-    expect(mentorKind(null)).toBe('self');
-    expect(mentorKind('C')).toBe('low');
-    expect(mentorKind('B')).toBe('low');
-    expect(mentorKind('A')).toBe('high');
-    expect(mentorKind('S')).toBe('high');
-  });
-
-  it('資質分布符合設定(每種名師抽 20,000 次,誤差 1.5 個百分點內)', () => {
-    for (const kind of ['self', 'low', 'high'] as const) {
-      const w = cfg.prospects.grades[kind];
-      const sum = w.reduce((a, b) => a + b, 0);
-      const rng = createRng(1234 + kind.length);
-      const count: Record<string, number> = { C: 0, B: 0, A: 0, S: 0 };
-      const N = 20000;
-      for (let i = 0; i < N; i++) count[rollProspectGrade(rng, kind, cfg)]!++;
-      GRADES.forEach((g, i) => expect(Math.abs(count[g]! / N - w[i]! / sum), `${kind} ${g}`).toBeLessThan(0.015));
-    }
-  });
-
-  it('名師越好,英才以上的機率越高', () => {
-    const top = (k: 'self' | 'low' | 'high') => cfg.prospects.grades[k][2]! + cfg.prospects.grades[k][3]!;
-    expect(top('low')).toBeGreaterThan(top('self'));
-    expect(top('high')).toBeGreaterThan(top('low'));
-  });
-
-  it('師承與連鎖的機率:知交比較高,而且不超過 1', () => {
-    const I = cfg.prospects.inherit;
-    expect(inheritChance(true, false, cfg)).toBe(I.teachable);
-    expect(inheritChance(false, false, cfg)).toBe(I.signature);
-    expect(inheritChance(true, true, cfg)).toBeCloseTo(I.teachable * I.closeMult);
-    expect(inheritChance(true, true, { ...cfg, prospects: { ...cfg.prospects, inherit: { ...I, closeMult: 9 } } })).toBe(1);
+describe('連鎖的機率', () => {
+  it('知交比較高', () => {
     expect(chainChance(false, cfg)).toBe(cfg.chain.chance);
     expect(chainChance(true, cfg)).toBe(cfg.chain.closeChance);
     expect(cfg.chain.closeChance).toBeGreaterThan(cfg.chain.chance);

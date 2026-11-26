@@ -1,11 +1,9 @@
 import type { BalanceConfig } from './config';
-import { GRADES, type Grade } from './mercenary';
 import type { PartyUnit } from './party';
-import type { Rng } from './rng';
 
 /**
  * 招牌特技:歷史人物各有一個,玩家可以向交情夠深的人物拜師學會「可傳授」的那些。
- * 全部是被動的戰鬥效果,只在隊伍戰鬥(關隘、參戰、勢力戰)生效;單挑不看特技。
+ * 全部是被動的戰鬥效果,只在隊伍戰鬥(關隘、參戰)生效;單挑不看特技。
  * 這裡只有純函式;特技表在 @sgz/data。
  */
 export interface TraitFx {
@@ -120,23 +118,7 @@ export function describeFx(fx: TraitFx, cfg: BalanceConfig): string {
   return out.join(',');
 }
 
-// ---------------------------------------------------------------- 拔擢、名師、師承、連鎖
-
-/** 名師的種類:自己帶、良才以下的名師、英才以上的名師。 */
-export type MentorKind = 'self' | 'low' | 'high';
-export const mentorKind = (grade: string | null | undefined): MentorKind => (!grade ? 'self' : grade === 'A' || grade === 'S' ? 'high' : 'low');
-
-/** 門生出師時的資質。權重依序是庸才、良才、英才、奇才。 */
-export function rollProspectGrade(rng: Rng, kind: MentorKind, cfg: BalanceConfig): Grade {
-  const w = cfg.prospects.grades[kind];
-  return rng.weighted(GRADES, (g) => w[GRADES.indexOf(g)] ?? 0);
-}
-
-/** 門生學到名師招牌特技的機率。close = 我和名師的交情達到知交。 */
-export function inheritChance(teachable: boolean, close: boolean, cfg: BalanceConfig): number {
-  const I = cfg.prospects.inherit;
-  return Math.min(1, (teachable ? I.teachable : I.signature) * (close ? I.closeMult : 1));
-}
+// ---------------------------------------------------------------- 連鎖
 
 /** 同門連鎖的機率。close = 我和這位名師的交情達到知交。 */
 export function chainChance(close: boolean, cfg: BalanceConfig): number {

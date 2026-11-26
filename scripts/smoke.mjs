@@ -82,15 +82,7 @@ try {
   const db = new DatabaseSync(dbPath);
   db.exec('PRAGMA busy_timeout = 5000');
   db.prepare('UPDATE characters SET gold = 500000, level = 12').run();
-  db.prepare("INSERT INTO materials (character_id, kind, count) VALUES (?, 'iron', 40) ON CONFLICT(character_id, kind) DO UPDATE SET count = 40").run(a.id);
   db.close();
-
-  // 市集
-  const ml = await call(a.token, 'POST', '/api/market', { kind: 'iron', qty: 20, price: 800 });
-  check('市集上架', ml.status === 200);
-  const lid = (await call(b.token, 'GET', '/api/market')).json.listings.find((l) => l.sellerName === '甲士一號').id;
-  const buy = await call(b.token, 'POST', `/api/market/${lid}/buy`);
-  check('市集購買', buy.status === 200 && buy.json.character.materials.iron === 20);
 
   // 商店買東西 → 拍賣
   const shop = (await call(a.token, 'GET', '/api/shops/weaponsmith')).json;
@@ -124,7 +116,7 @@ try {
   const ach = (await call(a.token, 'GET', '/api/achievements')).json;
   check('成就列表', ach.total > 20);
 
-  // 天下:大地圖、仕官、內政、戰爭清單、謀略
+  // 天下:大地圖、仕官、內政、戰爭清單
   const map = await call(a.token, 'GET', '/api/map');
   check('大地圖有 21 座城與 6 個勢力', map.status === 200 && map.json.cities.length === 21 && map.json.factions.length === 6);
   const join = await call(a.token, 'POST', '/api/hall/join');
@@ -133,25 +125,23 @@ try {
   check('內政指令:農業', cmd.status === 200 && cmd.json.result.contribution > 0);
   check('剛仕官領不到薪俸', (await call(a.token, 'POST', '/api/hall/salary')).status === 400);
   check('戰事清單可以讀取', (await call(a.token, 'GET', '/api/wars')).status === 200);
-  check('謀略頁可以讀取(含可挖角的武將)', (await call(a.token, 'GET', '/api/intrigue')).json.officers.length >= 1);
 
-  // 兵法:職業、技能、戰術;公會戰
+  // 兵法:職業、技能、戰術
   const sk0 = await call(a.token, 'GET', '/api/skills');
   check('兵法頁可以讀取(15 個職業)', sk0.status === 200 && sk0.json.classes.length === 15 && sk0.json.class === null);
   const cls = await call(a.token, 'POST', '/api/skills/class', { classId: 'wu' });
   check('選擇本職', cls.status === 200 && cls.json.skills.class.id === 'wu');
   check('學習技能', (await call(a.token, 'POST', '/api/skills/learn', { skillId: 'w1' })).status === 200);
   check('自訂戰術', (await call(a.token, 'POST', '/api/skills/tactics', { kind: 'char', ownerId: '', rules: [{ cond: 'always', value: 0, skill: 'w1' }] })).status === 200);
-  const gw = await call(a.token, 'GET', '/api/guild/war');
-  check('公會戰頁可以讀取,有 NPC 公會', gw.status === 200 && gw.json.rivals.some((r) => r.npc));
-  check('設定公會戰戰隊', (await call(a.token, 'POST', '/api/guild/war/team', { memberIds: [a.id] })).status === 200);
-  const npcGuild = gw.json.rivals.find((r) => r.npc);
-  const war = await call(a.token, 'POST', '/api/guild/war/challenge', { guildId: npcGuild.id });
-  check('挑戰 NPC 公會並留下戰報', war.status === 200 && war.json.war.rounds.length > 0);
 
-  // 後來加的系統:市集參考價、奇策、五座關隘與助陣名單、名將錄與拔擢、三國人生的成就
-  const ref = (await call(b.token, 'GET', '/api/market')).json.reference;
-  check('市集有參考價(公道價與最近成交)', ref?.iron?.fair > 0 && ref.iron.recentCount >= 1 && ref.iron.recent > 0);
+  // 階段 28 拿掉的系統:路由不存在,城內頁也不再帶那些欄位
+  for (const [method, url] of [['GET', '/api/intrigue'], ['GET', '/api/market'], ['GET', '/api/prospects'], ['GET', '/api/guild/war'], ['POST', '/api/city/activity']]) {
+    check(`已移除:${method} ${url} 回 404`, (await call(a.token, method, url, method === 'POST' ? { kind: 'drill', hours: 1 } : undefined)).status === 404);
+  }
+  const cityView = await call(a.token, 'GET', '/api/city');
+  check('城內頁可以讀取,沒有行程、見聞、在野武將', cityView.status === 200 && Array.isArray(cityView.json.roster) && ['activities', 'encounters', 'officers'].every((k) => !(k in cityView.json)));
+
+  // 後來加的系統:奇策、五座關隘與助陣名單、名將錄、三國人生的成就
   const alch = (await call(a.token, 'GET', '/api/shops/alchemist')).json;
   check('藥鋪有三種奇策', ['boon_exp', 'boon_gold', 'boon_drop'].every((k) => alch.consumables.some((c) => c.kind === k)));
   check('買奇策', (await call(a.token, 'POST', '/api/shops/alchemist/buy', { kind: 'boon_exp', count: 1 })).status === 200);
@@ -162,10 +152,8 @@ try {
   check('沒有交情的名將請不動', (await call(a.token, 'POST', '/api/dungeons/enter', { dungeonId: 'cao_tomb', tier: 0, assistFigureId: 'luzhi' })).status >= 400);
   const bonds = await call(a.token, 'GET', '/api/bonds');
   check('名將錄可以讀取(含特技槽)', bonds.status === 200 && Array.isArray(bonds.json.traits?.slots));
-  const pros = await call(a.token, 'GET', '/api/prospects');
-  check('拔擢可以讀取(含見聞的發現機率)', pros.status === 200 && pros.json.rules.find.encounter > 0);
   const lifeAch = (await call(a.token, 'GET', '/api/achievements')).json.achievements;
-  check('成就包含三國人生的項目', ['trait_1', 'pupil_1', 'close_1', 'assist_1', 'dungeon_all'].every((id) => lifeAch.some((x) => x.id === id)));
+  check('成就包含三國人生的項目', ['trait_1', 'close_1', 'assist_1', 'dungeon_all'].every((id) => lifeAch.some((x) => x.id === id)));
   const bl = await call(a.token, 'GET', '/api/battles');
   check('戰報清單可以讀取', bl.status === 200 && bl.json.battles.length >= 1);
 

@@ -1,9 +1,8 @@
 import type { BalanceConfig } from './config';
 
 /**
- * 交情與見聞的純函式。
+ * 交情的純函式。
  * 交情:玩家對每位歷史人物一個 0–100 的數值,分成素昧、相識、相熟、知交四階。
- * 見聞:行程、切磋、抵達時有機率遇到的小事;機率與種子都由這裡算,伺服器只負責存檔。
  */
 
 export const BOND_TIER_NAMES = ['素昧', '相識', '相熟', '知交'] as const;
@@ -38,16 +37,6 @@ export function bondGain(base: number, opts: { sameFaction: boolean; todayGain: 
   if (opts.capped) v = Math.min(v, Math.max(0, B.dailyCap - opts.todayGain));
   v = Math.min(v, Math.max(0, B.max - opts.points));
   return Math.max(0, Math.round(v * 10) / 10);
-}
-
-export type EncounterTrigger = 'activity' | 'arrive' | 'spar';
-
-/** 這次觸發遇到見聞的機率。 */
-export function encounterChance(trigger: EncounterTrigger, hours: number, cfg: BalanceConfig): number {
-  const E = cfg.encounters;
-  if (trigger === 'arrive') return E.arrive;
-  if (trigger === 'spar') return E.spar;
-  return Math.min(E.activityMax, E.activityPerHour * Math.max(0, hours));
 }
 
 /** 把一段文字變成 32 位元種子(FNV-1a)。同樣的文字永遠得到同樣的種子。 */

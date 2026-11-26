@@ -2,7 +2,6 @@ import { useCallback, useEffect, useState } from 'react';
 import { PRIORITIES, PRIORITY_NAMES, ROLE_HINTS, SLOTS, SLOT_NAMES, ATTRS, ATTR_NAMES, type Slot, type TargetPriority } from '@sgz/core';
 import { api, type CharacterView, type InventoryView } from '../api';
 import type { MercView, MercsView } from '../api3';
-import type { ProspectResult, ProspectsView } from '../api10';
 import { Avatar, Scene } from '../components/Art';
 import { mercLook } from '../components/Portrait';
 import { ItemCard } from '../components/ItemCard';
@@ -13,8 +12,6 @@ export function Mercenaries() {
   const { char, setChar } = useGame();
   const [data, setData] = useState<MercsView | null>(null);
   const [inv, setInv] = useState<InventoryView | null>(null);
-  const [pros, setPros] = useState<ProspectsView | null>(null);
-  const [result, setResult] = useState<ProspectResult | null>(null);
   const [loadedAt, setLoadedAt] = useState(0);
   const [loadError, setLoadError] = useState<string | null>(null);
   const { run, busy, error } = useAction();
@@ -22,10 +19,9 @@ export function Mercenaries() {
 
   const load = useCallback(async () => {
     try {
-      const [m, i, p] = await Promise.all([api<MercsView>('GET', '/api/mercenaries'), api<InventoryView>('GET', '/api/inventory'), api<ProspectsView>('GET', '/api/prospects')]);
+      const [m, i] = await Promise.all([api<MercsView>('GET', '/api/mercenaries'), api<InventoryView>('GET', '/api/inventory')]);
       setData(m);
       setInv(i);
-      setPros(p);
       setLoadedAt(Date.now());
       setLoadError(null);
     } catch (e) {
@@ -39,9 +35,8 @@ export function Mercenaries() {
 
   /** 所有會改部將的動作:成功後重新讀取名冊與背包。 */
   const act = async (url: string, body: Record<string, unknown>) => {
-    const r = await run(() => api<{ result?: ProspectResult }>('POST', url, body));
+    const r = await run(() => api<unknown>('POST', url, body));
     if (r !== undefined) {
-      setResult(r.result ?? null);
       setChar(await api<CharacterView>('GET', '/api/character'));
       await load();
     }
@@ -70,8 +65,6 @@ export function Mercenaries() {
               ))}
             </div>
           </section>
-
-          {pros && <ProspectPanel v={pros} loadedAt={loadedAt} busy={busy} full={data.roster.length >= data.maxRoster} result={result} act={act} />}
 
           <section className="panel">
             <h2>招募</h2>
@@ -171,82 +164,5 @@ function MercCard({ m, inv, busy, gold, playerLevel, act }: { m: MercView; inv: 
         })}
       </div>
     </div>
-  );
-}
-
-const pc = (v: number) => `${Math.round(v * 1000) / 10}%`;
-
-/** 拔擢:可造之材、選名師與職位、等出師。 */
-function ProspectPanel({ v, loadedAt, busy, full, result, act }: { v: ProspectsView; loadedAt: number; busy: boolean; full: boolean; result: ProspectResult | null; act: (url: string, body: Record<string, unknown>) => Promise<void> }) {
-  const [role, setRole] = useState<Record<string, string>>({});
-  const [mentor, setMentor] = useState<Record<string, string>>({});
-  const R = v.rules;
-  const now = v.serverTime + (Date.now() - loadedAt);
-  const training = v.prospects.filter((p) => p.status === 'training').length;
-  return (
-    <section className="panel">
-      <h2>拔擢</h2>
-      <p className="muted small">
-        擊敗首領({pc(R.find.boss)})、通關關隘({pc(R.find.dungeon)})、參戰獲勝({pc(R.find.war)})、遇到見聞({pc(R.find.encounter)})時,有機會發現一名可造之材;最多留 {R.maxHeld} 名、同時培養 {R.maxTraining} 名。
-        選好職位、請一位名師(交情{R.mentorTierName}以上的歷史人物)或自己帶,{R.trainHours} 小時後出師成為部將,等級比你低 {R.levelGap} 級,<b>出師時才知道資質</b>。
-        名師帶出來的門生可能學到名師的招牌特技;同一位名師的門生(以及向他拜過師的你)是<b>同門</b>,隊伍戰鬥中一人出招後,同門有 {pc(R.chain.chance)}(和名師是知交時 {pc(R.chain.closeChance)})的機會接一下,威力 {pc(R.chain.power)}。
-      </p>
-      {result && (
-        <div className="notice-travel" style={{ marginBottom: 8 }}>
-          <b>{result.name}</b> 出師了:{result.roleName},Lv.{result.level},資質 <b>{result.gradeName}</b>
-          {result.mentorName && `,${result.mentorName}門下`}
-          {result.trait ? `,學到了「${result.trait.name}」(${result.trait.effect})。` : result.mentorName ? ',沒有學到名師的招牌特技。' : '。'}
-        </div>
-      )}
-      {v.prospects.length === 0 && <div className="muted">目前沒有可造之材。</div>}
-      {v.prospects.map((p) => {
-        const m = v.mentors.find((x) => x.id === (mentor[p.id] ?? ''));
-        return (
-          <div key={p.id} className="row" style={{ borderTop: '1px solid #cdb67e', paddingTop: 8 }}>
-            <span><b>{p.name}</b> <span className="muted small">{p.foundText}發現</span></span>
-            {p.status === 'found' ? (
-              <>
-                <label className="inline">職位
-                  <select value={role[p.id] ?? 'dps'} disabled={busy} onChange={(e) => setRole({ ...role, [p.id]: e.target.value })}>
-                    {v.roles.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
-                  </select>
-                </label>
-                <label className="inline">名師
-                  <select value={mentor[p.id] ?? ''} disabled={busy} onChange={(e) => setMentor({ ...mentor, [p.id]: e.target.value })}>
-                    <option value="">自己帶</option>
-                    {v.mentors.map((x) => <option key={x.id} value={x.id} disabled={x.busyUntil > now}>{x.name}({x.gradeName}){x.busyUntil > now ? ` 沒空,${formatDuration(x.busyUntil - now)}後` : ''}</option>)}
-                  </select>
-                </label>
-                <button className="btn primary" disabled={busy || training >= R.maxTraining} title={training >= R.maxTraining ? '已經有人在培養中' : ''} onClick={() => void act(`/api/prospects/${p.id}/train`, { role: role[p.id] ?? 'dps', mentorId: mentor[p.id] || null })}>開始培養</button>
-                <button className="btn" disabled={busy} onClick={() => void act(`/api/prospects/${p.id}/dismiss`, {})}>放棄</button>
-                {m?.trait && <div className="small muted" style={{ flexBasis: '100%' }}>{m.name}的招牌特技「{m.trait.name}」({m.trait.effect}){m.trait.teachable ? '' : ',獨門'}:門生有 {pc(m.trait.chance)} 的機會學到。</div>}
-              </>
-            ) : (
-              <>
-                <span className="small">{p.roleName} · {p.mentorName ? `名師 ${p.mentorName}` : '自己帶'}</span>
-                {p.readyAt !== null && p.readyAt > now
-                  ? <span className="muted small">還要 {formatDuration(p.readyAt - now)}</span>
-                  : <button className="btn primary" disabled={busy || full} title={full ? '部將已滿' : ''} onClick={() => void act(`/api/prospects/${p.id}/finish`, {})}>出師</button>}
-                <button className="btn" disabled={busy} onClick={() => void act(`/api/prospects/${p.id}/dismiss`, {})}>放棄</button>
-              </>
-            )}
-          </div>
-        );
-      })}
-      <details style={{ marginTop: 8 }}>
-        <summary className="small">資質的機率</summary>
-        <table className="table">
-          <thead><tr><th>誰帶</th>{R.grades.names.map((n) => <th key={n}>{n}</th>)}</tr></thead>
-          <tbody>
-            <tr><td>自己帶</td>{R.grades.self.map((x, i) => <td key={i}>{x}%</td>)}</tr>
-            <tr><td>名師(良才以下)</td>{R.grades.low.map((x, i) => <td key={i}>{x}%</td>)}</tr>
-            <tr><td>名師(英才、奇才)</td>{R.grades.high.map((x, i) => <td key={i}>{x}%</td>)}</tr>
-          </tbody>
-        </table>
-        <div className="muted small">
-          師承:可傳授的特技 {pc(R.inherit.teachable)}、獨門的 {pc(R.inherit.signature)};和名師是知交時 ×{R.inherit.closeMult}。同一位名師帶完一名門生後,要隔 {R.mentorCooldownDays} 天才能再帶。酒館招募的部將沒有師承。
-        </div>
-      </details>
-    </section>
   );
 }

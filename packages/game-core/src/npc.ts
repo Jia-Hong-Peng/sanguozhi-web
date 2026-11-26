@@ -33,10 +33,6 @@ export function npcListPrice(shopPrice: number, r: number, cfg: BalanceConfig): 
   return { start, buyout: Math.round(start * cfg.npc.buyoutMult) };
 }
 
-/** 材料的公道單價。NPC 買單價不高於公道價 × buyMaterialMax 的玩家上架;自己上架在公道價附近。 */
-export function materialFairUnit(kind: MaterialKind, cfg: BalanceConfig): number {
-  return cfg.npc.materialPrice[kind];
-}
 
 /** 一個 tick 週期的毫秒數(遊戲速度越快,NPC 越活躍)。 */
 export function npcTickMs(cfg: BalanceConfig): number {

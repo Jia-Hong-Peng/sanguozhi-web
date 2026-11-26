@@ -487,3 +487,15 @@ function runCombat(input: CombatInput): CombatResult;
 - **每週試煉**:`balance.trial`、`packages/game-data/src/trials.ts` 與 `DungeonService` 裡的試煉都刪了。`dungeon_runs.trial` 欄與 `trial_clears` 表保留,不再讀寫。
 - **自動發放**:`POST /api/auto` 在一個交易裡呼叫 `DailyService.settle()` 與 `AchievementService.settle()`,回傳要顯示的通知。網頁在換頁時呼叫它。`/api/daily/claim` 與 `/api/achievements/claim` 刪了。
 - **評定**:`councilOutcome` 多回傳 `jade`。
+
+## 41. 拿掉整個系統(階段 28,遷移 30)
+
+- **刪掉的服務**:`intrigue.ts`、`encounters.ts`、`prospects.ts`、`market.ts`、`guildwar.ts`,以及它們的路由(`/api/intrigue*`、`/api/prospects*`、`/api/market*`、`/api/guild/war*`、`/api/guild/wars/:id`、`/api/city/activity*`)。
+- **`CityLifeService`** 只剩 `view()`、`roster()`、`npcHere()`。江湖客在名冊上「正在做什麼」那句話改由核心的 `NPC_DOING` 提供(`npcSpot()` 回傳 `{ cityId, doing }`)。
+- **`BondService`** 拿掉 `consultBonus()`、`onActivity()`;`sparBonus()` 還在。
+- **`ClassService`** 不再有 `schools`:玩家與部將的戰鬥單位都不帶師門,所以引擎(`party.ts`)裡的連鎖不會觸發。引擎本身與 `balance.chain` 沒有動。部將的 `trait_id` 仍然會套用。
+- **`StrategyService`**:`worldMap()` 不再讀 `intel`;`officersAt()` 刪除;資料 `officers` 刪除。
+- **事件**:`IntrigueDone`、`OfficerRecruited`、`GuildWar` 刪除。`Arrived` 還在(人物來往的承諾在用)。
+- **資料表**:`intel`、`intrigue_cd`、`officers`、`encounter_log`、`prospects`、`mentor_cooldowns`、`market_listings`、`guild_wars`、`guild_war_team` 都留著不再讀寫;`characters.act_*`、`guilds.war_wins`、`mercenaries.mentor` 也留著。遷移 30 只做了結(見 GAME_MECHANICS 41.4)。
+- **網頁**:`pages/Market.tsx`、`pages/GuildWar.tsx` 與 `Strategy.tsx` 裡的 `Intrigue` 刪除;`City.tsx`、`Mercenaries.tsx`、`Bonds.tsx`、`Relations.tsx`、`WorldMap.tsx`、`PartyReport.tsx` 拿掉對應的區塊。
+- **伺服器參數**:`ENCOUNTERS` 環境變數與 `buildApp` 的 `encounters` 選項刪除。

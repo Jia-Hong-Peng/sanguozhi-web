@@ -30,7 +30,7 @@ export interface Mercenary {
   level: number;
   exp: number;
   priority: TargetPriority;
-  /** 名師(歷史人物 id)。拔擢時請名將帶出來的門生才有 */
+  /** 名師(歷史人物 id)。舊存檔裡由名將帶出來的部將才有(階段 28 起不再產生) */
   mentor?: string | null;
   /** 從名師繼承的招牌特技 */
   traitId?: string | null;

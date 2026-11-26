@@ -59,8 +59,6 @@ export function councilCounts(m: Pick<CouncilMissionDef, 'kind' | 'target'>, e: 
       return e.type === 'ArenaWon';
     case 'spar':
       return e.type === 'SparDone';
-    case 'intrigue':
-      return e.type === 'IntrigueDone';
     case 'war':
       return e.type === 'WarFought';
     case 'loot':

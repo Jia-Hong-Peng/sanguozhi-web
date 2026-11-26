@@ -18,7 +18,7 @@ function Unit({ u, p }: { u: PartyBattleView['allies'][number]; p: number }) {
 }
 
 /** 關隘(隊伍)戰報。 */
-export function PartyReport({ b, guildWar }: { b: PartyBattleView; guildWar?: { winnerText: string; sides: [string, string]; paid: number } }) {
+export function PartyReport({ b }: { b: PartyBattleView }) {
   const r = b.rewards;
   const [done, setDone] = useState(false);
   const mats = r.materials ? Object.entries(r.materials).filter(([, v]) => (v ?? 0) > 0) : [];
@@ -32,12 +32,12 @@ export function PartyReport({ b, guildWar }: { b: PartyBattleView; guildWar?: { 
             <>
           <div className="vs">
             <div className="fighter">
-              <div className="fighter-name">{guildWar?.sides[0] ?? '我方'}</div>
+              <div className="fighter-name">我方</div>
               {b.allies.map((u, i) => <Unit key={i} u={u} p={p} />)}
             </div>
             <div className="vs-mid">對</div>
             <div className="fighter">
-              <div className="fighter-name">{guildWar?.sides[1] ?? '敵方'}</div>
+              <div className="fighter-name">敵方</div>
               {b.enemies.map((u, i) => <Unit key={i} u={u} p={p} />)}
             </div>
           </div>
@@ -46,11 +46,9 @@ export function PartyReport({ b, guildWar }: { b: PartyBattleView; guildWar?: { 
         </Replay>
         {done && (
         <div className="reveal">
-        <ResultBanner won={b.won} text={guildWar ? guildWar.winnerText : b.won ? (r.completed ? '通關!' : '過關!') : '落敗…'} sub={b.timedOut ? '回合上限已到,依剩餘生命比例判定。' : undefined} />
+        <ResultBanner won={b.won} text={b.won ? (r.completed ? '通關!' : '過關!') : '落敗…'} sub={b.timedOut ? '回合上限已到,依剩餘生命比例判定。' : undefined} />
         <div className="rewards">
-          {guildWar ? (
-            <div className="muted">{guildWar.paid > 0 ? `勝方的 ${guildWar.paid} 名出戰者領到了獎勵。` : '這場沒有獎勵(同一組對手短時間內只有第一場有獎勵,或勝方是 NPC)。'}</div>
-          ) : b.won ? (
+          {b.won ? (
             <>
               <div>獲得經驗:<b>{r.exp}</b></div>
               <div>獲得金幣:<b>{r.gold}</b></div>
@@ -71,15 +69,9 @@ export function PartyReport({ b, guildWar }: { b: PartyBattleView; guildWar?: { 
           )}
         </div>
         <div className="row">
-          {guildWar ? (
-            <a className="btn primary" href="#/guildwar">回到勢力戰</a>
-          ) : (
-            <>
-              <a className="btn primary" href="#/dungeons">回到關隘</a>
-              <a className="btn" href="#/mercenaries">部將</a>
-              <a className="btn" href="#/battles">戰報列表</a>
-            </>
-          )}
+          <a className="btn primary" href="#/dungeons">回到關隘</a>
+          <a className="btn" href="#/mercenaries">部將</a>
+          <a className="btn" href="#/battles">戰報列表</a>
         </div>
         </div>
         )}

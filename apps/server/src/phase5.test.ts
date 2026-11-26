@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { auctionSaleSplit, type BalanceConfig, type Item } from '@sgz/core';
+import { type BalanceConfig, type Item } from '@sgz/core';
 import { balance, dungeons } from '@sgz/data';
 import { buildApp, type BuiltApp } from './app';
 
@@ -47,192 +47,44 @@ async function world(config: BalanceConfig = balance): Promise<World> {
   return { built, clock, join, set };
 }
 
-const mats = (w: World, p: Player, m: Record<string, number>) => {
-  for (const [k, v] of Object.entries(m)) {
-    w.built.db.prepare('INSERT INTO materials (character_id, kind, count) VALUES (?, ?, ?) ON CONFLICT(character_id, kind) DO UPDATE SET count = excluded.count').run(p.id, k, v);
-  }
-};
-const char = async (p: Player) => (await p.call('GET', '/api/character')).json;
-
-describe('市集', () => {
-  it('參考價:公道價一定有;沒有成交與上架時是空的;成交後算最近成交的平均單價,上架中的算最低單價', async () => {
+describe('市集已移除', () => {
+  it('市集的路由都不存在', async () => {
     const w = await world();
     const a = await w.join('賣家');
-    const b = await w.join('買家');
-    mats(w, a, { iron: 50 });
-    const ref0 = (await b.call('GET', '/api/market')).json.reference;
-    expect(ref0.iron).toEqual({ fair: balance.npc.materialPrice.iron, recent: null, recentCount: 0, lowest: null });
-    expect(Object.keys(ref0).sort()).toEqual(['essence', 'iron', 'jade', 'leather']);
-    await a.call('POST', '/api/market', { kind: 'iron', qty: 10, price: 150 });
-    await a.call('POST', '/api/market', { kind: 'iron', qty: 10, price: 200 });
-    const ref1 = (await b.call('GET', '/api/market')).json.reference;
-    expect(ref1.iron).toMatchObject({ recent: null, lowest: 15 });
-    const cheap = (await b.call('GET', '/api/market')).json.listings.find((l: any) => l.price === 150);
-    w.built.db.prepare('UPDATE characters SET gold = 100000 WHERE id = ?').run(b.id);
-    expect((await b.call('POST', `/api/market/${cheap.id}/buy`)).status).toBe(200);
-    const ref2 = (await b.call('GET', '/api/market')).json.reference;
-    expect(ref2.iron).toMatchObject({ recent: 15, recentCount: 1, lowest: 20 });
-    expect(ref2.leather.recent).toBeNull();
-  });
-
-  it('上架:材料離開背包被託管;價格、數量、材料不足都會被擋', async () => {
-    const w = await world();
-    const a = await w.join('賣家');
-    mats(w, a, { iron: 50 });
-    expect((await a.call('POST', '/api/market', { kind: 'iron', qty: 20, price: 400 })).status).toBe(200);
-    expect((await char(a)).materials.iron).toBe(30);
-    expect((await a.call('POST', '/api/market', { kind: 'iron', qty: 31, price: 400 })).json.error.code).toBe('NOT_ENOUGH_MATERIALS');
-    expect((await a.call('POST', '/api/market', { kind: 'iron', qty: 0, price: 400 })).json.error.code).toBe('BAD_QTY');
-    expect((await a.call('POST', '/api/market', { kind: 'iron', qty: 5, price: 0 })).json.error.code).toBe('BAD_PRICE');
-    expect((await a.call('POST', '/api/market', { kind: 'gold', qty: 5, price: 10 })).json.error.code).toBe('BAD_KIND');
-    expect((await a.call('POST', '/api/market', { kind: 'iron', qty: 1.5, price: 10.5 })).status).toBe(200);
-    // 失敗的上架不會吃掉材料
-    expect((await char(a)).materials.iron).toBe(30 - 1);
-  });
-
-  it('購買:買家付金幣拿材料,賣家扣手續費後的金幣寄到郵箱', async () => {
-    const w = await world();
-    const a = await w.join('賣家');
-    const b = await w.join('買家');
-    mats(w, a, { essence: 10 });
-    w.set(b, { gold: 5000 });
-    await a.call('POST', '/api/market', { kind: 'essence', qty: 10, price: 1000 });
-    const id = (await b.call('GET', '/api/market')).json.listings[0].id;
-    const r = await b.call('POST', `/api/market/${id}/buy`);
-    expect(r.status).toBe(200);
-    const bc = await char(b);
-    expect(bc.gold).toBe(4000);
-    expect(bc.materials.essence).toBe(10);
-    const { sellerGets } = auctionSaleSplit(1000, { ...balance, auction: { ...balance.auction, saleFeePct: balance.market.saleFeePct } });
-    const mail = (await a.call('GET', '/api/mail')).json.mails;
-    expect(mail).toHaveLength(1);
-    expect(mail[0]).toMatchObject({ kind: 'gold', gold: sellerGets });
-    expect(sellerGets).toBe(950);
-    expect((await b.call('GET', '/api/market')).json.total).toBe(0);
-  });
-
-  it('不能買自己的;金幣不足整筆回滾(上架仍在、材料沒動)', async () => {
-    const w = await world();
-    const a = await w.join('賣家');
-    const b = await w.join('窮買家');
-    mats(w, a, { iron: 10 });
-    w.set(b, { gold: 10 });
-    await a.call('POST', '/api/market', { kind: 'iron', qty: 10, price: 1000 });
-    const id = (await b.call('GET', '/api/market')).json.listings[0].id;
-    expect((await a.call('POST', `/api/market/${id}/buy`)).json.error.code).toBe('OWN_LISTING');
-    expect((await b.call('POST', `/api/market/${id}/buy`)).json.error.code).toBe('NOT_ENOUGH_GOLD');
-    expect((await char(b)).materials.iron).toBe(0);
-    expect((await b.call('GET', '/api/market')).json.total).toBe(1);
-    expect((await a.call('GET', '/api/mail')).json.mails).toHaveLength(0);
-  });
-
-  it('兩個人同時搶同一筆:只有一個人買到', async () => {
-    const w = await world();
-    const a = await w.join('賣家');
-    const b = await w.join('買家甲');
-    const c = await w.join('買家乙');
-    mats(w, a, { leather: 5 });
-    w.set(b, { gold: 1000 });
-    w.set(c, { gold: 1000 });
-    await a.call('POST', '/api/market', { kind: 'leather', qty: 5, price: 500 });
-    const id = (await b.call('GET', '/api/market')).json.listings[0].id;
-    const [r1, r2] = await Promise.all([b.call('POST', `/api/market/${id}/buy`), c.call('POST', `/api/market/${id}/buy`)]);
-    expect([r1.status, r2.status].sort()).toEqual([200, 409]);
-    const total = (await char(b)).materials.leather + (await char(c)).materials.leather;
-    expect(total).toBe(5);
-    expect((await char(b)).gold + (await char(c)).gold).toBe(1500);
-  });
-
-  it('同一個冪等鍵重送購買:只扣一次錢', async () => {
-    const w = await world();
-    const a = await w.join('賣家');
-    const b = await w.join('買家');
-    mats(w, a, { iron: 4 });
-    w.set(b, { gold: 1000 });
-    await a.call('POST', '/api/market', { kind: 'iron', qty: 4, price: 300 });
-    const id = (await b.call('GET', '/api/market')).json.listings[0].id;
-    const h = { 'idempotency-key': 'buy-1' };
-    const r1 = await b.call('POST', `/api/market/${id}/buy`, undefined, h);
-    const r2 = await b.call('POST', `/api/market/${id}/buy`, undefined, h);
-    expect(r1.status).toBe(200);
-    expect(r2.status).toBe(200);
-    expect((await char(b)).gold).toBe(700);
-    expect((await char(b)).materials.iron).toBe(4);
-  });
-
-  it('下架退回材料;別人不能下架你的,已賣出的也不能', async () => {
-    const w = await world();
-    const a = await w.join('賣家');
-    const b = await w.join('別人');
-    mats(w, a, { jade: 8 });
-    await a.call('POST', '/api/market', { kind: 'jade', qty: 8, price: 100 });
-    const id = (await a.call('GET', '/api/market/mine')).json.listings[0].id;
-    expect((await b.call('POST', `/api/market/${id}/cancel`)).status).toBe(404);
-    expect((await a.call('POST', `/api/market/${id}/cancel`)).status).toBe(200);
-    expect((await char(a)).materials.jade).toBe(8);
-    expect((await a.call('POST', `/api/market/${id}/cancel`)).status).toBe(409);
-  });
-
-  it('同時上架有上限;瀏覽可以依材料篩選、依單價排序', async () => {
-    const w = await world();
-    const a = await w.join('賣家');
-    mats(w, a, { iron: 500, essence: 500 });
-    for (let i = 0; i < balance.market.maxListings; i++) {
-      expect((await a.call('POST', '/api/market', { kind: i % 2 ? 'iron' : 'essence', qty: 10, price: 100 + i * 10 })).status).toBe(200);
-    }
-    expect((await a.call('POST', '/api/market', { kind: 'iron', qty: 1, price: 5 })).json.error.code).toBe('TOO_MANY');
-    const b = await w.join('買家');
-    const iron = (await b.call('GET', '/api/market?kind=iron')).json.listings;
-    expect(iron.every((l: any) => l.kind === 'iron')).toBe(true);
-    const units = iron.map((l: any) => l.unitPrice);
-    expect(units).toEqual([...units].sort((x: number, y: number) => x - y));
+    expect((await a.call('GET', '/api/market')).status).toBe(404);
+    expect((await a.call('GET', '/api/market/mine')).status).toBe(404);
+    expect((await a.call('POST', '/api/market', { kind: 'iron', qty: 1, price: 10 })).status).toBe(404);
+    expect((await a.call('POST', '/api/market/1/buy')).status).toBe(404);
   });
 });
 
 describe('防洗錢:同一組買賣雙方的成交次數限制', () => {
-  it('市集:同一組第 4 次成交被擋,換個賣家就可以;視窗過後恢復', async () => {
-    const w = await world();
-    const a = await w.join('賣家甲');
-    const other = await w.join('賣家乙');
-    const b = await w.join('買家');
-    mats(w, a, { iron: 100 });
-    mats(w, other, { iron: 100 });
-    w.set(b, { gold: 100000 });
-    const buyFrom = async (s: Player) => {
-      await s.call('POST', '/api/market', { kind: 'iron', qty: 1, price: 10 });
-      const l = (await b.call('GET', '/api/market')).json.listings.find((x: any) => x.sellerName === s.name);
-      return b.call('POST', `/api/market/${l.id}/buy`);
-    };
-    for (let i = 0; i < balance.trade.pairLimit; i++) expect((await buyFrom(a)).status).toBe(200);
-    expect((await buyFrom(a)).json.error.code).toBe('TRADE_LIMIT');
-    expect((await buyFrom(other)).status).toBe(200);
-    w.clock.t += balance.trade.windowHours * 3_600_000 + 1000;
-    const l = (await b.call('GET', '/api/market')).json.listings.find((x: any) => x.sellerName === a.name);
-    expect((await b.call('POST', `/api/market/${l.id}/buy`)).status).toBe(200);
-  });
-
-  it('方向有關:賣家和買家對調不受影響,但拍賣與市集共用同一個額度', async () => {
+  it('方向有關:賣家和買家對調不受影響,同方向超過額度才被擋', async () => {
     const cfg = { ...balance, trade: { pairLimit: 1, windowHours: 24 } };
     const w = await world(cfg);
     const a = await w.join('賣家');
     const b = await w.join('買家');
-    mats(w, a, { iron: 10 });
-    mats(w, b, { iron: 10 });
     w.set(a, { gold: 100000 });
     w.set(b, { gold: 100000 });
-    await a.call('POST', '/api/market', { kind: 'iron', qty: 1, price: 10 });
-    const id = (await b.call('GET', '/api/market')).json.listings[0].id;
-    expect((await b.call('POST', `/api/market/${id}/buy`)).status).toBe(200);
+    const list = async (seller: Player, id: string, cell: number) => {
+      const item: Item = { id, templateId: 'wpn_huanshou', name: `刀${id}`, slot: 'weapon', rarity: 'rare', itemLevel: 5, levelReq: 1, minDamage: 9, maxDamage: 12, armor: 0, block: 0, attrs: {}, crit: 0, prefix: null, suffix: null, sellValue: 5 };
+      w.built.db.prepare("INSERT INTO items (id, character_id, data, location, page, cell, created_at) VALUES (?, ?, ?, 'bag', 0, ?, 0)").run(item.id, seller.id, JSON.stringify(item), cell);
+      const r = await seller.call('POST', '/api/auctions', { itemId: item.id, startPrice: 100, hours: 12 });
+      expect(r.status).toBe(200);
+    };
+    await list(a, 'wa1', 0);
+    await list(a, 'wa2', 1);
+    await list(b, 'wb1', 0);
+    const all = (await b.call('GET', '/api/auctions')).json.auctions as any[];
+    const ofA = all.filter((x) => x.item.id === 'wa1' || x.item.id === 'wa2');
+    const ofB = all.filter((x) => x.item.id === 'wb1');
+    expect(ofA).toHaveLength(2);
+    expect(ofB).toHaveLength(1);
+    expect((await b.call('POST', `/api/auctions/${ofA[0].id}/bid`, { amount: 100 })).status).toBe(200);
     // 反方向可以
-    await b.call('POST', '/api/market', { kind: 'iron', qty: 1, price: 10 });
-    const rid = (await a.call('GET', '/api/market')).json.listings[0].id;
-    expect((await a.call('POST', `/api/market/${rid}/buy`)).status).toBe(200);
-    // 同方向的拍賣出價被擋
-    const item: Item = { id: 'wp1', templateId: 'wpn_huanshou', name: '刀', slot: 'weapon', rarity: 'rare', itemLevel: 5, levelReq: 1, minDamage: 9, maxDamage: 12, armor: 0, block: 0, attrs: {}, crit: 0, prefix: null, suffix: null, sellValue: 5 };
-    w.built.db.prepare("INSERT INTO items (id, character_id, data, location, page, cell, created_at) VALUES (?, ?, ?, 'bag', 0, 0, 0)").run(item.id, a.id, JSON.stringify(item));
-    await a.call('POST', '/api/auctions', { itemId: item.id, startPrice: 100, hours: 12 });
-    const aid = (await b.call('GET', '/api/auctions')).json.auctions[0].id;
-    expect((await b.call('POST', `/api/auctions/${aid}/bid`, { amount: 100 })).json.error.code).toBe('TRADE_LIMIT');
+    expect((await a.call('POST', `/api/auctions/${ofB[0].id}/bid`, { amount: 100 })).status).toBe(200);
+    // 同方向的第二場被擋
+    expect((await b.call('POST', `/api/auctions/${ofA[1].id}/bid`, { amount: 100 })).json.error.code).toBe('TRADE_LIMIT');
   });
 
   it('拍賣:進行中的最高出價也算額度,不能同時對同一個賣家得標很多場', async () => {
@@ -338,7 +190,7 @@ describe('資料庫版本', () => {
   it('migration 到第 5 版,舊資料保留', async () => {
     const w = await world();
     const v = w.built.db.prepare('SELECT version FROM schema_migrations ORDER BY version').all() as Array<{ version: number }>;
-    expect(v.map((x) => x.version)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29]);
+    expect(v.map((x) => x.version)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30]);
   });
 });
 

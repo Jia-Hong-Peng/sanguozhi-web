@@ -11,9 +11,7 @@ import {
   donateLoyalty,
   draftAmount,
   initialCity,
-  intrigueChance,
   nextRank,
-  poachChance,
   rankIndex,
   resolveWar,
   salaryFor,
@@ -134,22 +132,3 @@ describe('戰爭', () => {
   });
 });
 
-describe('謀略與挖角', () => {
-  it('謀略成功率:智慧越高越容易、敵城民忠與城防越高越難,介於 10%–90%', () => {
-    const st = initialCity('medium', cfg);
-    expect(intrigueChance(60, st, cfg)).toBeGreaterThan(intrigueChance(10, st, cfg));
-    expect(intrigueChance(30, { ...st, loyalty: 100, defense: 100 }, cfg)).toBeLessThan(intrigueChance(30, { ...st, loyalty: 0, defense: 0 }, cfg));
-    for (const int of [0, 10, 50, 100, 500]) {
-      const c = intrigueChance(int, st, cfg);
-      expect(c).toBeGreaterThanOrEqual(0.1);
-      expect(c).toBeLessThanOrEqual(0.9);
-    }
-  });
-
-  it('挖角成功率:魅力與官階越高越容易,介於最低與最高之間', () => {
-    expect(poachChance(80, 0, cfg)).toBeGreaterThan(poachChance(10, 0, cfg));
-    expect(poachChance(30, 5, cfg)).toBeGreaterThan(poachChance(30, 0, cfg));
-    expect(poachChance(0, 0, cfg)).toBeGreaterThanOrEqual(cfg.strategy.poach.minChance);
-    expect(poachChance(10 ** 6, 6, cfg)).toBe(cfg.strategy.poach.maxChance);
-  });
-});

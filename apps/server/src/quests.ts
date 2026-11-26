@@ -26,8 +26,6 @@ export function delta(q: Pick<QuestDef, 'type' | 'target'>, e: GameEvent): { add
       return e.type === 'WarFought' ? { add: 1 } : null;
     case 'gov':
       return e.type === 'GovCommand' ? { add: 1 } : null;
-    case 'intrigue':
-      return e.type === 'IntrigueDone' ? { add: 1 } : null;
     case 'spar':
       return e.type === 'SparDone' && (q.target === 'any' || e.targetId === `fig:${q.target}` || e.targetId === `npc:${q.target}`) ? { add: 1 } : null;
     case 'reach':

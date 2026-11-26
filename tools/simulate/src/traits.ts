@@ -21,7 +21,7 @@ const SEEDS = Number(process.argv[2] ?? 12);
 const TRIALS = Number(process.argv[3] ?? 200);
 const LEVELS = [18, 22, 26, 30];
 const NPC_ROLES: Role[] = ['tank', 'dps', 'healer', 'dps', 'support'];
-const G = cfg.guildWar.npcGear;
+const G = { hp: 1.05, dmg: 1.05, armor: 1.2 };
 
 function npcTeam(level: number): PartyUnit[] {
   return NPC_ROLES.slice(0, 4).map((role, i) => {

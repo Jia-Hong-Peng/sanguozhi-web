@@ -1,4 +1,4 @@
-/** 兵法(職業、技能、戰術)與勢力戰的 API 型別。 */
+/** 兵法(職業、技能、戰術)的 API 型別。 */
 import type { PartyBattleView } from './api3';
 
 export interface TacticRule {
@@ -48,20 +48,3 @@ export interface SkillsView {
   conds: Array<{ id: string; label: string; unit: string; needsValue: boolean; min: number; max: number }>;
   maxTactics: number;
 }
-
-export interface GuildWarView {
-  serverTime: number;
-  inGuild: boolean;
-  myRole: string | null;
-  canManage: boolean;
-  myFaction: { id: string; name: string } | null;
-  standings: Array<{ id: string; name: string; squads: number; wins: number; losses: number }>;
-  guild: { id: string; name: string; wins: number; losses: number; readyAt: number } | null;
-  rules: { teamMax: number; cooldownHours: number; shieldHours: number; goldFights: number; fame: number; rewardCooldownHours: number; rewardsPerPerson: number };
-  team: Array<{ id: string; name: string; level: number; className: string | null; role: string; skills: number }>;
-  candidates: Array<{ id: string; name: string; level: number; className: string | null; inTeam: boolean }>;
-  rivals: Array<{ id: string; name: string; leader: string; members: number; wins: number; losses: number; npc: boolean; faction: { id: string; name: string } | null; canFight: boolean; team: number; shieldedUntil: number; shielded: boolean }>;
-  history: Array<{ id: string; attacker: string; defender: string; attackerWon: boolean; mineWon: boolean; mine: 'attacker' | 'defender'; rewarded: boolean; createdAt: number }>;
-}
-
-export type GuildWarReportView = Omit<PartyBattleView, 'rewards'> & { rewards: Record<string, { gold: number; fame: number }> };

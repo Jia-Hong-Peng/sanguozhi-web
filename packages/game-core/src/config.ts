@@ -22,7 +22,7 @@ export interface BalanceConfig {
     /** 生命低於最大生命的這個比例時,不能出征(避免白白浪費點數) */
     minFightPct: number;
   };
-  /** 行動力:出征、關隘、內政、謀略、參戰共用的一個資源池。關隘每打一關花 dungeonStageCost 點。 */
+  /** 行動力:出征、關隘、內政、參戰共用的一個資源池。關隘每打一關花 dungeonStageCost 點。 */
   points: { action: { max: number; regenMinutes: number }; dungeonStageCost: number };
   combat: {
     baseHit: number;
@@ -123,9 +123,7 @@ export interface BalanceConfig {
     fameRankJump: number;
   };
   quests: { storyMaxActive: number };
-  /** 玩家之間的材料市集 */
-  market: { maxListings: number; saleFeePct: number; maxQty: number; maxPrice: number };
-  /** 防洗錢:同一組買賣雙方在視窗時間內最多成交幾次(拍賣與市集共用) */
+  /** 防洗錢:同一組買賣雙方在視窗時間內最多成交幾次 */
   trade: { pairLimit: number; windowHours: number };
   auction: {
     durationsHours: number[];
@@ -159,7 +157,7 @@ export interface BalanceConfig {
     messageCooldownSeconds: number;
     minDonation: number;
   };
-  /** 天下:勢力、內政、戰爭、謀略 */
+  /** 天下:勢力、內政、戰爭 */
   strategy: {
     joinMinLevel: number;
     /** 離開勢力後多少小時內不能再仕官(遊戲速度會縮短) */
@@ -222,21 +220,6 @@ export interface BalanceConfig {
       /** 小隊對手的強度係數 */
       squadPower: number;
     };
-    intrigue: {
-      points: number;
-      goldBase: number;
-      baseChance: number;
-      perInt: number;
-      cooldownMinutes: number;
-      failHpPct: number;
-      intelPoints: number;
-      intelMinutes: number;
-      rumor: [number, number];
-      arson: [number, number];
-      discord: [number, number];
-      contribution: number;
-    };
-    poach: { goldPerLevel: number; baseChance: number; chaDiv: number; minChance: number; maxChance: number; points: number; failLossFrac: number; absentHours: number; gradeCost: Record<'C' | 'B' | 'A' | 'S', number> };
     /** NPC 勢力每輪宣戰的機率、城池每輪自然成長 */
     ai: { warChance: number; growthPerRound: number; maxActiveWars: number };
   };
@@ -248,13 +231,11 @@ export interface BalanceConfig {
     maxCatchUp: number;
     /** 等級飽和成長的時間常數(遊戲小時) */
     growthHours: number;
-    /** 同時最多幾件 NPC 的拍賣、幾筆 NPC 的市集上架 */
+    /** 同時最多幾件 NPC 的拍賣 */
     maxAuctions: number;
-    maxMarket: number;
     /** 每輪每個名額的行動機率 */
     listChance: number;
     bidChance: number;
-    marketChance: number;
     chatChance: number;
     /** 玩家的拍賣上架至少過了幾分鐘,NPC 才會看一眼(避免瞬間被買走) */
     minAgeMinutes: number;
@@ -263,9 +244,6 @@ export interface BalanceConfig {
     /** NPC 上架的起標價 = 店面價 × 這個區間;直購價 = 起標價 × buyoutMult */
     listMarkup: [number, number];
     buyoutMult: number;
-    /** 材料公道單價,NPC 只收單價不高於 公道價 × buyMaterialMax 的玩家上架 */
-    materialPrice: Record<'iron' | 'leather' | 'jade' | 'essence', number>;
-    buyMaterialMax: number;
     /** 傳聞最多保留幾筆 */
     feedMax: number;
   };
@@ -318,23 +296,6 @@ export interface BalanceConfig {
     cooldownDays: number;
     /** 名將沒有玩家給的裝備,用這組係數代替 */
     gear: { hp: number; dmg: number; armor: number };
-  };
-  /** 勢力戰:小隊之間的隊伍戰 */
-  guildWar: {
-    teamMax: number;
-    cooldownHours: number;
-    shieldHours: number;
-    /** 勝方真人出戰者的獎勵 = goldFights × 一場同等級出征的金幣 */
-    goldFights: number;
-    fame: number;
-    /** 勝方真人出戰者替自己勢力累積的戰功 */
-    contribution: number;
-    /** 同一組對手在這段時間內只有第一場有獎勵 */
-    rewardCooldownHours: number;
-    /** 同一個人在 rewardCooldownHours 內最多領幾次勢力戰獎勵(擋「開很多小隊輪流送勝場」) */
-    rewardsPerPerson: number;
-    /** NPC 小隊替身的「裝備」係數(部將公式沒有裝備) */
-    npcGear: { hp: number; dmg: number; armor: number };
   };
   /** 兵法:職業、技能與戰術 */
   skills: {
@@ -434,22 +395,8 @@ export interface BalanceConfig {
   };
   /** 日曆:起始年與「現實幾小時 = 遊戲一天」(再除以 gameSpeed)。決定歷史大事多久發生一次。 */
   calendar: { startYear: number; realHoursPerGameDay: number };
-  /** 城中行程:武將在城裡安排的事 */
+  /** 城中:同城名冊、聊天、結伴、切磋、定居 */
   city: {
-    durationsHours: number[];
-    /** 閉關:每遊戲小時獲得「本級升級所需經驗」的比例 */
-    drillExpPct: number;
-    /** 靜養:每遊戲小時回復最大生命的比例 */
-    restHealPct: number;
-    tradeBase: number;
-    tradePerLevel: number;
-    tradePerCha: number;
-    patrolContribution: number;
-    patrolDefense: number;
-    patrolLoyalty: number;
-    gossipMinHours: number;
-    /** 打聽到的情報有效時間(分鐘,遊戲速度會縮短) */
-    gossipIntelMinutes: number;
     /** NPC 每隔幾遊戲小時換一座城 */
     npcStayHours: number;
     /** 同城名冊最多列出幾位真人 */
@@ -458,8 +405,6 @@ export interface BalanceConfig {
     chatCooldownSeconds: number;
     chatKeep: number;
     chatShow: number;
-    /** 結伴:伴侶在同一座城時,行程獎勵加成 */
-    companionBonus: number;
     inviteMinutes: number;
     /** 切磋:同一對手冷卻(分鐘)、每日上限、經驗比例與敗者係數、NPC 對手的縮放範圍 */
     sparCooldownMinutes: number;
@@ -468,10 +413,9 @@ export interface BalanceConfig {
     sparLossFactor: number;
     sparNpcMin: number;
     sparNpcMax: number;
-    /** 定居:改家鄉要花的金幣(每級)、冷卻(遊戲小時)、在家靜養的加成 */
+    /** 定居:改家鄉要花的金幣(每級)、冷卻(遊戲小時) */
     homeGoldPerLevel: number;
     homeCooldownHours: number;
-    homeRestBonus: number;
     /** 行程日誌最多回傳幾筆 */
     logShow: number;
   };
@@ -484,7 +428,7 @@ export interface BalanceConfig {
     bossKill: number;
     /** 完成一個劇情任務(含分支與任務鏈) */
     storyQuest: number;
-    /** 時代的主角勢力,期間內所有戰功(戰鬥、劇情任務、勢力戰)乘上這個倍率 */
+    /** 時代的主角勢力,期間內所有戰功(戰鬥、劇情任務)乘上這個倍率 */
     eraFactionMult: number;
     /** 每 2 個官階多幾個部將名額 */
     rosterPerTwoRanks: number;
@@ -536,8 +480,6 @@ export interface BalanceConfig {
       /** 請益的經驗:升級所需經驗的比例;每一階交情再多 learnTierBonus */
       learnExpPct: number;
       learnTierBonus: number;
-      /** 請益時領悟(屬性歷練 +1)的機率,依交情階級 0–3 */
-      insight: [number, number, number, number];
       /** 敘談時聽到風聲(下一件歷史大事)的機率,相識以上才有 */
       rumor: number;
     };
@@ -548,8 +490,6 @@ export interface BalanceConfig {
       minPoints: number;
       /** 祭禮的花費:幾場同等級出征的金幣 */
       goldFights: number;
-      /** 結義時得到的屬性歷練(他的定位對應的屬性) */
-      growth: number;
       /** 義兄弟助陣之後隔幾天可以再請(一般是 assist.cooldownDays) */
       assistCooldownDays: number;
       /** 義兄弟離世時的遺贈:名望與金幣(幾場出征) */
@@ -567,7 +507,7 @@ export interface BalanceConfig {
       /** 對決的經驗是一般切磋的幾倍 */
       expMult: number;
       /** 了結宿怨的獎勵 */
-      settle: { fame: number; jade: number; bond: number; growth: number };
+      settle: { fame: number; jade: number; bond: number };
       /** 認輸賠的名望:比例與下限 */
       abandonFamePct: number;
       abandonFameMin: number;
@@ -585,28 +525,14 @@ export interface BalanceConfig {
     spar: number;
     sparWin: number;
     story: number;
-    /** 在他所在的城領取行程獎勵:每遊戲小時 */
-    activityPerHour: number;
-    encounter: number;
     /** 和他同勢力時的倍率 */
     sameFactionMult: number;
-    /** 請教:相識以上,在他所在的城閉關練武、或和他切磋,經驗加成 */
+    /** 請教:相識以上,和他切磋的經驗加成 */
     consultExpBonus: number;
     /** 品級 A、S 的人物要有這麼多名望才開始累積交情 */
     fameGate: { A: number; S: number };
     /** 第一位和某人物成為知交的玩家記入年表 */
     chronicleTier: number;
-  };
-  /** 見聞:行程、切磋、抵達時有機率遇到的小事 */
-  encounters: {
-    activityPerHour: number;
-    activityMax: number;
-    arrive: number;
-    spar: number;
-    /** 每 24 遊戲小時最多幾件 */
-    dailyMax: number;
-    /** 城內頁顯示最近幾件 */
-    show: number;
   };
   /** 年表:玩家做過的事 */
   chronicle: { cityShow: number; pageSize: number; fameFirstFrom: number };
@@ -622,28 +548,6 @@ export interface BalanceConfig {
     lowHpBelow: number;
     /** 「追擊」效果:敵人生命低於這個比例時生效 */
     executeBelow: number;
-  };
-  /** 拔擢:發現可造之材、請名師培養成部將 */
-  prospects: {
-    /** 發現的機率:打贏首領、通關關隘、參戰獲勝 */
-    /** 發現可造之材的機率:擊敗首領、通關關隘、參戰獲勝、遇到一件見聞 */
-    find: { boss: number; dungeon: number; war: number; encounter: number };
-    /** 同時最多保留幾名(含培養中的) */
-    maxHeld: number;
-    /** 同時最多培養幾名 */
-    maxTraining: number;
-    /** 培養要幾個遊戲小時 */
-    trainHours: number;
-    /** 請名將當名師需要的交情階級(2 = 相熟) */
-    mentorTier: number;
-    /** 同一位名師帶完一名門生後,要隔幾個遊戲日(24 遊戲小時)才能再帶 */
-    mentorCooldownDays: number;
-    /** 出師時的等級比玩家低幾級 */
-    levelGap: number;
-    /** 資質權重 [庸才, 良才, 英才, 奇才] */
-    grades: { self: number[]; low: number[]; high: number[] };
-    /** 師承:學到名師招牌特技的機率 */
-    inherit: { teachable: number; signature: number; closeMult: number };
   };
   /** 同門連鎖(隊伍戰鬥)。power 設為 0 就整個關閉 */
   chain: { chance: number; closeChance: number; power: number };

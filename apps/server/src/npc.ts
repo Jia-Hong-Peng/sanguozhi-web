@@ -1,16 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import {
-  MATERIAL_NAMES,
-  MATERIALS,
   antiSnipe,
   auctionDurationMs,
   auctionMinBid,
-  auctionSaleSplit,
   createRng,
   generateItem,
   itemAvailableAt,
   itemPrice,
-  materialFairUnit,
   maxHp,
   npcBidCeiling,
   npcFame,
@@ -20,7 +16,6 @@ import {
   npcWins,
   rollRarity,
   type Item,
-  type MaterialKind,
   type Rng,
 } from '@sgz/core';
 import { affixes, cities, factions, feedLines, itemTemplates, npcChatter, npcGuilds, npcs, startCityId } from '@sgz/data';
@@ -34,7 +29,7 @@ type Row = Record<string, any>;
 
 /**
  * NPC(江湖客):讓單人也有人氣。他們是真的角色列(is_npc = 1),
- * 所以排行榜、小隊、拍賣、市集都不需要特別處理。
+ * 所以排行榜、小隊、拍賣都不需要特別處理。
  * 沒有排程器:任何玩家的請求都會順便檢查「該動了嗎」,補算最多 maxCatchUp 輪。
  *
  * NPC 的規則刻意保守,不會變成賺錢機器:
@@ -155,7 +150,6 @@ export class NpcService {
     this.cityRound(rng);
     this.listAuction(rng, people, now);
     this.bidOnPlayers(rng, people, now);
-    this.marketRound(rng, people, now);
     for (const gd of npcGuilds) {
       if (!rng.chance(N.chatChance)) continue;
       const members = npcs.filter((x) => x.guild === gd.id);
@@ -239,44 +233,4 @@ export class NpcService {
     }
   }
 
-  private marketRound(rng: Rng, people: Row[], now: number): void {
-    const cfg = this.g.cfg;
-    const N = cfg.npc;
-    // 收購:玩家的上架單價不高於公道價 × buyMaterialMax 才收
-    const minAge = N.minAgeMinutes * 60_000 / Math.max(0.0001, cfg.gameSpeed);
-    const lots = this.g.db
-      .prepare(
-        `SELECT m.* FROM market_listings m JOIN characters c ON c.id = m.seller_id
-         WHERE m.status = 'active' AND c.is_npc = 0 AND m.created_at <= ? ORDER BY m.created_at`,
-      )
-      .all(now - minAge) as Row[];
-    for (const l of lots) {
-      if (!rng.chance(N.marketChance)) continue;
-      const kind = l.kind as MaterialKind;
-      if (l.price / l.qty > materialFairUnit(kind, cfg) * N.buyMaterialMax) continue;
-      const buyer = rng.pick(people);
-      const res = this.g.db.prepare("UPDATE market_listings SET status = 'sold', buyer_id = ?, settled_at = ? WHERE id = ? AND status = 'active'").run(buyer.id, now, l.id);
-      if (Number(res.changes) !== 1) continue;
-      const { sellerGets } = auctionSaleSplit(l.price, { ...cfg, auction: { ...cfg.auction, saleFeePct: cfg.market.saleFeePct } });
-      this.mail.send(l.seller_id, { kind: 'gold', gold: sellerGets, note: `市集成交:${MATERIAL_NAMES[kind]} ×${l.qty},售價 ${l.price},扣除手續費後所得 ${sellerGets} 金幣` });
-      this.feed('market', feedLines.buyMarket(buyer.name, MATERIAL_NAMES[kind], l.qty));
-      break; // 每輪最多收一筆
-    }
-    // 下架一筆過期的 NPC 上架,讓市場不是一成不變
-    const mine = this.g.db.prepare("SELECT m.id FROM market_listings m JOIN characters c ON c.id = m.seller_id WHERE m.status = 'active' AND c.is_npc = 1").all() as Row[];
-    if (mine.length > 0 && rng.chance(0.2)) {
-      this.g.db.prepare("UPDATE market_listings SET status = 'cancelled', settled_at = ? WHERE id = ? AND status = 'active'").run(now, rng.pick(mine).id);
-    }
-    // 自己上架
-    if (mine.length < N.maxMarket && rng.chance(N.marketChance)) {
-      const seller = rng.pick(people);
-      const kind = rng.pick(MATERIALS);
-      const qty = rng.int(5, 40);
-      const unit = materialFairUnit(kind, cfg) * rng.range(0.95, 1.3);
-      this.g.db
-        .prepare("INSERT INTO market_listings (id, seller_id, kind, qty, price, status, created_at) VALUES (?, ?, ?, ?, ?, 'active', ?)")
-        .run(randomUUID(), seller.id, kind, qty, Math.max(1, Math.round(unit * qty)), now);
-      this.feed('market', feedLines.market(seller.name, MATERIAL_NAMES[kind], qty));
-    }
-  }
 }

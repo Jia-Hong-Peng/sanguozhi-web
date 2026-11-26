@@ -22,7 +22,7 @@ export interface BondState {
 
 /**
  * 交情:玩家與歷史人物的關係。
- * 來源都是玩家本來就在做的事:切磋、他發的劇情任務、在他所在的城做行程、見聞。
+ * 來源都是玩家本來就在做的事:拜訪、切磋、他發的劇情任務。
  * 每位人物每 24 遊戲小時有上限(劇情任務不受限);品級 A、S 的人物要有名望才開始累積。
  */
 export class BondService {
@@ -115,37 +115,9 @@ export class BondService {
     return Math.round(((r.points as number) - points) * 10) / 10;
   }
 
-  /** 這座城裡,我已相識、且交情最高的那位人物(請教與同城行程用)。 */
-  private mentorAt(characterId: string, cityId: string): FigureDef | null {
-    let best: FigureDef | null = null;
-    let bestPts = -1;
-    for (const d of this.hist.figuresAt(cityId)) {
-      const pts = (this.row(characterId, d.id)?.points as number | undefined) ?? 0;
-      if (bondTier(pts, this.g.cfg) >= 1 && pts > bestPts) {
-        best = d;
-        bestPts = pts;
-      }
-    }
-    return best;
-  }
-
-  /** 請教:這座城有我已相識的人物時,閉關練武的經驗加成(沒有就是 0)。 */
-  consultBonus(characterId: string, cityId: string): { bonus: number; name: string } | null {
-    const d = this.mentorAt(characterId, cityId);
-    return d ? { bonus: this.g.cfg.bonds.consultExpBonus, name: d.name } : null;
-  }
-
   /** 請教:和已相識的人物切磋,經驗加成。 */
   sparBonus(characterId: string, figureId: string): number {
     return this.tierOf(characterId, figureId) >= 1 ? this.g.cfg.bonds.consultExpBonus : 0;
-  }
-
-  /** 在某座城領取行程獎勵:和同城交情最高的那位(已相識)增加交情。 */
-  onActivity(characterId: string, cityId: string, hours: number): { name: string; gained: number } | null {
-    const d = this.mentorAt(characterId, cityId);
-    if (!d) return null;
-    const gained = this.add(characterId, d.id, this.g.cfg.bonds.activityPerHour * hours);
-    return gained > 0 ? { name: d.name, gained } : null;
   }
 
   private entry(characterId: string, d: FigureDef, hereCity: string | null) {
@@ -192,8 +164,6 @@ export class BondService {
         spar: cfg.bonds.spar,
         sparWin: cfg.bonds.sparWin,
         story: cfg.bonds.story,
-        activityPerHour: cfg.bonds.activityPerHour,
-        encounter: cfg.bonds.encounter,
         sameFactionMult: cfg.bonds.sameFactionMult,
         consultPct: Math.round(cfg.bonds.consultExpBonus * 100),
         fameGate: cfg.bonds.fameGate,

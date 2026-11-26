@@ -18,7 +18,6 @@ export type AchievementMetric =
   | 'guild' // 加入小隊
   | 'login' // 最長連續簽到天數
   | 'traits' // 學會的招牌特技數
-  | 'pupils' // 有名師的門生數
   | 'close_bonds' // 結為知交的歷史人物數
   | 'assists' // 請過助陣的名將數(不同人)
   | 'dungeon_kinds'; // 通關過幾座不同的關隘
@@ -68,8 +67,6 @@ export const achievements: AchievementDef[] = [
   a('assist_5', '戰鬥', '群英相助', '請過 5 位不同的名將助陣', 'assists', 5, 8, 20000),
   a('trait_1', '成長', '登堂入室', '拜師學會 1 個招牌特技', 'traits', 1, 2, 2000),
   a('trait_4', '成長', '博採眾長', '拜師學會 4 個招牌特技', 'traits', 4, 6, 15000),
-  a('pupil_1', '成長', '桃李初成', '請名師帶出 1 名門生', 'pupils', 1, 3, 3000),
-  a('pupil_4', '成長', '門生滿堂', '請名師帶出 4 名門生', 'pupils', 4, 8, 20000),
   a('close_1', '社群', '莫逆之交', '和 1 位歷史人物結為知交', 'close_bonds', 1, 3, 3000),
   a('close_5', '社群', '交遊天下', '和 5 位歷史人物結為知交', 'close_bonds', 5, 10, 30000),
   a('craft_1', '收藏', '鐵匠學徒', '鍛造 1 件裝備', 'crafts', 1, 1, 300),
@@ -108,7 +105,7 @@ export type JadeSku =
   | { id: string; name: string; description: string; cost: number; kind: 'consumable'; consumable: string; count: number }
   | { id: string; name: string; description: string; cost: number; kind: 'roster'; max: number }
   | { id: string; name: string; description: string; cost: number; kind: 'rename' }
-  /** 清掉名將助陣與名師帶門生的冷卻(沒有人在冷卻時不能買) */
+  /** 清掉名將助陣的冷卻(沒有人在冷卻時不能買) */
   | { id: string; name: string; description: string; cost: number; kind: 'cooldown' };
 
 /** 玉石只能從任務、關隘、成就與簽到取得,不能花錢買。商人賣的都是方便,不是戰力。 */
@@ -120,7 +117,7 @@ export const jadeShop: JadeSku[] = [
   { id: 'boon_exp_pack', name: '兵書摘要 ×3', description: '三份兵書摘要:用了之後一小時內經驗 +10%。', cost: 5, kind: 'consumable', consumable: 'boon_exp', count: 3 },
   { id: 'boon_gold_pack', name: '行商路引 ×3', description: '三份行商路引:用了之後一小時內金幣 +10%。', cost: 5, kind: 'consumable', consumable: 'boon_gold', count: 3 },
   { id: 'boon_drop_pack', name: '尋寶圖 ×3', description: '三份尋寶圖:用了之後一小時內掉寶 +15%。', cost: 6, kind: 'consumable', consumable: 'boon_drop', count: 3 },
-  { id: 'invitation', name: '催請帖', description: '備一份厚禮,讓幫過你的名將與名師立刻再有空(清掉助陣與帶門生的冷卻)。', cost: 10, kind: 'cooldown' },
+  { id: 'invitation', name: '催請帖', description: '備一份厚禮,讓幫過你的名將立刻再有空(清掉助陣的冷卻)。', cost: 10, kind: 'cooldown' },
   { id: 'roster_slot', name: '擴編名冊', description: '部將名冊上限 +1(最多 +4)。', cost: 15, kind: 'roster', max: 4 },
   { id: 'rename', name: '改名帖', description: '改一次武將名稱。', cost: 20, kind: 'rename' },
 ];

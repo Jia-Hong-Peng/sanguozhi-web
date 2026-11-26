@@ -1,4 +1,4 @@
-/** 階段 6(天下)的 API 型別:大地圖、官府、戰爭、謀略與挖角。 */
+/** 階段 6(天下)的 API 型別:大地圖、官府、戰爭。 */
 
 export interface MapCity {
   id: string;
@@ -9,7 +9,6 @@ export interface MapCity {
   y: number;
   factionId: string;
   exact: boolean;
-  intel: boolean;
   neighbors: string[];
   gold: number;
   food: number;
@@ -106,15 +105,3 @@ export interface WarsView {
   rules: { maxFights: number; fightPoints: number; bonusPerWin: number; bonusCap: number; minTroops: number; declareRank: number };
 }
 
-export interface IntrigueView {
-  serverTime: number;
-  gov: { current: number; max: number; msToNext: number | null };
-  member: boolean;
-  kinds: Array<{ id: string; name: string; hint: string }>;
-  gold: number;
-  points: number;
-  intelPoints: number;
-  here: string;
-  targets: Array<{ id: string; name: string; faction: string; chance: number; cooldowns: Record<string, number> }>;
-  officers: Array<{ id: string; name: string; role: string; roleName: string; level: number; grade: string; gradeName: string; note: string; cost: number; chance: number; joinLevel: number }>;
-}

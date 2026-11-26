@@ -63,6 +63,8 @@ const set = (w: World, p: Player, cols: Record<string, number | string | null>) 
 };
 const place = (w: World, p: Player, cityId: string) => set(w, p, { city_id: cityId, travel_to: null, travel_arrives_at: null });
 const refill = (w: World, p: Player) => set(w, p, { exp_points: 30, exp_points_updated_at: w.clock.t });
+const noGrowth = { g_str: 0, g_dex: 0, g_agi: 0, g_con: 0, g_cha: 0, g_int: 0 };
+const growth = (w: World, p: Player) => ({ ...(w.built.db.prepare('SELECT g_str, g_dex, g_agi, g_con, g_cha, g_int FROM characters WHERE id = ?').get(p.id) as Record<string, number>) });
 const bondOf = (w: World, p: Player, fig: string) => ((w.built.db.prepare('SELECT points FROM bonds WHERE character_id = ? AND figure_id = ?').get(p.id, fig) as any)?.points ?? 0) as number;
 const setBond = (w: World, p: Player, fig: string, points: number) =>
   w.built.db.prepare('INSERT INTO bonds (character_id, figure_id, points, day_key, day_gain, met_at) VALUES (?, ?, ?, -1, 0, 0) ON CONFLICT(character_id, figure_id) DO UPDATE SET points = excluded.points').run(p.id, fig, points);
@@ -156,21 +158,22 @@ describe('拜訪', () => {
     expect((await visit(a, 'nobody', 'chat')).status).toBe(404);
   });
 
-  it('請益的領悟:機率設成一定中的時候,得到他那一路的屬性歷練,而且不超過上限', async () => {
-    const w = await world({ relations: { ...X, visit: { ...X.visit, insight: [1, 1, 1, 1] } } });
+  it('請益不再有領悟:不論交情多深,回應裡沒有 insight,也不會增加屬性歷練', async () => {
+    const w = await world();
     const a = await w.join('甲君');
     goto(w, 185, 1);
     place(w, a, 'ye');
-    refill(w, a);
-    const r = await visit(a, 'luzhi', 'learn');
-    expect(r.json.visit.insight).toBe('智慧');
-    expect(row(w, a).g_int).toBe(1);
-    expect(r.json.character.attributes.int.growth).toBe(1);
-    w.clock.t += dayMs(w);
-    refill(w, a);
-    set(w, a, { g_int: w.cfg.council.growthCap });
-    expect((await visit(a, 'luzhi', 'learn')).json.visit.insight).toBeNull();
-    expect(row(w, a).g_int).toBe(w.cfg.council.growthCap);
+    for (const points of [0, w.cfg.bonds.tiers[1]!, w.cfg.bonds.tiers[2]!]) {
+      w.clock.t += dayMs(w);
+      refill(w, a);
+      setBond(w, a, 'luzhi', points);
+      const r = await visit(a, 'luzhi', 'learn');
+      expect(r.status).toBe(200);
+      expect(r.json.visit.exp).toBeGreaterThan(0);
+      expect(r.json.visit).not.toHaveProperty('insight');
+      expect(growth(w, a)).toEqual(noGrowth);
+    }
+    expect((await bonds(a)).relations.rules).not.toHaveProperty('insightPct');
   });
 
   it('總覽的提示會提醒城裡有人還沒拜訪', async () => {
@@ -187,7 +190,7 @@ describe('拜訪', () => {
 });
 
 describe('結義', () => {
-  it('交情夠、同城、付得起祭禮才行;結義後有信物的歷練、進年表、拜訪免行動力', async () => {
+  it('交情夠、同城、付得起祭禮才行;結義後進年表、拜訪免行動力;不再給屬性歷練', async () => {
     const w = await world();
     const a = await w.join('甲君');
     goto(w, 185, 1);
@@ -208,12 +211,15 @@ describe('結義', () => {
     const r = await a.call('POST', '/api/relations/swear', { figureId: 'luzhi' });
     expect(r.status).toBe(200);
     // 盧植 38 級,比我高:是義兄
-    expect(r.json.sworn).toMatchObject({ figureName: '盧植', title: '義兄', gold: cost, growth: { attrName: '智慧', points: X.sworn.growth } });
+    expect(r.json.sworn).toMatchObject({ figureName: '盧植', title: '義兄', gold: cost });
+    // 結義不再給屬性歷練
+    expect(r.json.sworn).not.toHaveProperty('growth');
     expect(r.json.sworn.text).toContain('義兄');
     expect(r.json.sworn.text).not.toMatch(/\{\w+\}/);
     expect(row(w, a).gold).toBe(1000000 - cost);
-    expect(row(w, a).g_int).toBe(X.sworn.growth);
+    expect(growth(w, a)).toEqual(noGrowth);
     expect(r.json.bonds.relations.sworn).toEqual([expect.objectContaining({ figureId: 'luzhi', title: '義兄', cityName: '鄴', alive: true })]);
+    expect(r.json.bonds.relations.sworn[0]).not.toHaveProperty('attrName');
     expect(r.json.bonds.figures.find((f: any) => f.id === 'luzhi').rel).toMatchObject({ relation: 'sworn', relationText: '義兄' });
     expect((w.built.db.prepare("SELECT text FROM chronicle WHERE kind = 'sworn'").get() as any).text).toContain('甲君與盧植在鄴結為異姓兄弟');
     expect((await a.call('POST', '/api/relations/swear', { figureId: 'luzhi' })).json.error.code).toBe('ALREADY');
@@ -342,7 +348,8 @@ describe('宿敵', () => {
     const me = row(w, a);
     expect(me.fame).toBe(fame0 + X.rival.settle.fame);
     expect(me.jade).toBe(jade0 + X.rival.settle.jade);
-    expect(me.g_int).toBe(X.rival.settle.growth);
+    // 了結宿怨不再給屬性歷練
+    expect(growth(w, a)).toEqual(noGrowth);
     expect(bondOf(w, a, 'luzhi')).toBeGreaterThanOrEqual(bond0 + X.rival.settle.bond);
     const b = await bonds(a);
     expect(b.relations.rival).toBeNull();

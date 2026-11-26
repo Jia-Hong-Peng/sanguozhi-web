@@ -15,15 +15,13 @@ import { Story } from './pages/Story';
 import { Overview } from './pages/Overview';
 import { Shop } from './pages/Shop';
 import { WorldMap } from './pages/WorldMap';
-import { Hall, Intrigue, WarRoom } from './pages/Strategy';
+import { Hall, WarRoom } from './pages/Strategy';
 import { Skills } from './pages/Skills';
 import { Bonds } from './pages/Bonds';
-import { GuildWar, GuildWarReport } from './pages/GuildWar';
 import { Training } from './pages/Training';
 import { Council } from './pages/Council';
 import { Ambition } from './pages/Ambition';
 import { Auction } from './pages/Auction';
-import { Market } from './pages/Market';
 import { Achievements, Guild, JadeMerchant, Leaderboard, Mailbox } from './pages/Social';
 
 interface MenuItem {
@@ -51,7 +49,7 @@ const GROUPS: Array<{ title: string; items: MenuItem[] }> = [
     title: '天下',
     items: [
       { id: 'world', label: '天下地圖' },
-      { id: 'hall', label: '勢力', tabs: [{ id: 'hall', label: '官府' }, { id: 'war', label: '軍務' }, { id: 'intrigue', label: '謀略' }, { id: 'guild', label: '小隊' }, { id: 'guildwar', label: '勢力戰' }] },
+      { id: 'hall', label: '勢力', tabs: [{ id: 'hall', label: '官府' }, { id: 'war', label: '軍務' }, { id: 'guild', label: '小隊' }] },
       { id: 'bonds', label: '人物', tabs: [{ id: 'bonds', label: '名將錄' }, { id: 'story', label: '劇情任務' }, { id: 'history', label: '史書' }] },
       { id: 'leaderboard', label: '排行與成就', tabs: [{ id: 'leaderboard', label: '排行榜' }, { id: 'achievements', label: '成就' }] },
     ],
@@ -68,7 +66,7 @@ const GROUPS: Array<{ title: string; items: MenuItem[] }> = [
     title: '買賣',
     items: [
       { id: 'weaponsmith', label: '商店', tabs: [{ id: 'weaponsmith', label: '兵器' }, { id: 'armorsmith', label: '盔甲' }, { id: 'general', label: '雜貨' }, { id: 'alchemist', label: '藥鋪' }, { id: 'jade', label: '玉石商人' }] },
-      { id: 'auction', label: '交易', tabs: [{ id: 'auction', label: '拍賣行' }, { id: 'market', label: '市集' }] },
+      { id: 'auction', label: '拍賣行' },
     ],
   },
 ];
@@ -198,7 +196,6 @@ export function Layout() {
           {page === 'council' && <Council />}
           {page === 'hall' && <Hall />}
           {page === 'war' && <WarRoom />}
-          {page === 'intrigue' && <Intrigue />}
           {page === 'arena' && <Arena />}
           {page === 'mercenaries' && <Mercenaries />}
           {page === 'dungeons' && <Dungeons />}
@@ -209,10 +206,8 @@ export function Layout() {
           {page === 'general' && <Shop merchant="general" />}
           {page === 'alchemist' && <Shop merchant="alchemist" />}
           {page === 'auction' && <Auction />}
-          {page === 'market' && <Market />}
           {page === 'jade' && <JadeMerchant />}
           {page === 'guild' && <Guild />}
-          {page === 'guildwar' && (route[1] ? <GuildWarReport id={route[1]} /> : <GuildWar />)}
           {page === 'skills' && <Skills />}
           {page === 'leaderboard' && <Leaderboard />}
           {page === 'achievements' && <Achievements />}
@@ -294,7 +289,7 @@ function Header() {
           <div className="bar hp"><div style={{ width: pct(char.hp, char.maxHp) }} /></div>
           <span className="meter-num">{char.hp}/{char.maxHp}</span>
         </div>
-        <div className={ap.current === 0 ? 'meter low' : 'meter'} title={`行動力 ${ap.current} / ${ap.max}${remain !== null ? `,下一點 ${formatDuration(remain)}` : ''}\n出征 1 點、關隘每關 3 點、內政與謀略與參戰依指令`}>
+        <div className={ap.current === 0 ? 'meter low' : 'meter'} title={`行動力 ${ap.current} / ${ap.max}${remain !== null ? `,下一點 ${formatDuration(remain)}` : ''}\n出征 1 點、關隘每關 3 點、內政與參戰依指令`}>
           <Icon kind="ap" />
           <div className="bar ap"><div style={{ width: pct(ap.current, ap.max) }} /></div>
           <span className="meter-num">{ap.current}/{ap.max}{remain !== null && <span className="meter-sub"> {formatDuration(remain)}</span>}</span>

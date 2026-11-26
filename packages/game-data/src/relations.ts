@@ -64,8 +64,6 @@ export const VISIT_LEARN: Record<Role, string[]> = {
   ],
 };
 
-/** 請益時的領悟。 */
-export const VISIT_INSIGHT = '回去的路上你反覆想著他的話,忽然通了一點。';
 
 /** 贈禮:收禮時的反應,依交情深淺。 */
 export const VISIT_GIFT: string[][] = [
@@ -108,6 +106,6 @@ export const RIVAL_SETTLED: string[] = [
 /** 三種拜訪方式的說明。 */
 export const VISIT_KIND_TEXT: Record<VisitKind, string> = {
   chat: '坐下來聊聊。交情增加得穩,偶爾會聽到一些風聲。',
-  learn: '向他討教。交情增加得少,但有經驗;相熟之後有機會領悟,得到屬性歷練。',
+  learn: '向他討教。交情增加得少,但有經驗。',
   gift: '帶一份禮去。要花金幣,交情增加得最多。',
 };

@@ -25,7 +25,6 @@ export class ClassService {
   /** 招牌特技(由 app 接上;沒接就沒有特技) */
   traits: { apply(characterId: string, unit: PartyUnit): PartyUnit } | null = null;
   /** 師門(由 app 接上;沒接就沒有同門連鎖) */
-  schools: { playerSchools(characterId: string): PartyUnit['schools']; mercSchools(ownerId: string, m: Mercenary): PartyUnit['schools'] } | null = null;
 
   constructor(
     private readonly g: Game,
@@ -90,9 +89,7 @@ export class ClassService {
   /** 玩家的戰鬥單位:套上職業定位、被動、氣力、技能與戰術。沒有職業就維持原樣。 */
   playerUnit(characterId: string, base: PartyUnit): PartyUnit {
     const unit = this.classUnit(characterId, base);
-    const out = this.traits ? this.traits.apply(characterId, unit) : unit;
-    const schools = this.schools?.playerSchools(characterId);
-    return schools ? { ...out, schools } : out;
+    return this.traits ? this.traits.apply(characterId, unit) : unit;
   }
 
   private classUnit(characterId: string, base: PartyUnit): PartyUnit {
@@ -111,8 +108,7 @@ export class ClassService {
     if (!ownerId) return unit;
     const t = m.traitId ? traitById.get(m.traitId) : undefined;
     if (t) unit = { ...applyTraits(unit, t.fx), traitNames: [t.name] };
-    const schools = this.schools?.mercSchools(ownerId, m);
-    return schools ? { ...unit, schools } : unit;
+    return unit;
   }
 
   private decorate(base: PartyUnit, passive: { dmg?: number; armor?: number; taken?: number }, role: Role, maxSp: number, skillIds: string[], tactics: Tactic[]): PartyUnit {

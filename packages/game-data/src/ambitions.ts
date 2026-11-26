@@ -20,7 +20,6 @@ export type AmbitionMetric =
   | 'bonds' // 相識以上的歷史人物
   | 'close_bonds' // 知交
   | 'traits' // 學會的招牌特技
-  | 'pupils' // 出師的門生
   | 'mercs' // 部將人數
   | 'war_fights' // 參戰場數
   | 'cities' // 去過幾座城
@@ -42,7 +41,6 @@ export const AMBITION_METRIC_TEXT: Record<AmbitionMetric, string> = {
   bonds: '相識的歷史人物',
   close_bonds: '知交',
   traits: '學會的招牌特技',
-  pupils: '出師的門生',
   mercs: '部將人數',
   war_fights: '參戰場數',
   cities: '去過的城池',
@@ -86,7 +84,7 @@ export const ambitions: AmbitionDef[] = [
     name: '王佐之才',
     motto: '治世以大德,不以小惠。',
     description: '輔佐主公把地方治理好。看的是官階、評定的考核與主公的器重。',
-    kinds: ['gov', 'intrigue', 'loot'],
+    kinds: ['gov', 'war', 'loot'],
     stages: [
       { title: '書佐', needs: [n('rank', 1), n('council_a', 1)] },
       { title: '能吏', needs: [n('rank', 2), n('council_a', 4), n('favor', 20)] },
@@ -106,7 +104,7 @@ export const ambitions: AmbitionDef[] = [
       { title: '名士', needs: [n('fame', 300), n('cities', 5), n('bonds', 6), n('close_bonds', 1)] },
       { title: '座上賓', needs: [n('fame', 900), n('close_bonds', 3), n('traits', 1), n('stories', 3)] },
       { title: '群英之友', needs: [n('fame', 2500), n('cities', 12), n('close_bonds', 6), n('traits', 3)] },
-      { title: '天下名士', needs: [n('fame', 6000), n('close_bonds', 10), n('traits', 5), n('pupils', 2)] },
+      { title: '天下名士', needs: [n('fame', 6000), n('close_bonds', 10), n('traits', 5)] },
     ],
   },
   {

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { activityMs, activityReward, expToNext, type BalanceConfig } from '@sgz/core';
+import { expToNext, type BalanceConfig } from '@sgz/core';
 import { balance } from '@sgz/data';
 import { buildApp, type BuiltApp } from './app';
 
@@ -23,11 +23,11 @@ afterEach(async () => {
 
 const H = 3_600_000;
 
-async function world(over: Partial<BalanceConfig> = {}, encounters = false): Promise<World> {
+async function world(over: Partial<BalanceConfig> = {}): Promise<World> {
   const cfg = { ...balance, ...over } as BalanceConfig;
   const clock = { t: 1_700_000_000_000 };
   let seed = 4400;
-  const built = await buildApp({ dbPath: ':memory:', config: cfg, clock: () => clock.t, seedSource: () => ++seed, npc: false, encounters });
+  const built = await buildApp({ dbPath: ':memory:', config: cfg, clock: () => clock.t, seedSource: () => ++seed, npc: false });
   open.push(built);
   let n = 0;
   const join = async (name: string): Promise<Player> => {
@@ -46,7 +46,7 @@ async function world(over: Partial<BalanceConfig> = {}, encounters = false): Pro
   return { built, cfg, clock, join };
 }
 
-/** 一個「遊戲日」(24 遊戲小時)的真實毫秒:交情與見聞的每日上限用這個尺度。 */
+/** 一個「遊戲日」(24 遊戲小時)的真實毫秒:交情的每日上限用這個尺度。 */
 const dayMs = (w: World) => 86_400_000 / w.cfg.gameSpeed;
 const gameMin = (w: World, m: number) => (m * 60_000) / w.cfg.gameSpeed;
 
@@ -119,7 +119,7 @@ describe('交情', () => {
     expect(bondOf(w, b, 'caocao')).toBe(base(wonOf(rb, b)));
   });
 
-  it('請教:相識之後和他切磋經驗提高;在他所在的城閉關練武也提高,並增加交情', async () => {
+  it('請教:相識之後和他切磋經驗提高', async () => {
     const w = await world();
     const a = await w.join('甲君');
     const b = await w.join('乙君');
@@ -138,23 +138,8 @@ describe('交情', () => {
     const sparExp = (won: boolean, bonus: number) => Math.max(1, Math.round(expToNext(14, w.cfg) * w.cfg.city.sparExpPct * (won ? 1 : w.cfg.city.sparLossFactor) * (1 + bonus)));
     expect(expOf(ra).exp).toBe(sparExp(expOf(ra).won, w.cfg.bonds.consultExpBonus));
     expect(expOf(rb).exp).toBe(sparExp(expOf(rb).won, 0));
-
-    // 閉關練武 2 小時
-    const before = bondOf(w, a, 'luzhi')!;
-    for (const p of [a, b]) expect((await p.call('POST', '/api/city/activity', { kind: 'drill', hours: 2 })).status).toBe(200);
-    expect((await a.call('GET', '/api/city')).json.consult).toEqual({ bonus: w.cfg.bonds.consultExpBonus, name: '盧植' });
-    w.clock.t += activityMs(2, w.cfg) + 1000;
-    const ca = await a.call('POST', '/api/city/activity/claim', {});
-    const cb = await b.call('POST', '/api/city/activity/claim', {});
-    const base = activityReward('drill', 2, 14, 0, 0, w.cfg).exp;
-    expect(cb.json.reward.exp).toBe(base);
-    expect(cb.json.reward.consult).toBeUndefined();
-    expect(ca.json.reward.exp).toBe(Math.max(base + 1, Math.round(base * (1 + w.cfg.bonds.consultExpBonus))));
-    expect(ca.json.reward.consult).toBe('盧植');
-    expect(ca.json.reward.bondName).toBe('盧植');
-    expect(bondOf(w, a, 'luzhi')).toBeGreaterThan(before);
-    // 還不相識的人,做行程不會增加交情
-    expect(cb.json.reward.bondName).toBeUndefined();
+    // 見聞已移除:切磋的回應不再帶見聞
+    expect(ra.json).not.toHaveProperty('encounter');
   });
 
   it('完成他發的劇情任務 +15,不受每日上限', async () => {
@@ -188,117 +173,6 @@ describe('交情', () => {
     v = (await a.call('GET', '/api/bonds')).json;
     expect(v.figures.find((f: any) => f.id === 'luzhi')).toMatchObject({ status: 'gone', cityName: null });
     expect(bondOf(w, a, 'luzhi')).toBeGreaterThan(0);
-  });
-});
-
-describe('見聞', () => {
-  const always = { ...balance.encounters, activityPerHour: 1, activityMax: 1, arrive: 1, spar: 1 };
-
-  it('領取行程獎勵時遇到見聞:回應裡有內容與獎勵,城內頁列得出來;每個遊戲日有上限', async () => {
-    const w = await world({ encounters: { ...always, dailyMax: 2 } }, true);
-    const a = await w.join('甲君');
-    goto(w, 185, 1);
-    const seen: any[] = [];
-    for (let i = 0; i < 3; i++) {
-      expect((await a.call('POST', '/api/city/activity', { kind: 'trade', hours: 1 })).status).toBe(200);
-      w.clock.t += activityMs(1, w.cfg) + 1000;
-      const c = await a.call('POST', '/api/city/activity/claim', {});
-      expect(c.status).toBe(200);
-      seen.push(c.json.encounter);
-    }
-    expect(seen[0]).toMatchObject({ title: expect.any(String), text: expect.any(String) });
-    expect(seen[1]).not.toBeNull();
-    expect(seen[2]).toBeNull();
-    const city = (await a.call('GET', '/api/city')).json;
-    expect(city.encounters.recent).toHaveLength(2);
-    expect(city.encounters.left).toBe(0);
-    // 文字裡的佔位符都換掉了
-    for (const e of city.encounters.recent) expect(e.text).not.toMatch(/[{}]/);
-  });
-
-  it('預設(測試)關閉時,就算機率是 1 也不會遇到', async () => {
-    const w = await world({ encounters: always });
-    const a = await w.join('甲君');
-    await a.call('POST', '/api/city/activity', { kind: 'drill', hours: 1 });
-    w.clock.t += activityMs(1, w.cfg) + 1000;
-    expect((await a.call('POST', '/api/city/activity/claim', {})).json.encounter).toBeNull();
-  });
-
-  it('機率是 0 時不會遇到;同一件行程只擲一次', async () => {
-    const w = await world({ encounters: { ...always, activityPerHour: 0, activityMax: 0 } }, true);
-    const a = await w.join('甲君');
-    await a.call('POST', '/api/city/activity', { kind: 'drill', hours: 1 });
-    w.clock.t += activityMs(1, w.cfg) + 1000;
-    const c = await a.call('POST', '/api/city/activity/claim', {});
-    expect(c.json.encounter).toBeNull();
-    expect((await a.call('POST', '/api/city/activity/claim', {})).status).toBe(400);
-    expect((w.built.db.prepare('SELECT COUNT(*) AS n FROM encounter_log').get() as any).n).toBe(0);
-  });
-
-  it('旅行抵達時也會遇到;抵達只結算一次', async () => {
-    const w = await world({ encounters: always }, true);
-    const a = await w.join('甲君');
-    expect((await a.call('POST', '/api/world/travel', { cityId: 'xiangyang' })).status).toBe(200);
-    w.clock.t += 6 * H;
-    await a.call('GET', '/api/city');
-    await a.call('GET', '/api/city');
-    const rows = w.built.db.prepare("SELECT trigger, city_id FROM encounter_log WHERE character_id = ?").all(a.id) as any[];
-    expect(rows).toEqual([{ trigger: 'arrive', city_id: 'xiangyang' }]);
-  });
-
-  it('需要名將的見聞會增加和他的交情;切磋歷史人物後的見聞指向那位人物', async () => {
-    const w = await world({ encounters: always }, true);
-    const a = await w.join('甲君');
-    goto(w, 185, 1);
-    place(w, a, 'ye');
-    const r = await spar(a, 'luzhi');
-    expect(r.json.encounter).not.toBeNull();
-    if (r.json.encounter.reward.bond) expect(r.json.encounter.reward.bond.name).toBe('盧植');
-    expect(r.json.encounter.text).not.toMatch(/[{}]/);
-  });
-});
-
-describe('見聞裡發現可造之材', () => {
-  const always = { ...balance.encounters, activityPerHour: 1, activityMax: 1, arrive: 1, spar: 1 };
-  const P = balance.prospects;
-  const once = async (w: World, a: Player) => {
-    expect((await a.call('POST', '/api/city/activity', { kind: 'trade', hours: 1 })).status).toBe(200);
-    w.clock.t += activityMs(1, w.cfg) + 1000;
-    return (await a.call('POST', '/api/city/activity/claim', {})).json.encounter;
-  };
-
-  it('機率是 1 時,遇到見聞就發現一名;獎勵裡寫得出名字,部將頁列得出來,來源是見聞', async () => {
-    const w = await world({ encounters: always, prospects: { ...P, find: { ...P.find, encounter: 1 } } }, true);
-    const a = await w.join('甲君');
-    w.built.db.prepare('UPDATE characters SET level = ? WHERE id = ?').run(w.cfg.mercenary.minLevel, a.id);
-    goto(w, 185, 1);
-    const e = await once(w, a);
-    expect(e.reward.prospect).toEqual(expect.any(String));
-    const v = (await a.call('GET', '/api/prospects')).json;
-    expect(v.prospects).toHaveLength(1);
-    expect(v.prospects[0]).toMatchObject({ name: e.reward.prospect, status: 'found', foundText: '遊歷見聞時' });
-    expect(v.rules.find.encounter).toBe(1);
-    // 見聞錄裡也留著
-    const city = (await a.call('GET', '/api/city')).json;
-    expect(city.encounters.recent[0].reward.prospect).toBe(e.reward.prospect);
-  });
-
-  it('保留已滿、等級不夠、機率是 0 時都不會發現', async () => {
-    const w = await world({ encounters: { ...always, dailyMax: 9 }, prospects: { ...P, find: { ...P.find, encounter: 1 } } }, true);
-    const a = await w.join('甲君');
-    goto(w, 185, 1);
-    w.built.db.prepare('UPDATE characters SET level = ?, exp = 0 WHERE id = ?').run(w.cfg.mercenary.minLevel - 1, a.id);
-    expect((await once(w, a)).reward.prospect).toBeUndefined(); // 等級不夠
-    w.built.db.prepare('UPDATE characters SET level = ? WHERE id = ?').run(w.cfg.mercenary.minLevel, a.id);
-    for (let i = 0; i < P.maxHeld; i++) expect((await once(w, a)).reward.prospect).toEqual(expect.any(String));
-    expect((await once(w, a)).reward.prospect).toBeUndefined(); // 已滿
-    expect((await a.call('GET', '/api/prospects')).json.prospects).toHaveLength(P.maxHeld);
-
-    const off = await world({ encounters: always, prospects: { ...P, find: { ...P.find, encounter: 0 } } }, true);
-    const b = await off.join('乙君');
-    off.built.db.prepare('UPDATE characters SET level = ? WHERE id = ?').run(off.cfg.mercenary.minLevel, b.id);
-    goto(off, 185, 1);
-    expect((await once(off, b)).reward.prospect).toBeUndefined();
   });
 });
 
@@ -346,7 +220,7 @@ describe('名望與遷移', () => {
   it('遷移 18 建立交情、見聞錄、年表三張表', async () => {
     const w = await world();
     const v = w.built.db.prepare('SELECT version FROM schema_migrations ORDER BY version').all() as any[];
-    expect(v.at(-1)!.version).toBe(29);
+    expect(v.at(-1)!.version).toBe(30);
     for (const t of ['bonds', 'encounter_log', 'chronicle']) expect(w.built.db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?").get(t)).toBeTruthy();
   });
 });

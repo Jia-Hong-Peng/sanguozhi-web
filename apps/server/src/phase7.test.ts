@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import type { BalanceConfig } from '@sgz/core';
-import { balance, cities, factions, officers } from '@sgz/data';
+import { balance, cities, factions } from '@sgz/data';
 import { buildApp, type BuiltApp } from './app';
 
 interface Player {
@@ -78,7 +78,7 @@ describe('天下:初始世界', () => {
     for (const f of factions) expect(cities.find((c) => c.id === f.capital)!.faction).toBe(f.id);
   });
 
-  it('大地圖:自己所在的城看得到準確數字,其他城是大概數字;偵察後也看得到', async () => {
+  it('大地圖:自己所在的城看得到準確數字,其他城是大概數字;仕官後自己勢力的城也準確', async () => {
     const w = await world();
     const m = (await w.p.call('GET', '/api/map')).json;
     expect(m.cities).toHaveLength(21);
@@ -89,14 +89,15 @@ describe('天下:初始世界', () => {
     expect(far.exact).toBe(false);
     expect(far.troops % 1000).toBe(0);
     expect(m.factions.reduce((s: number, f: any) => s + f.cities, 0)).toBe(21);
-    // 偵察:花一點政務點數,期限內看得到準確數字
+    // 偵察已移除:沒有情報欄位;仕官後自己勢力的城也看得到準確數字,其他城還是大概數字
+    for (const c of m.cities) expect(c, c.id).not.toHaveProperty('intel');
     w.built.db.prepare("UPDATE city_state SET troops = 4321 WHERE city_id = 'beiping'").run();
-    const t = await w.p.call('POST', '/api/intrigue/intel', { cityId: 'beiping' });
-    expect(t.status).toBe(200);
+    expect((await w.p.call('POST', '/api/intrigue/intel', { cityId: 'beiping' })).status).toBe(404);
+    expect((await w.p.call('GET', '/api/map')).json.cities.find((c: any) => c.id === 'beiping').troops).not.toBe(4321);
+    await enlist(w);
     const m2 = (await w.p.call('GET', '/api/map')).json;
-    expect(m2.cities.find((c: any) => c.id === 'beiping').troops).toBe(4321);
-    w.clock.t += balance.strategy.intrigue.intelMinutes * 60_000 + 1000;
-    expect((await w.p.call('GET', '/api/map')).json.cities.find((c: any) => c.id === 'beiping').exact).toBe(false);
+    expect(m2.cities.some((c: any) => c.id !== 'xinye' && c.factionId === here.factionId)).toBe(true);
+    for (const c of m2.cities) expect(c.exact, c.id).toBe(c.factionId === here.factionId || c.id === 'xinye');
   });
 
   it('城池會自己產金產糧,養兵要吃糧,沒糧的軍隊會逃亡', async () => {
@@ -450,138 +451,15 @@ describe('戰爭', () => {
   });
 });
 
-describe('諜略', () => {
-  /** 讓謀略成功率保持中等,多試幾次看統計 */
-  const tryMany = async (w: World, kind: string, target: string, n: number) => {
-    const out: any[] = [];
-    for (let i = 0; i < n; i++) {
-      w.set(w.p, { gold: 1_000_000, hp: 99999, hp_updated_at: w.clock.t });
-      w.built.db.prepare('UPDATE characters SET exp_points = 30, exp_points_updated_at = 0 WHERE id = ?').run(w.p.id);
-      w.clock.t += balance.strategy.intrigue.cooldownMinutes * 60_000 + 1000;
-      const r = await w.p.call('POST', '/api/intrigue/scheme', { kind, cityId: target });
-      expect(r.status).toBe(200);
-      out.push(r.json.outcome);
-    }
-    return out;
-  };
-
-  it('只能對相鄰或所在的敵城;要仕官;不能對自己人', async () => {
-    const w = await world();
-    expect((await w.p.call('POST', '/api/intrigue/scheme', { kind: 'rumor', cityId: 'wan' })).json.error.code).toBe('NOT_IN_FACTION');
-    await enlist(w);
-    const s = (kind: string, cityId: string) => w.p.call('POST', '/api/intrigue/scheme', { kind, cityId });
-    expect((await s('rumor', 'beiping')).json.error.code).toBe('TOO_FAR');
-    expect((await s('rumor', 'xiangyang')).json.error.code).toBe('OWN_CITY');
-    expect((await s('nonsense', 'wan')).json.error.code).toBe('BAD_KIND');
-  });
-
-  it('流言降低民忠、縱火燒糧、離間降訓練;失手會受傷但不會死;每次都花錢花點數', async () => {
+describe('謀略、偵察、挖角已移除', () => {
+  it('謀略的路由都不存在;城內頁不再列出在野武將', async () => {
     const w = await world();
     await enlist(w);
-    w.city('wan', { loyalty: 90, food: 100000, training: 80, defense: 0 });
-    const rum = await tryMany(w, 'rumor', 'wan', 12);
-    expect(rum.some((o) => o.success)).toBe(true);
-    expect(rum.some((o) => !o.success)).toBe(true);
-    for (const o of rum) {
-      expect(o.cost).toBeGreaterThan(0);
-      expect(o.chance).toBeGreaterThanOrEqual(10);
-      expect(o.chance).toBeLessThanOrEqual(90);
-    }
-    expect((w.row('wan') as any).loyalty).toBeLessThan(90);
-    w.city('wan', { food: 100000 });
-    const burned = await tryMany(w, 'arson', 'wan', 12);
-    expect(burned.some((o) => o.success)).toBe(true);
-    expect((w.row('wan') as any).food).toBeLessThan(100000);
-    w.city('wan', { training: 80 });
-    await tryMany(w, 'discord', 'wan', 12);
-    expect((w.row('wan') as any).training).toBeLessThan(80);
-    expect((w.row('wan') as any).training).toBeGreaterThanOrEqual(balance.strategy.minTraining);
-    const hp = (await w.p.call('GET', '/api/character')).json.hp;
-    expect(hp).toBeGreaterThanOrEqual(1);
-  });
-
-  it('同一座城同一種謀略有冷卻', async () => {
-    const w = await world();
-    await enlist(w);
-    const a = await w.p.call('POST', '/api/intrigue/scheme', { kind: 'rumor', cityId: 'wan' });
-    expect(a.status).toBe(200);
-    expect((await w.p.call('POST', '/api/intrigue/scheme', { kind: 'rumor', cityId: 'wan' })).json.error.code).toBe('COOLDOWN');
-    expect((await w.p.call('POST', '/api/intrigue/scheme', { kind: 'arson', cityId: 'wan' })).status).toBe(200);
-  });
-
-  it('成功的謀略得到貢獻,失敗的沒有', async () => {
-    const w = await world();
-    await enlist(w);
-    const out = await tryMany(w, 'rumor', 'wan', 15);
-    const wins = out.filter((o) => o.success).length;
-    expect((await w.p.call('GET', '/api/hall')).json.member.contribution).toBe(wins * balance.strategy.intrigue.contribution);
-  });
-});
-
-describe('挖角', () => {
-  const lushu = officers.find((o) => o.id === 'o_lushu')!;
-
-  it('在武將所在的城可以看到他,成功會變成自己的部將(帶著資質),失敗退回一半禮金', async () => {
-    const w = await world();
-    const v = (await w.p.call('GET', '/api/intrigue')).json;
-    const o = v.officers.find((x: any) => x.id === lushu.id);
-    expect(o).toBeTruthy();
-    expect(o.cost).toBeGreaterThan(0);
-    let got = false;
-    let fails = 0;
-    for (let i = 0; i < 25 && !got; i++) {
-      w.built.db.prepare('UPDATE characters SET exp_points = 30, exp_points_updated_at = 0, gold = 1000000 WHERE id = ?').run(w.p.id);
-      const g0 = 1_000_000;
-      const r = await w.p.call('POST', '/api/intrigue/poach', { officerId: lushu.id });
-      expect(r.status).toBe(200);
-      if (r.json.outcome.success) {
-        got = true;
-        expect(r.json.character.gold).toBe(g0 - o.cost);
-      } else {
-        fails++;
-        expect(r.json.character.gold).toBe(g0 - r.json.outcome.lost);
-        expect(r.json.outcome.lost).toBeLessThanOrEqual(Math.ceil(o.cost * balance.strategy.poach.failLossFrac) + 1);
-      }
-    }
-    expect(got).toBe(true);
-    const roster = (await w.p.call('GET', '/api/mercenaries')).json.roster as any[];
-    const m = roster.find((x) => x.name === lushu.name);
-    expect(m).toMatchObject({ role: lushu.role, grade: lushu.grade });
-    expect(m.level).toBe(Math.min(lushu.level, 12));
-    // 挖走之後暫時不在原地
-    expect(((await w.p.call('GET', '/api/intrigue')).json.officers as any[]).some((x) => x.id === lushu.id)).toBe(false);
-    expect(fails).toBeGreaterThanOrEqual(0);
-  });
-
-  it('不在這座城、部將名冊滿了、錢不夠、等級不夠,都不能挖', async () => {
-    const w = await world();
-    expect((await w.p.call('POST', '/api/intrigue/poach', { officerId: 'o_gengtie' })).json.error.code).toBe('NOT_HERE');
-    expect((await w.p.call('POST', '/api/intrigue/poach', { officerId: 'nobody' })).status).toBe(404);
-    w.set(w.p, { gold: 1 });
-    expect((await w.p.call('POST', '/api/intrigue/poach', { officerId: lushu.id })).json.error.code).toBe('NOT_ENOUGH_GOLD');
-    w.set(w.p, { gold: 1_000_000, level: 5 });
-    expect((await w.p.call('POST', '/api/intrigue/poach', { officerId: lushu.id })).json.error.code).toBe('LOCKED');
-    w.set(w.p, { level: 12 });
-    for (let i = 0; i < balance.mercenary.maxRoster; i++) {
-      w.built.db.prepare("INSERT INTO mercenaries (id, character_id, name, role, level, exp, priority, recruited_at, grade) VALUES (?, ?, ?, 'dps', 5, 0, 'weakest', ?, 'B')").run(`m${i}`, w.p.id, `兵${i}號`, i);
-    }
-    expect((await w.p.call('POST', '/api/intrigue/poach', { officerId: lushu.id })).json.error.code).toBe('ROSTER_FULL');
-  });
-
-  it('兩個人搶同一位武將:只有一個人能成功', async () => {
-    const w = await world();
-    const b = await w.join('對手');
-    w.set(b, { level: 12, gold: 1_000_000 });
-    let winners = 0;
-    for (let i = 0; i < 30; i++) {
-      for (const p of [w.p, b]) {
-        w.built.db.prepare('UPDATE characters SET exp_points = 30, exp_points_updated_at = 0, gold = 1000000 WHERE id = ?').run(p.id);
-        const r = await p.call('POST', '/api/intrigue/poach', { officerId: lushu.id });
-        if (r.status === 200 && r.json.outcome.success) winners++;
-      }
-      if (winners > 0) break;
-    }
-    expect(winners).toBe(1);
+    expect((await w.p.call('GET', '/api/intrigue')).status).toBe(404);
+    expect((await w.p.call('POST', '/api/intrigue/scheme', { kind: 'rumor', cityId: 'wan' })).status).toBe(404);
+    expect((await w.p.call('POST', '/api/intrigue/intel', { cityId: 'wan' })).status).toBe(404);
+    expect((await w.p.call('POST', '/api/intrigue/poach', { officerId: 'o_lushu' })).status).toBe(404);
+    expect((await w.p.call('GET', '/api/city')).json).not.toHaveProperty('officers');
   });
 });
 
@@ -638,6 +516,6 @@ describe('資料庫版本', () => {
   it('migration 到第 9 版', async () => {
     const w = await world();
     const v = w.built.db.prepare('SELECT version FROM schema_migrations ORDER BY version').all() as Array<{ version: number }>;
-    expect(v.map((x) => x.version)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29]);
+    expect(v.map((x) => x.version)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30]);
   });
 });

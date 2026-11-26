@@ -2,7 +2,7 @@
  * 評定:每隔幾個遊戲日,主公(沒仕官就是所在城的太守)拿出幾件差事,武將挑一件領命,期末考核。全部原創。
  * 差事只定義「做什麼算數、標準要做幾次、做得好哪一項屬性會有歷練」;數值倍率都在 balance.council。
  */
-export type CouncilKind = 'gov' | 'win' | 'boss' | 'dungeon' | 'arena' | 'spar' | 'intrigue' | 'war' | 'loot';
+export type CouncilKind = 'gov' | 'win' | 'boss' | 'dungeon' | 'arena' | 'spar' | 'war' | 'loot';
 export type CouncilAttr = 'str' | 'dex' | 'agi' | 'con' | 'cha' | 'int';
 
 export interface CouncilMissionDef {
@@ -40,7 +40,6 @@ export const councilMissions: CouncilMissionDef[] = [
   { id: 'arena', kind: 'arena', title: '擂台揚威', amount: 5, unit: '場擂台勝利', attr: 'agi', minLevel: 5, faction: false, brief: '各地的武人都在看擂台。你上去贏幾場,讓人知道這裡有能打的人。', link: 'arena' },
   { id: 'spar', kind: 'spar', title: '切磋武藝', amount: 8, unit: '次切磋', attr: 'dex', minLevel: 1, faction: false, weight: 0.7, brief: '刀槍放久了會鈍,人也是。找城裡的人過過招,輸贏不要緊,別生疏了。', link: 'city' },
   { id: 'loot', kind: 'loot', title: '蒐集軍資', amount: 4, unit: '件戰利品(出征掉落的裝備)', attr: 'cha', minLevel: 1, faction: false, weight: 1.1, brief: '庫裡的兵甲不夠用。你出去打仗的時候留意一下,能用的都帶回來。', link: 'expedition' },
-  { id: 'intrigue', kind: 'intrigue', title: '行間用計', amount: 4, unit: '次成功的謀略', attr: 'int', minLevel: 5, faction: true, weight: 1.2, brief: '鄰近的城池不是鐵板一塊。你去想想辦法,能讓他們亂一點是一點。', link: 'intrigue' },
   { id: 'war', kind: 'war', title: '隨軍出戰', amount: 3, unit: '場參戰', attr: 'str', minLevel: 5, faction: true, weight: 1.3, brief: '大軍已經開拔。這一仗你也上去,我要在戰報上看到你的名字。', link: 'war' },
 ];
 

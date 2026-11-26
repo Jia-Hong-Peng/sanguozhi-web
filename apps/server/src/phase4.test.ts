@@ -547,7 +547,8 @@ describe('排行榜', () => {
     expect(r.entries.map((e: any) => e.name)).toEqual(['玩家2', '玩家1', '玩家0', '玩家3', '玩家4']);
     expect(r.me).toMatchObject({ rank: 3, name: '玩家0', value: 5, isMe: true });
     expect(r.entries[0]).not.toHaveProperty('username');
-    expect(r.boards.length).toBe(7);
+    expect(r.boards.length).toBe(6);
+    expect(r.boards.map((b: any) => b.key)).not.toContain('guildwar');
   });
 
   it('其他榜:名聲、勝場、關隘、成就、公會', async () => {
@@ -565,6 +566,7 @@ describe('排行榜', () => {
     const gb = (await a.call('GET', '/api/leaderboard/guild')).json;
     expect(gb.entries[0]).toMatchObject({ name: '榜上會', value: 500, isMe: true });
     expect((await a.call('GET', '/api/leaderboard/nope')).status).toBe(404);
+    expect((await a.call('GET', '/api/leaderboard/guildwar')).status).toBe(404);
     expect((await a.call('GET', '/api/leaderboard/achievements')).status).toBe(200);
   });
 

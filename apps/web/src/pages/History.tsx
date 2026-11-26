@@ -145,7 +145,7 @@ export function History() {
 
       <section className="panel">
         <h2 style={{ marginTop: 0 }}>年表</h2>
-        <div className="muted small">這個天下的人做過的事:誰拿下了哪座城、哪支小隊贏了勢力戰、誰是第一個。</div>
+        <div className="muted small">這個天下的人做過的事:誰拿下了哪座城、誰是第一個。</div>
         <ul className="small trail-list">
           {data.chronicle.map((c) => <li key={c.id}><span className="muted">{c.year} 年 {c.month} 月</span> · {c.text}</li>)}
           {data.chronicle.length === 0 && <li className="muted">還沒有人留下紀錄。</li>}

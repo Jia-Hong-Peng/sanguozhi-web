@@ -3,7 +3,7 @@ import type { Game } from './game';
 
 /**
  * 戰功:出征、擂台、關隘的勝利替所屬勢力累積戰功。戰功就是官階用的貢獻值(faction_members.contribution),
- * 所以和內政、參戰、謀略累積在同一條官階上。沒仕官的人不累積(也不受任何限制)。
+ * 所以和內政、參戰累積在同一條官階上。沒仕官的人不累積(也不受任何限制)。
  * 處理器在發出事件的同一個交易內執行。
  */
 export class MeritService {

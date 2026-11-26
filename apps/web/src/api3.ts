@@ -13,7 +13,7 @@ export interface MercView {
   priority: TargetPriority;
   grade: string;
   gradeName: string;
-  /** 名師(拔擢時請名將帶出來的門生才有) */
+  /** 名師(舊存檔裡由名將帶出來的部將才有;階段 28 起不再產生) */
   mentorName?: string | null;
   /** 從名師繼承的招牌特技 */
   trait?: { name: string; effect: string } | null;

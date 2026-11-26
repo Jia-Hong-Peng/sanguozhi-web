@@ -75,13 +75,6 @@ export function WorldMap() {
       setLoadedAt(Date.now());
     }
   };
-  const scout = async (cityId: string) => {
-    const r = await run(() => api('POST', '/api/intrigue/intel', { cityId }));
-    if (r) {
-      setChar(await api<CharacterView>('GET', '/api/character'));
-      await load();
-    }
-  };
 
   if (loadError) return <div className="panel"><div className="error">{loadError}</div><button className="btn" onClick={() => void load()}>重試</button></div>;
   if (!map || !world) return <div className="panel muted loading">讀取中…</div>;
@@ -245,7 +238,6 @@ export function WorldMap() {
             busy={busy}
             gold={char.gold}
             onGo={() => void go(selected.id)}
-            onScout={() => void scout(selected.id)}
             isHome={selected.id === world.home.id}
             homeCost={world.home.changeCost}
             homeReadyAt={world.home.readyAt}
@@ -261,7 +253,7 @@ export function WorldMap() {
         <h2 style={{ marginTop: 0 }}>我的足跡</h2>
         <div className="small muted">
           出生於 {world.born.name}({when(world.born.at)})· 家在 <b>{world.home.name}</b>
-          {world.home.id === map.here ? '(你就在家裡)' : ''}。在自己家靜養,效果 +{world.home.restBonusPct}%。
+          {world.home.id === map.here ? '(你就在家裡)' : ''}。
         </div>
         <ul className="small trail-list">
           {world.log.map((l) => <LogLine key={l.id} l={l} nowMs={nowMs} />)}
@@ -288,7 +280,7 @@ const bar = (v: number) => (
 );
 
 function CityDetail({
-  city, faction, travel, isHere, traveling, busy, gold, onGo, onScout, wars, nowMs, byId, isHome, homeCost, homeReadyAt, onSetHome,
+  city, faction, travel, isHere, traveling, busy, gold, onGo, wars, nowMs, byId, isHome, homeCost, homeReadyAt, onSetHome,
 }: {
   city: MapCity;
   faction: { name: string; lord: string; color: string } | undefined;
@@ -298,7 +290,6 @@ function CityDetail({
   busy: boolean;
   gold: number;
   onGo: () => void;
-  onScout: () => void;
   wars: MapView['wars'];
   nowMs: number;
   byId: Map<string, MapCity>;
@@ -315,7 +306,7 @@ function CityDetail({
         {city.name} <span className="tag">{SIZE_NAME[city.size]}</span> {isHere && <span className="tag">所在地</span>}{isHome && <span className="tag boss">我的家</span>}
       </h3>
       <div className="muted small">{city.description}</div>
-      <div className="small">屬於 <b>{faction?.name}</b>(君主 {faction?.lord}){!city.exact && <span className="muted"> · 只知道大概,偵察後看得到準確數字</span>}</div>
+      <div className="small">屬於 <b>{faction?.name}</b>(君主 {faction?.lord}){!city.exact && <span className="muted"> · 別的勢力的城只知道大概,人到了才看得到準確數字</span>}</div>
       <div className="statgrid">
         <div>兵力 <b>{approx}{city.troops.toLocaleString()}</b> / {city.troopCap.toLocaleString()}</div>
         <div>金 <b>{approx}{city.gold.toLocaleString()}</b></div>
@@ -344,7 +335,6 @@ function CityDetail({
             在此定居({homeCost.toLocaleString()} 金幣)
           </button>
         )}
-        {!city.exact && <button className="btn" disabled={busy || traveling} onClick={onScout}>偵察(1 行動力)</button>}
         {travel && <span className="muted small">出征區域:{travel.regions.map((x) => `${x.name} Lv.${x.unlockLevel}+`).join('、')}</span>}
       </div>
       <div className="muted small">目前持有 {gold.toLocaleString()} 金幣。</div>

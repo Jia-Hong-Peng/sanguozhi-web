@@ -3,7 +3,7 @@ import type { Rng } from './rng';
 import type { AttrRecord } from './types';
 
 /**
- * 天下:勢力、城池內政、戰爭、謀略。全部是純函式,時間與亂數由呼叫端傳入。
+ * 天下:勢力、城池內政、戰爭。全部是純函式,時間與亂數由呼叫端傳入。
  * 參考三國誌NET 的指令(農業、商業、徵兵、訓練、技術開發、城兵駐守、戰爭、挖角),
  * 數值與公式是本專案原創。
  */
@@ -210,38 +210,6 @@ export function resolveWar(attackerPower: number, defenderPower: number, attacke
 }
 
 export const warBonusAfterFight = (current: number, cfg: BalanceConfig): number => Math.min(cfg.strategy.war.bonusCap, current + cfg.strategy.war.bonusPerWin);
-
-// ---------------------------------------------------------------- 謀略與挖角
-
-export const INTRIGUES = ['rumor', 'arson', 'discord'] as const;
-export type Intrigue = (typeof INTRIGUES)[number];
-export const INTRIGUE_NAMES: Record<Intrigue, string> = { rumor: '流言', arson: '縱火', discord: '離間' };
-export const INTRIGUE_HINTS: Record<Intrigue, string> = {
-  rumor: '散播流言,降低敵城的民忠(民忠低,收入少)。',
-  arson: '夜裡放火,燒掉敵城一部分糧草。',
-  discord: '離間軍心,降低敵城的訓練度。',
-};
-
-export function intrigueChance(int: number, target: CityState, cfg: BalanceConfig): number {
-  const I = cfg.strategy.intrigue;
-  const counter = (target.loyalty + target.defense) / 4;
-  return Math.min(0.9, Math.max(0.1, I.baseChance + (int - counter) * I.perInt));
-}
-
-export function intrigueEffect(kind: Intrigue, rng: Rng, cfg: BalanceConfig): number {
-  const [lo, hi] = cfg.strategy.intrigue[kind];
-  return rng.range(lo, hi);
-}
-
-export const intrigueGold = (level: number, cfg: BalanceConfig): number => Math.round(cfg.strategy.intrigue.goldBase * (1 + level / 10));
-
-export function poachCost(officerLevel: number, gradeMult: number, cfg: BalanceConfig): number {
-  return Math.round(cfg.strategy.poach.goldPerLevel * officerLevel * gradeMult);
-}
-export function poachChance(cha: number, rankIdx: number, cfg: BalanceConfig): number {
-  const P = cfg.strategy.poach;
-  return Math.min(P.maxChance, Math.max(P.minChance, P.baseChance + cha / P.chaDiv + rankIdx * 0.03));
-}
 
 /** 戰報用的地名等不在這裡;這裡只算兵力在多少城之間的平均。 */
 export const averageCities = (counts: number[]): number => (counts.length === 0 ? 0 : counts.reduce((s, n) => s + n, 0) / counts.length);

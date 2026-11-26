@@ -2,7 +2,6 @@ import {
   COMMANDS,
   COMMAND_HINTS,
   COMMAND_NAMES,
-  ROLE_NAMES,
   cityTick,
   commandContribution,
   commandGain,
@@ -21,7 +20,7 @@ import {
   type Command,
   type AttrRecord,
 } from '@sgz/core';
-import { cities, factionById, factions, officers, type City } from '@sgz/data';
+import { cities, factionById, factions, type City } from '@sgz/data';
 import { GameError } from './errors';
 import type { Game } from './game';
 
@@ -82,7 +81,7 @@ export class StrategyService {
     return (this.g.db.prepare('SELECT * FROM faction_members WHERE character_id = ?').get(characterId) as any) ?? null;
   }
 
-  /** 行動力的即時狀態(內政、謀略、參戰與出征、關隘共用同一個資源池)。 */
+  /** 行動力的即時狀態(內政、參戰與出征、關隘共用同一個資源池)。 */
   govState(r: Row, now: number) {
     return regenExpeditionPoints({ points: r.exp_points, updatedAt: r.exp_points_updated_at }, now, this.g.cfg);
   }
@@ -123,7 +122,7 @@ export class StrategyService {
     return { id: f.id, name: this.g.factionName(id), lord: this.g.factionLord(id), color: f.color, capital: f.capital, motto: f.motto, cities: this.citiesOf(id).length };
   }
 
-  /** 城池的公開資料:自己勢力、自己所在、或有情報的城看得到準確數字,其他只有大概。 */
+  /** 城池的公開資料:自己勢力或自己所在的城看得到準確數字,其他只有大概。 */
   private cityPublic(c: City, row: Row, exact: boolean) {
     const round = (v: number, step: number) => Math.round(v / step) * step;
     const base = { id: c.id, name: c.name, size: c.size, x: c.x, y: c.y, factionId: row.faction_id as string, exact };
@@ -139,7 +138,6 @@ export class StrategyService {
     const now = this.g.now();
     const cs = this.g.cityState(r, now);
     const mem = this.membership(characterId);
-    const intel = new Set((this.g.db.prepare('SELECT city_id FROM intel WHERE character_id = ? AND expires_at > ?').all(characterId, now) as Row[]).map((x) => x.city_id as string));
     this.settleAll();
     const rows = new Map((this.g.db.prepare('SELECT * FROM city_state').all() as Row[]).map((x) => [x.city_id as string, x]));
     return {
@@ -149,8 +147,8 @@ export class StrategyService {
       factions: factions.map((f) => this.factionBrief(f.id)),
       cities: cities.map((c) => {
         const row = rows.get(c.id)!;
-        const exact = row.faction_id === mem?.faction_id || intel.has(c.id) || c.id === cs.cityId;
-        return { ...this.cityPublic(c, row, exact), description: c.description, neighbors: c.neighbors, intel: intel.has(c.id) };
+        const exact = row.faction_id === mem?.faction_id || c.id === cs.cityId;
+        return { ...this.cityPublic(c, row, exact), description: c.description, neighbors: c.neighbors };
       }),
       wars: activeWars,
     };
@@ -322,14 +320,5 @@ export class StrategyService {
       return { command, contribution, ...detail };
     });
     return { result, hall: this.hall(characterId), character: this.g.getOverview(characterId) };
-  }
-
-  // ------------------------------------------------------------ 武將所在地
-
-  officersAt(cityId: string, now: number) {
-    const rows = new Map((this.g.db.prepare('SELECT * FROM officers').all() as Row[]).map((x) => [x.id as string, x]));
-    return officers
-      .filter((o) => (rows.get(o.id)?.city_id ?? o.city) === cityId && (rows.get(o.id)?.available_at ?? 0) <= now)
-      .map((o) => ({ id: o.id, name: o.name, role: o.role, roleName: ROLE_NAMES[o.role], level: o.level, grade: o.grade, note: o.note }));
   }
 }

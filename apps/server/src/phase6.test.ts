@@ -280,48 +280,9 @@ describe('NPC 的拍賣', () => {
   });
 });
 
-describe('NPC 的市集', () => {
-  it('NPC 會上架材料,數量有上限', async () => {
-    const w = await world(busy({ marketChance: 1 }));
-    await w.tick(20);
-    const n = count(w, "SELECT COUNT(*) AS n FROM market_listings m JOIN characters c ON c.id = m.seller_id WHERE m.status = 'active' AND c.is_npc = 1");
-    expect(n).toBeGreaterThan(0);
-    expect(n).toBeLessThanOrEqual(balance.npc.maxMarket);
-  });
-
-  it('NPC 收公道價以內的玩家材料,不收太貴的', async () => {
-    const w = await world(busy({ marketChance: 1, minAgeMinutes: 0, listChance: 0 }));
-    w.built.db.prepare("INSERT INTO materials (character_id, kind, count) VALUES (?, 'iron', 100)").run(w.p.id);
-    await w.p.call('POST', '/api/market', { kind: 'iron', qty: 10, price: 10 * 100 }); // 單價 100,遠高於公道價
-    await w.p.call('POST', '/api/market', { kind: 'iron', qty: 10, price: 10 * 10 }); // 單價 10,公道
-    await w.tick(3);
-    const mine = (await w.p.call('GET', '/api/market/mine')).json.listings;
-    expect(mine).toHaveLength(1);
-    expect(mine[0].unitPrice).toBe(100);
-    const mails = (await w.p.call('GET', '/api/mail')).json.mails;
-    expect(mails.filter((m: any) => m.kind === 'gold')).toHaveLength(1);
-    expect(mails[0].gold).toBe(95);
-  });
-
-  it('玩家買 NPC 的材料:付金幣拿材料,不受同一賣家的成交次數限制', async () => {
-    const w = await world(busy({ marketChance: 1 }));
-    w.set(w.p, { gold: 10_000_000 });
-    await w.tick(10);
-    let bought = 0;
-    for (let i = 0; i < balance.trade.pairLimit + 2; i++) {
-      const l = (await w.p.call('GET', '/api/market')).json.listings.find((x: any) => x.sellerName === '白眉客' || true);
-      if (!l) break;
-      const r = await w.p.call('POST', `/api/market/${l.id}/buy`);
-      if (r.status === 200) bought++;
-    }
-    expect(bought).toBe(balance.trade.pairLimit + 2);
-    expect(count(w, 'SELECT COUNT(*) AS n FROM mailbox m JOIN characters c ON c.id = m.character_id WHERE c.is_npc = 1')).toBe(0);
-  });
-});
-
 describe('江湖傳聞', () => {
   it('NPC 的活動會留下傳聞,新的在前,而且有數量上限', async () => {
-    const w = await world(busy({ listChance: 1, marketChance: 1, feedMax: 10 }));
+    const w = await world(busy({ listChance: 1, feedMax: 10 }));
     await w.tick(30);
     const feed = (await w.p.call('GET', '/api/feed?limit=50')).json.feed;
     expect(feed.length).toBeGreaterThan(0);

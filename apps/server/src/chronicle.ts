@@ -7,7 +7,7 @@ const cityName = (id: string | null): string | null => (id ? (cities.find((c) =>
 
 /**
  * 年表:玩家做過、值得記下來的事,和劇本裡的歷史大事分開。
- * 寫入點:城池易主(war.ts)、有獎勵的勢力戰(guildwar.ts)、第一位結為知交(bonds.ts),
+ * 寫入點:城池易主(war.ts)、第一位結為知交(bonds.ts),
  * 以及這裡訂閱的「全服第一位」:通關某座關隘、達到某個名望稱號。
  */
 export class ChronicleService {

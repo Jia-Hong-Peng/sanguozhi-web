@@ -57,16 +57,14 @@ export const npcs: NpcDef[] = [
 export const npcChatter: Record<NpcDef['voice'], string[]> = {
   bold: ['今天又去關隘走了一趟,差點被首領打趴,值得!', '誰敢跟我去擂台比一場?', '新打的刀好順手,就是貴了點。', '關隘第 {n} 關的衛士力氣真大。'],
   calm: ['天色不錯,適合出征。', '慢慢來,等級不會跑掉。', '今天簽到了嗎?別忘了。', '喝杯茶,再去關隘。'],
-  merchant: ['市集的材料價格又動了,有人想收鐵礦嗎?', '好貨不等人,拍賣行有幾件值得看看。', '低買高賣,這行的學問很深。', '今天收到一批新貨,歡迎來逛。'],
+  merchant: ['鐵礦的行情又動了,手上有貨的別急著賣。', '好貨不等人,拍賣行有幾件值得看看。', '低買高賣,這行的學問很深。', '今天收到一批新貨,歡迎來逛。'],
   scholar: ['讀書與練武一樣,貴在日日不輟。', '剛看了一本舊書,講的是行軍。', '屬性練到上限之前,別忘了補內功。', '近來江湖不太平,出門多帶藥。'],
 };
 
-/** 拍賣、市集與升級的傳聞用語。 */
+/** 拍賣與升級的傳聞用語。 */
 export const feedLines = {
   list: (who: string, item: string) => `${who} 在拍賣行掛出了 ${item}。`,
   win: (who: string, item: string, price: number) => `${who} 以 ${price.toLocaleString()} 金幣標下了 ${item}。`,
-  market: (who: string, kind: string, qty: number) => `${who} 在市集上架了 ${kind} ×${qty}。`,
-  buyMarket: (who: string, kind: string, qty: number) => `${who} 在市集收走了 ${kind} ×${qty}。`,
   level: (who: string, level: number) => `${who} 的名望傳開了,已經是 ${level} 級的好手。`,
   guildTalk: (who: string, guild: string) => `${guild}的 ${who} 在小隊留了話。`,
 };

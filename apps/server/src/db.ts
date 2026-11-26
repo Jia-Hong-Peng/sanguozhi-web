@@ -872,6 +872,25 @@ const MIGRATIONS: Array<{ version: number; sql: string }> = [
       DELETE FROM quests;
     `,
   },
+  {
+    version: 30,
+    sql: `
+      -- 階段 28 拿掉了市集、謀略、拔擢、勢力戰、城內行程。表都留著,只把進行中的東西了結。
+      -- 市集:還在架上的材料退回賣家。
+      INSERT INTO materials (character_id, kind, count)
+        SELECT seller_id, kind, SUM(qty) FROM market_listings WHERE status = 'active' GROUP BY seller_id, kind
+        ON CONFLICT(character_id, kind) DO UPDATE SET count = count + excluded.count;
+      UPDATE market_listings SET status = 'cancelled' WHERE status = 'active';
+      -- 城內行程:清掉進行中的安排。
+      UPDATE characters SET act_kind = NULL, act_city = NULL, act_started_at = NULL, act_ends_at = NULL, act_hours = NULL;
+      -- 評定:進行中的「行間用計」差事作廢,這一期可以重新挑。
+      DELETE FROM council_terms WHERE mission_id = 'intrigue' AND status = 'active';
+      DELETE FROM prospects;
+      DELETE FROM intel;
+      DELETE FROM intrigue_cd;
+      DELETE FROM guild_war_team;
+    `,
+  },
 ];
 
 export type Db = DatabaseSync;

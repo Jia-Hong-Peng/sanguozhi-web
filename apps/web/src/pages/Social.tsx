@@ -177,7 +177,7 @@ export function Guild() {
           加成:金幣 +{Math.round(guild.bonus.gold * 100)}% · 經驗 +{Math.round(guild.bonus.exp * 100)}% · 累計捐獻 {guild.donatedTotal.toLocaleString()}
           {guild.nextLevelAt !== null ? `(升級需要 ${guild.nextLevelAt.toLocaleString()})` : '(已達最高等級)'}
         </div>
-        <div className="small muted">{guild.faction ? `這個小隊效力於${guild.faction.name}(隊長仕官的勢力),會代表這個勢力參加勢力戰。已仕官於別的勢力的人不能加入。` : '這個小隊還沒有效力任何勢力(隊長沒有仕官);隊長到官府仕官後,小隊就會效力於那個勢力。'}</div>
+        <div className="small muted">{guild.faction ? `這個小隊效力於${guild.faction.name}(隊長仕官的勢力)。已仕官於別的勢力的人不能加入。` : '這個小隊還沒有效力任何勢力(隊長沒有仕官);隊長到官府仕官後,小隊就會效力於那個勢力。'}</div>
         <div className="notice-travel">公告:{guild.notice || '(沒有公告)'}</div>
         <div className="row">
           <input className="num" value={amount} onChange={(e) => setAmount(e.target.value)} aria-label="捐獻金額" />
@@ -393,7 +393,7 @@ export function FeedPanel() {
           <li key={`${f.at}-${i}`}>{f.text} <span className="muted">{when(f.at)}</span></li>
         ))}
       </ul>
-      <div className="muted small">這些是 NPC(江湖客)的動靜。他們會在拍賣行與市集買賣、在小隊聊天,但都不是真人玩家。</div>
+      <div className="muted small">這些是 NPC(江湖客)的動靜。他們會在拍賣行買賣、在小隊聊天,但都不是真人玩家。</div>
     </section>
   );
 }
